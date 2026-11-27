@@ -92,6 +92,7 @@ tools/          botrun, botrate, make-stages, record, stills, stopmeasure, make-
 - 2026-11-27: 디버그 APK를 Redmi Note 9S 휴대폰(adb 38cb7631, 무선 디버깅)에 설치·실행 확인 — 타이틀 화면 정상, 앱 프로세스 logcat에 E/F 없음(MIUI 자체 System.err 경고만). 태블릿은 아직.
 - 전체 화면: `MainActivity`가 상태바·내비게이션 바를 숨김(가장자리 스와이프로 잠깐 표시). 앱 아이콘·시작 화면은 게임 리그로 그려 생성: `node tools/make-icons.mjs`(개발 서버 필요) → `android/app/src/main/res`의 mipmap·splash 교체.
 - 2026-11-27: 그래픽 완성판 APK를 휴대폰에 설치·실행(앱 로그 오류 없음). 실기 화면 확인은 사용자 몫.
+- 2026-11-27: 적 생성 분산·변종·스테이지 2~10이 들어간 APK(약 5.4MB)를 휴대폰에 설치·실행 — 타이틀에 STAGE 1 표시, 앱 로그 오류 없음(libmigui.so는 MIUI 것). 플레이 느낌 확인은 사용자 몫.
 - 아직 안 한 것: 태블릿 설치·실행, 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
 
 ## 할 일 목록(아직 만들지 않음) — 로직 작업, 다른 에이전트 담당
