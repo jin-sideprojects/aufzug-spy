@@ -189,3 +189,27 @@ export function drawHintBubble(g, T, x, y, kind, tick = 0) {
   }
   g.restore();
 }
+
+// ---- leaderboard (daily challenge) ---------------------------------------------------------------
+// model: { date, rows: [{ rank, name, time (s), me }] } — top 10, plus my row at the bottom if I am
+// further down. 1-3 get a medal, my row is lit and tagged YOU.
+export const LEADERBOARD_LAYOUT = { card: { x: 70, y: 230, w: 940, h: 1460 }, rowY: 470, rowH: 96, nameW: 470 };
+export function drawLeaderboard(g, T, model = {}) {
+  const U = T.ui, L = LEADERBOARD_LAYOUT, c = L.card;
+  g.fillStyle = U.scrim; g.fillRect(0, 0, 1080, 1920);
+  g.save(); roundRect(g, c.x, c.y, c.w, c.h, 34); g.fillStyle = U.panel; g.fill(); glow(g, T, U.edge); g.strokeStyle = U.edge; g.lineWidth = 4; g.stroke(); g.restore();
+  fitText(g, T, t('board.title'), c.x + c.w / 2, c.y + 90, c.w - 80, 64, U.text);
+  fitText(g, T, `${t('daily.title')}${model.date ? `  ${model.date}` : ''}`, c.x + c.w / 2, c.y + 160, c.w - 80, 34, U.dim);
+  const rows = (model.rows || []).slice().sort((a, b) => a.rank - b.rank);
+  const shown = rows.slice(0, 10), mine = rows.find((r) => r.me);
+  if (mine && !shown.includes(mine)) shown.push(mine);
+  shown.forEach((r, i) => {
+    const y = L.rowY + i * L.rowH + (i === 10 ? 30 : 0);
+    if (r.me) { g.save(); roundRect(g, c.x + 24, y - L.rowH / 2 + 6, c.w - 48, L.rowH - 12, 18); g.fillStyle = U.btnOnFill; g.fill(); glow(g, T, U.btnOnEdge); g.strokeStyle = U.btnOnEdge; g.lineWidth = 4; g.stroke(); g.restore(); }
+    if (r.rank <= 3) drawMedalBadge(g, c.x + 80, y, 26, U.badge);
+    fitText(g, T, String(r.rank), c.x + 80, y, 70, 38, r.rank <= 3 ? U.panel : U.text);
+    fitText(g, T, r.name, c.x + 140, y, L.nameW, 38, U.text, 'left');
+    if (r.me) fitText(g, T, t('board.you'), c.x + 140 + L.nameW + 20, y, 110, 30, U.btnOnEdge, 'left');
+    fitText(g, T, fmt(r.time), c.x + c.w - 50, y, 160, 38, U.text, 'right');
+  });
+}

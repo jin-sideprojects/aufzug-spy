@@ -6,12 +6,14 @@
 //   pose = { action: 'idle'|'walk'|'run'|'jump'|'duck'|'shoot'|'ride', phase: 0..1, facing: 1|-1 }
 //   opts = { x, y /* feet */, scale, role?: 'hero'|'enemy', tint?: css colour, alpha?: 0..1, silhouette?: bool, outfit?, expr? }
 //   silhouette (unlit floor): hero = fedora shape + faint teal rim; enemy = sunglasses glint + faint red rim
+//   role 'ghost' (ghost race): one translucent neon colour (theme.ghost), soft glow, no outfit — never mistaken for the hero
 import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
 import { STYLES } from '../../vendor/growkaz/styles.js';
 import { POSES, walkPose, blendPose, drawFigure, bigFace } from '../../vendor/growkaz/rig2d.js';
 import { getTheme } from './theme.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
+export const GHOST_ALPHA = 0.45;
 // extra poses on top of the core seven: shootLow = crouched, gun out (low shot / ducking fire)
 export const EXTRA_ACTIONS = ['shootLow', 'fall'];
 const GUN_ACTIONS = ['shoot', 'shootLow'];
@@ -85,6 +87,12 @@ function drawPistol(ctx, p, x, y, s, f, ink) {
 
 export function drawStickman(ctx, pose, opts) {
   const T = getTheme();
+  if (opts.role === 'ghost') {                      // ghost race: translucent single-colour neon figure
+    ctx.save(); ctx.shadowBlur = 16; ctx.shadowColor = T.ghost.glow;
+    drawStickman(ctx, pose, { ...opts, role: 'hero', silhouette: false, tint: T.ghost.ink, ghost: true, alpha: (opts.alpha ?? 1) * GHOST_ALPHA });
+    ctx.restore();
+    return;
+  }
   const sil = !!opts.silhouette;
   useStyle(T, sil);
   const action = ACTIONS.includes(pose.action) || EXTRA_ACTIONS.includes(pose.action) ? pose.action : 'idle';
@@ -103,7 +111,8 @@ export function drawStickman(ctx, pose, opts) {
   };
   let ink = E.style.ink;
   if (sil) { fig.rim = { color: enemy ? T.darkFloor.rimEnemy : T.darkFloor.rimHero, w: 2.5 }; fig.shadow = false; }
-  if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
+  if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = opts.ghost ? opts.tint : shade(opts.tint, -0.2); fig.rim = false; }
+  if (opts.ghost) fig.shadow = false;               // a ghost casts no shadow
   drawFigure(ctx, fig);
   if (GUN_ACTIONS.includes(action)) {
     ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
