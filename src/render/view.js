@@ -17,6 +17,7 @@ import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
+import { fitFont, drawButton } from './ui.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
 // HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
@@ -452,19 +453,15 @@ function drawEscape(g, T, ms) {
   g.fillStyle = T.escape.light; g.beginPath(); g.moveTo(cx + 200, roadY - 60); g.lineTo(cx + 420, roadY - 90); g.lineTo(cx + 420, roadY - 20); g.closePath(); g.save(); g.globalAlpha *= 0.25; g.fill(); g.restore();
 }
 
-function button(g, T, r, label, size = 40) {
-  g.fillStyle = T.controls.fill; g.fillRect(r.x, r.y, r.w, r.h);
-  g.strokeStyle = T.controls.stroke; g.lineWidth = 4; g.strokeRect(r.x, r.y, r.w, r.h);
-  g.fillStyle = T.hud.text; g.font = `900 ${size}px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
-}
+// menu button: neon panel, label shrunk to fit the box (long translations)
+function button(g, T, r, label, size = 40) { drawButton(g, T, r, label, { size }); }
 
 // ms: time since the scene started (escape drive-off animation)
 export function drawScene(g, scene, world, settings = {}, ms = 0) {
   if (scene === 'play') return;
   const T = getTheme();
   rect(g, 0, 0, W, GAME_H, T.banner.bg);
-  const line = (txt, y, size, color) => { g.fillStyle = color; g.font = `900 ${size}px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y); };
+  const line = (txt, y, size, color) => { fitFont(g, T, txt, W - 80, size); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y, W - 80); };
   if (scene === 'title') {
     drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero' });
     drawFloppy(g, T, W / 2 + 120, GAME_H * 0.24, 46);
