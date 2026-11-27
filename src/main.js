@@ -7,12 +7,20 @@ import { createKeyboard } from './input/keyboard.js';
 import { createTouchPad } from './input/touch.js';
 import { createViewport, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
 import { BUTTON_LAYOUT } from './input/layout.js';
-import { drawWorld, drawControls, createCamera, updateCamera } from './render/view.js';
+import { drawWorld, drawControls, drawActor, createCamera, updateCamera } from './render/view.js';
 import { startPreview } from './dev/preview.js';
 import { createDemoPolicy } from './dev/demo.js';
+import { getTheme, setTheme, otherTheme, resolveThemeName } from './render/theme.js';
+import { loadSettings, saveSettings } from './game/settings.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game');
+const settings = loadSettings();
+setTheme(resolveThemeName(location.search, settings));
+// Settings: T toggles the theme and remembers it (the settings screen arrives with Task 9/10).
+export function chooseTheme(name) { setTheme(name); settings.theme = getTheme().name; saveSettings(settings); document.body.style.background = getTheme().letterbox; }
+document.body.style.background = getTheme().letterbox;
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyT') chooseTheme(otherTheme()); });
 
 if (params.has('preview')) startPreview(canvas);
 else startGame();
@@ -48,7 +56,7 @@ function startGame() {
   canvas.addEventListener('lostpointercapture', toPad('up'));
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const tune = params.has('tune') ? import('./dev/tune.js').then((m) => m.createTunePanel(restart)) : null;
+  const tune = params.has('tune') ? import('./dev/tune.js').then((m) => m.createTunePanel(restart, chooseTheme)) : null;
   let panel = null; tune?.then((p) => { panel = p; });
 
   if (params.has('record')) { exposeRecorder(); return; }
@@ -60,7 +68,7 @@ function startGame() {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = '#0b0d14'; g.fillRect(0, 0, vp.screenW, vp.screenH);
+      g.fillStyle = getTheme().letterbox; g.fillRect(0, 0, vp.screenW, vp.screenH);
       g.setTransform(vp.scale * dpr, 0, 0, vp.scale * dpr, vp.offsetX * dpr, vp.offsetY * dpr);
       g.save(); g.beginPath(); g.rect(0, 0, LOGICAL_W, LOGICAL_H); g.clip();
       drawWorld(g, world, cam);
@@ -80,11 +88,13 @@ function startGame() {
   // ?record=1: no real-time loop. tools/record.mjs calls __rec.tick()/draw() per frame (deterministic).
   function exposeRecorder() {
     const demo = createDemoPolicy(), cmds = [];
+    let actors = [];
     const draw = () => {
       updateCamera(cam, world, 1 / 60);
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0d14'; g.fillRect(0, 0, vp.screenW, vp.screenH);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = getTheme().letterbox; g.fillRect(0, 0, vp.screenW, vp.screenH);
       g.setTransform(vp.scale * dpr, 0, 0, vp.scale * dpr, vp.offsetX * dpr, vp.offsetY * dpr);
       drawWorld(g, world, cam);
+      for (const a of actors) drawActor(g, world, cam, a);
       const c = cmds[cmds.length - 1] || 0;
       drawControls(g, BUTTON_LAYOUT, (name) => (c & { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, FIRE: 16, JUMP: 32 }[name]) !== 0);
     };
@@ -93,6 +103,10 @@ function startGame() {
       draw,
       info: () => ({ tick: world.tick, phase: demo.phase, events: world.events, player: world.player, cars: world.elevators }),
       cmds: () => cmds,
+      world: () => world,
+      stage(fn) { fn(world); },
+      setActors(list) { actors = list; },
+      settle() { cam.y = world.player.floor; },
     };
     draw();
   }

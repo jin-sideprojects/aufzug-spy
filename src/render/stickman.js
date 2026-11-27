@@ -1,21 +1,34 @@
 // src/render/stickman.js — adapter over the GrowKaz studio rig (vendor/growkaz, unmodified).
 // The rig is time-free here: the caller passes `phase` (0..1, loops) every tick.
+// Colours come from the active theme (src/render/theme.js).
 //
 // drawStickman(ctx, pose, opts)
 //   pose = { action: 'idle'|'walk'|'run'|'jump'|'duck'|'shoot'|'ride', phase: 0..1, facing: 1|-1 }
-//   opts = { x, y /* feet */, scale, tint?: css colour, alpha?: 0..1, outfit?, expr? }
+//   opts = { x, y /* feet */, scale, tint?: css colour, alpha?: 0..1, silhouette?: bool, outfit?, expr? }
 import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
+import { STYLES } from '../../vendor/growkaz/styles.js';
 import { POSES, walkPose, blendPose, drawFigure } from '../../vendor/growkaz/rig2d.js';
+import { getTheme } from './theme.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
 
-// the hero: mustard trench coat + fedora (enemies get black suit + sunglasses later)
-export const HERO_OUTFIT = { top: 'trench', color: '#e0a43a', legs: '#2a3150', head: 'fedora', headColor: '#5a3a24' };
+// the hero: trench coat + fedora; colours per theme
+export const heroOutfit = (T = getTheme()) => ({ top: 'trench', head: 'fedora', ...T.figure.outfit });
 
 const TAU = Math.PI * 2;
 const wrap = (p) => ((p % 1) + 1) % 1;
 
-function ensureStyle() { if (!E.style || E.styleId !== 'pop') setStyle('pop'); }
+// Rig colours come from the studio's global style (S()). Register one runtime style per
+// theme (+ one for silhouettes) on the studio STYLES table — the vendor files stay untouched.
+function useStyle(T, silhouette) {
+  const id = silhouette ? `ses_${T.name}_sil` : `ses_${T.name}`;
+  if (!STYLES[id]) {
+    const c = silhouette ? { ink: T.darkFloor.silhouette, inkFar: T.darkFloor.silhouette, feature: T.darkFloor.silhouette }
+      : { ink: T.figure.ink, inkFar: T.figure.inkFar, feature: T.figure.feature };
+    STYLES[id] = { ...STYLES.pop, ...c, name: id };
+  }
+  if (E.styleId !== id) setStyle(id);
+}
 
 // small breathing offset on the upper body, looping exactly once per phase cycle
 function breatheLoop(p, phase, amt = 1) {
@@ -44,6 +57,12 @@ export function poseFor(action, phase) {
   }
 }
 
+// gun tip in world coords for a shooter (where a muzzle flash goes)
+export function muzzlePoint(pose, opts) {
+  const p = poseFor('shoot', pose.phase ?? 0), f = pose.facing === -1 ? -1 : 1, s = opts.scale ?? 1;
+  return { x: opts.x + f * s * (p.hF[0] + 26), y: opts.y + s * (p.hF[1] - 7) };
+}
+
 function drawPistol(ctx, p, x, y, s, f, ink) {
   const h = p.hF;
   ctx.save();
@@ -54,20 +73,24 @@ function drawPistol(ctx, p, x, y, s, f, ink) {
 }
 
 export function drawStickman(ctx, pose, opts) {
-  ensureStyle();
+  const T = getTheme();
+  const sil = !!opts.silhouette;
+  useStyle(T, sil);
   const action = ACTIONS.includes(pose.action) ? pose.action : 'idle';
   const p = poseFor(action, pose.phase ?? 0);
   const f = pose.facing === -1 ? -1 : 1;
   const s = opts.scale ?? 1;
-  const tinted = typeof opts.tint === 'string';
-  const ink = tinted ? opts.tint : E.style.ink;
+  const tinted = !sil && typeof opts.tint === 'string';
   const fig = {
     x: opts.x, y: opts.y, s, facing: f, pose: p,
-    outfit: tinted ? undefined : (opts.outfit ?? HERO_OUTFIT),
+    outfit: tinted || sil ? undefined : (opts.outfit ?? heroOutfit(T)),
     expr: opts.expr ?? (action === 'shoot' ? 'determined' : 'neutral'),
     alpha: opts.alpha,
+    rim: { color: T.figure.rim },
   };
-  if (tinted) { fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
+  let ink = E.style.ink;
+  if (sil) { fig.rim = { color: T.darkFloor.rim, w: 3 }; fig.shadow = false; }
+  if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
   drawFigure(ctx, fig);
   if (action === 'shoot') {
     ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;

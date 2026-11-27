@@ -18,5 +18,8 @@
   "tune.brake": "Brake (floors/s²)",
   "tune.tolerance": "Stop tolerance (floors)",
   "tune.readout": "car",
-  "tune.reset": "Restart (R)"
+  "tune.reset": "Restart (R)",
+  "settings.theme": "Theme",
+  "theme.dark": "Night (dark)",
+  "theme.light": "Day (light)"
 }

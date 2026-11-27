@@ -2,7 +2,8 @@ import { describe, test, expect } from 'vitest';
 import { recordCalls, strokes } from '../helpers/fakeCtx.js';
 import { drawStickman, ACTIONS } from '../../src/render/stickman.js';
 
-const POP_INK = '#1b1f2e';
+import { getTheme } from '../../src/render/theme.js';
+const POP_INK = getTheme().figure.ink; // active theme's line colour
 const at = (x = 100, y = 200) => ({ x, y, scale: 1 });
 
 describe('drawStickman', () => {

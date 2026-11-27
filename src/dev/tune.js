@@ -1,6 +1,7 @@
 // Dev-only tuning panel (?tune=1): edits TUNING live and shows the car readout.
 import { TUNING } from '../sim/constants.js';
 import { t } from '../i18n/index.js';
+import { THEMES, getTheme } from '../render/theme.js';
 
 const SLIDERS = [
   ['tune.speedManual', () => TUNING.ELEV_SPEED.manual, (v) => { TUNING.ELEV_SPEED.manual = v; }, 0.8, 5, 0.1],
@@ -11,9 +12,9 @@ const SLIDERS = [
   ['tune.tolerance', () => TUNING.STOP_TOLERANCE, (v) => { TUNING.STOP_TOLERANCE = v; }, 0.01, 0.2, 0.01],
 ];
 
-export function createTunePanel(onRestart) {
+export function createTunePanel(onRestart, onTheme) {
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;top:8px;right:8px;z-index:10;background:rgba(20,24,36,.92);color:#fff;font:13px system-ui,sans-serif;padding:10px 12px;border-radius:10px;width:250px;touch-action:auto';
+  box.style.cssText = `position:fixed;top:8px;right:8px;z-index:10;background:${getTheme().panel.bg};color:${getTheme().panel.text};font:13px system-ui,sans-serif;padding:10px 12px;border-radius:10px;width:250px;touch-action:auto`;
   const h = document.createElement('div'); h.textContent = t('tune.title'); h.style.cssText = 'font-weight:800;margin-bottom:6px'; box.append(h);
   for (const [key, get, set, min, max, stepV] of SLIDERS) {
     const row = document.createElement('label'); row.style.cssText = 'display:block;margin:6px 0';
@@ -23,6 +24,11 @@ export function createTunePanel(onRestart) {
     input.addEventListener('input', () => { set(+input.value); show(); });
     show(); row.append(name, input); box.append(row);
   }
+  const themeRow = document.createElement('label'); themeRow.style.cssText = 'display:block;margin:6px 0';
+  const sel = document.createElement('select');
+  for (const name of Object.keys(THEMES)) { const o = document.createElement('option'); o.value = name; o.textContent = t(`theme.${name}`); sel.append(o); }
+  sel.value = getTheme().name; sel.addEventListener('change', () => onTheme?.(sel.value));
+  themeRow.append(`${t('settings.theme')} `, sel); box.append(themeRow);
   const btn = document.createElement('button'); btn.textContent = t('tune.reset'); btn.style.cssText = 'margin-top:6px;width:100%'; btn.addEventListener('click', onRestart); box.append(btn);
   const out = document.createElement('pre'); out.style.cssText = 'margin:8px 0 0;font:12px ui-monospace,monospace;white-space:pre'; box.append(out);
   document.body.append(box);

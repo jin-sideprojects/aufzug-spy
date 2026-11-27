@@ -15,6 +15,8 @@ export function createWorld(def, seed) {
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
+    floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
+    flashes: [],                                                                 // Task 7: muzzle flashes {floor, x, facing, ticks}
     prevCmd: 0,
     events: [],
   };
