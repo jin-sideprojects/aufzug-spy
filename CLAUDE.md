@@ -1,0 +1,74 @@
+# Stickman Elevator Spy — Claude 인수인계 (2026-11-27 기준)
+
+졸라맨 비밀요원이 엘리베이터를 직접 운전하며 문서를 모아 탈출하는 9:16 Android용 액션 게임(웹 기술 + 나중에 Capacitor). 사용자는 **한국어**로 소통한다. 기획서(진실의 원천): `docs/superpowers/specs/2026-11-27-stickman-elevator-spy-design.md`. 1차 구현 계획: `docs/superpowers/plans/2026-11-27-stickman-elevator-core.md`.
+
+## 현재 상태
+- **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도.
+- 테스트 **246개 통과**(`npm test`, 30개 파일). 마지막 기능 커밋 `ac871a2`(이 파일을 추가한 커밋이 그다음).
+- 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
+- 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
+
+## 실행·테스트·녹화
+```bash
+npm i                     # 처음 한 번
+npm run dev               # http://localhost:5178 (vite.config.js에서 포트 고정)
+npm test                  # vitest 전체
+npx vite build            # dist/
+node tools/botrun.mjs stage01 1,2,3          # 봇이 헤드리스로 플레이(시드별 결과). DIFFICULTY='"standard"' 로 난이도 덮어쓰기
+node tools/record.mjs --query "stage=stage01&bot=1&seed=6" --out out/clear.mp4 --max 400   # 봇 클리어 영상(30fps, 1080×1920)
+node tools/record.mjs                         # 6층 시제품 데모(stage=proto)
+node tools/stills.mjs                         # 테마·호출·어두운 층·전투 스틸 → out/stills/
+```
+- URL 옵션: `?stage=stage01|proto` `?seed=N` `?theme=dark|light` `?play=1`(타이틀 건너뜀) `?tune=1`(엘리베이터 손맛 조정 패널) `?preview=1`(졸라맨 동작 미리보기) `?record=1[&bot=1]`.
+- 키보드: 화살표, Space 점프, X 쏘기, Shift 달리기, T 테마 전환, S 설정(타이틀에서), R 다시 시작, Esc 뒤로.
+- 녹화·스틸 도구는 **스튜디오의 Playwright를 읽기 전용으로 import**하고 ffmpeg는 `C:\Users\hissh\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe`(환경변수 `FFMPEG`로 바꿀 수 있음). 개발 서버가 떠 있어야 한다. `out/`은 git 제외.
+- 앱의 브라우저 창이 숨겨져 있으면 requestAnimationFrame이 느려져서 실시간 확인이 어렵다 → 녹화·스틸 도구(결정론 재생)로 확인한다.
+
+## 폴더 구조
+```
+src/sim/        결정론 시뮬레이션(60Hz 고정 단계): constants, rng, input(BTN 비트), building, world(step/worldHash),
+                elevator, player, enemy, combat(총알·깔림·전등·목숨), docs(빨간 문·탈출), score, difficulty
+src/render/     theme.js(모든 색), view.js(빌딩·HUD·장면 화면), stickman.js(스튜디오 리그 어댑터), shatter.js(회색 블록)
+src/input/      keyboard, touch, gamepad, tilt, viewport(레터박스), layout(버튼 배치)
+src/game/       loop(누적기·일시정지), scenes(title/settings/play/clear/fail), pointerRouter, settings(localStorage), settingsScreen, stages(스테이지+난이도 로더)
+src/dev/        preview, tune(조정 패널), demo(시제품 데모 정책), bot(스크립트 플레이어)
+src/i18n/en.json  화면 글자 전부
+stages/         stage01.json(15층, 난이도 easy), proto.json(6층 시제품, standard), difficulty.json(easy/standard 프리셋)
+vendor/growkaz/ 스튜디오 엔진 복사본(원본과 바이트 동일, README에 출처·stat)
+tests/          src와 같은 구조 + fixtures/mini.json(3층 테스트 스테이지) + helpers/fakeCtx.js(캔버스 호출 기록)
+tools/          botrun, record, stills
+```
+
+## 반드시 지킬 규칙
+- 스튜디오 `D:\3d-video-studio\growkaz-stickman-studio`는 **읽기만**. 확정 결과물(MBTI 31편, `out_all/`, `out_shorts/`) 절대 수정 금지. vendor 파일도 고치지 말고 `src/render/stickman.js` 어댑터에서 처리.
+- `src/sim/` 안에서 `Math.random`, `Date.now`, `performance.now` 금지(테스트가 검사). 모든 게임 규칙 변경은 `step(world, cmd)` 안에서만. 난수는 `world.rng`.
+- **색은 `src/render/theme.js`에만**(dark 기본=밤 네온, light=낮 pop). 그리기 코드에 색 값 직접 쓰면 테스트 실패.
+- **화면 글자는 `src/i18n/en.json` 키로만**(다국어는 5차).
+- 탈락 연출은 회색 → 블록 흩어짐. 피 표현, 원작(Taito Elevator Action) 이름·그래픽·소리 금지.
+- TDD: 테스트를 먼저 쓰고 실패를 확인한 뒤 구현. 사용자 확인 지점에서는 보고하고 멈춘다.
+- Windows: Git Bash는 `/d/...`, Node ESM 동적 import는 `file:///D:/...`. 저장소는 LF로 저장되지만 작업 사본이 CRLF가 될 수 있어 여러 줄 문자열 치환 전에 줄 끝을 확인.
+
+## 주요 결정(이유는 커밋 메시지에)
+- 엘리베이터: ▲▼ 누르는 만큼 운전, 떼면 제동(ELEV_BRAKE 30, ≤5틱). 층 0.32층 앞에서 떼면 정확히 그 층에 붙는 멈춤 보조(STOP_ASSIST). 허용 오차 0.06층 밖이면 층 사이에 서고 문이 안 열림. 조정값은 `TUNING`(?tune=1).
+- 자동 엘리베이터는 모든 층에 1.5초 정차, 끝에서 방향 전환. 그 안에서 ▼는 엎드리기.
+- 빈 일반/화물 엘리베이터 호출: 통로 앞에서 ▲▼, 0.8층/초(화물 절반), 운행 범위 밖·통로 안·적 탑승 중이면 거절(빨간 램프). 닫히는 중인 빈 차 문은 ▲로 다시 열림. 호출된 차는 3초 뒤 문 닫고 대기.
+- 탈 때 누른 ◀▶는 한 번 떼야 내림. lateBoard(닫히는 마지막 25%)는 같은 차·같은 층 재탑승이면 없음.
+- 깔림: 플레이어는 위에서 내려오는 차에만 깔리고 올라오는 차는 가까운 복도로 밀어냄. 적은 양쪽 다 깔림.
+- 적: 파란 문에서 등장, 조준 자세로 높게(엎드려 피함)/낮게(점프로 피함) 예고 후 발사. 빈 차를 타고 플레이어 층으로 오며, 문이 열리면 바로 내려 조준. 문이 열린 차 안으로는 총알이 들어감.
+- 전등: 점프 중에 쏜 총알만 맞힘. 떨어지면 아래 적 탈락, 그 층 3초 어두움(dark 테마에서는 실루엣과 총구 불빛만).
+- 목숨 3, 죽으면 마지막으로 탄 엘리베이터 앞에서 재시작(문서 유지, 적 제거). 시간(300초)은 보너스용, 시간 초과로 지지 않음. 점수: 문서 500, 적 100, lateBoard 200, 남은 초당 10.
+- 난이도는 스테이지별(`stages/difficulty.json`). stage01=easy(봇 클리어 80/100), standard(이전 값, 봇 48/100)는 나중 스테이지용. 실패는 모두 문서 3/5 지점(7~9층 자동 C 주변)에 몰림.
+
+## 미뤄 둔 문제
+- 점프 높이 판정에 `Math.sin` 사용, `TUNING`이 실행 중 변경 가능하고 해시에 없음 → **고스트(4차) 전에 고정 필요**.
+- 재시작 위치가 화면 끝·옆 통로를 검사하지 않음(stage01은 문제없음).
+- `src/render/shatter.js`가 회색 `rgb()`를 직접 만듦(테마로 옮길 것).
+- 화면 아래 버튼이 safe-area(홈 표시줄·제스처 바)를 피하지 않음 → 2차.
+- 실제 게임패드·기울기 센서 미검증(이 PC의 브라우저는 센서 권한 "denied", 설정 화면에 안내 표시).
+- 터치 RUN 버튼 없음(스펙상 달리기는 기울기로만). 틱 사이 보간 없음(120Hz 화면에서 약간 끊김 가능).
+
+## 다음 할 일: 2차 계획 — Capacitor Android 포장 + 태블릿 실기 테스트
+1. `docs/superpowers/plans/`에 2차 계획 작성(superpowers:writing-plans). Capacitor 버전과 JDK 요구 확인(이 PC: OpenJDK 17 있음, JAVA_HOME 미설정).
+2. **Android SDK/adb가 이 PC에 없음** → 사용자가 Android Studio 설치. USB 디버깅 켠 태블릿 필요(사용자 준비).
+3. 실기에서 확인: 터치 지연·멀티터치, 60fps 유지, safe-area, 기울기 권한(WebView), 게임패드 인식, 백그라운드 복귀 시 일시정지.
+4. 이후: 3차(스테이지 2~10, 소리), 4차(고스트·데일리), 5차(다국어·결제·스토어) — 스펙 11장 순서.
