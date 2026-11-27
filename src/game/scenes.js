@@ -18,6 +18,7 @@ export function createScenes({ onEnter, now = () => (typeof performance !== 'und
       if (world.status === 'won') enter('clear');
       else if (world.status === 'lost') enter('fail');
     },
+    since() { return now() - enteredAt; },
     canAdvance() { return !(current === 'clear' || current === 'fail') || now() - enteredAt >= MENU_LOCK_MS; },
   };
 }

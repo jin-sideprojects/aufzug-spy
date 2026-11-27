@@ -15,6 +15,7 @@ import { BTN } from './sim/input.js';
 import { TUNING } from './sim/constants.js';
 import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera } from './render/view.js';
 import { startPreview } from './dev/preview.js';
+import { createFx } from './render/fx.js';
 import { createDemoPolicy } from './dev/demo.js';
 import { createBot } from './dev/bot.js';
 import { getTheme, setTheme, otherTheme, resolveThemeName, setStage } from './render/theme.js';
@@ -43,7 +44,8 @@ else startGame();
 function startGame() {
   const g = canvas.getContext('2d');
   let world, cam, touch = null, inputCmd = null;
-  const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); };
+  const fx = createFx();
+  const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); fx.items = []; fx.shake = 0; };
   newRun();
   // every scene change releases held buttons; a new run starts with the currently held buttons as
   // 'already pressed' so the Space/A that started the game does not also jump
@@ -120,10 +122,14 @@ function startGame() {
     g.fillStyle = getTheme().letterbox; g.fillRect(0, 0, vp.screenW, vp.screenH);
     g.setTransform(vp.scale * dpr, 0, 0, vp.scale * dpr, vp.offsetX * dpr, vp.offsetY * dpr);
     g.save(); g.beginPath(); g.rect(0, 0, LOGICAL_W, LOGICAL_H); g.clip();
+    const [sx, sy] = fx.shakeOffset();
+    g.save(); g.translate(sx, sy);
     drawWorld(g, world, cam);
+    fx.draw(g, cam);
     extra?.();
+    g.restore();
     drawControls(g, touch.layout, pressed);
-    drawScene(g, scenes.current, world, settings);
+    drawScene(g, scenes.current, world, settings, scenes.since());
     g.restore();
   };
 
@@ -131,10 +137,11 @@ function startGame() {
 
   let lastDraw = null, lastPad = 0;
   const loop = createLoop({
-    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); scenes.update(world); },
+    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); },
     onDraw: () => {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
+      fx.update(dt);
       const pad = gamepad.cmd(), padPress = pad & ~lastPad & (BTN.JUMP | BTN.FIRE); lastPad = pad;   // gamepad A/B also confirms menus
       if (padPress && scenes.current !== 'play' && scenes.current !== 'settings') advance();
       paint((name) => touch.pressed(name) || (pad & BTN[name]) !== 0);
@@ -161,7 +168,7 @@ function startGame() {
     window.__rec = {
       tick() {
         if (world.status !== 'playing') { after += 1; return after > 150 ? 'end' : world.status; }
-        const c = policy.cmd(world); cmds.push(c); step(world, c); scenes.update(world); updateCamera(cam, world, 1 / 60);
+        const c = policy.cmd(world); cmds.push(c); step(world, c); fx.ingest(world); fx.update(1 / 60); scenes.update(world); updateCamera(cam, world, 1 / 60);
         return policy.phase ?? policy.mode;
       },
       draw,

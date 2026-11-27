@@ -13,7 +13,7 @@ import { getTheme } from './theme.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
 // extra poses on top of the core seven: shootLow = crouched, gun out (low shot / ducking fire)
-export const EXTRA_ACTIONS = ['shootLow'];
+export const EXTRA_ACTIONS = ['shootLow', 'fall'];
 const GUN_ACTIONS = ['shoot', 'shootLow'];
 
 // the hero: trench coat + fedora; colours per theme
@@ -61,6 +61,7 @@ export function poseFor(action, phase) {
       const kick = Math.max(0, 1 - ph * 4) * 10;
       return { ...POSES.crouch, eF: [32, -104 - kick * 0.4], hF: [64 - kick * 0.3, -108 - kick] };
     }
+    case 'fall': return POSES.fall;
     case 'ride': return breatheLoop(POSES.relaxed, ph, 0.7);
     case 'idle':
     default: return breatheLoop(POSES.stand, ph, 1);

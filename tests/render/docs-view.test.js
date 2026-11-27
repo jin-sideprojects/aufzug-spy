@@ -29,7 +29,7 @@ for (const theme of ['dark', 'light']) {
     w.doors[0].used = true;
     expect(fills(draw(w, 1)).has(T.door.used)).toBe(true);
     const visible = draw(w, 1).filter((c) => c.op === 'stroke' && c.style === T.figure.ink).length;
-    w.player.state = 'door';
+    w.player.state = 'door'; w.player.doorT = 15;   // mid-way (entering/leaving fades are drawn)
     const hidden = draw(w, 1).filter((c) => c.op === 'stroke' && c.style === T.figure.ink).length;
     expect(visible).toBeGreaterThan(0);
     expect(hidden).toBe(0);

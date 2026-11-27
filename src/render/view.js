@@ -3,10 +3,10 @@
 // Every colour comes from the active theme (src/render/theme.js).
 // Unlit floors (world.floors[f].darkTicks > 0): dark theme → black band, only silhouettes
 // and muzzle flashes; light theme → the floor is dimmed with an overlay.
-import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS } from '../sim/constants.js';
+import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS, DOOR_ENTER_TICKS } from '../sim/constants.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
-import { drawStickman, muzzlePoint } from './stickman.js';
+import { drawStickman, muzzlePoint, enemyOutfit } from './stickman.js';
 import { getTheme, getStage } from './theme.js';
 import { drawScenery } from './scenery.js';
 import { createShatter } from './shatter.js';
@@ -29,6 +29,7 @@ export function updateCamera(cam, world, dtSec) {
 }
 
 const screenY = (cam, fl) => ANCHOR + (cam.y - fl) * FLOOR_PX;
+export const floorY = screenY;   // for render-side effects (fx.js)
 const colX = (c) => c * COL_PX;
 const doorOpen = (el) => (el.doors === 'open' ? 1 : el.doors === 'opening' ? el.doorT / DOOR_TICKS : el.doors === 'closing' ? 1 - el.doorT / DOOR_TICKS : 0);
 export const isFloorDark = (world, f) => (world.floors?.[f]?.darkTicks ?? 0) > 0;
@@ -64,7 +65,9 @@ function drawFloorBand(g, T, world, f, cam) {
       continue;
     }
     neon(g, T, fill); rect(g, x, yF - 196, 76, 196, fill); noNeon(g);
+    rect(g, x + 8, yF - 188, 60, 3, T.door.frame); rect(g, x + 8, yF - 108, 60, 3, T.door.frame);   // panel lines
     g.fillStyle = T.door.knob; g.beginPath(); g.arc(x + 62, yF - 98, 5, 0, Math.PI * 2); g.fill();
+    if (d.kind === 'red') drawFloppy(g, T, x + 38, yF - 150, 34);           // secret documents inside
   }
   if (b.exit.floor === f) {
     const x = colX(b.exit.col) + COL_PX / 2, open = !world.docs || world.docs.collected >= world.docs.total;
@@ -79,6 +82,13 @@ function drawFloorBand(g, T, world, f, cam) {
   for (const s of shaftsHere) rect(g, colX(s.col) + 2, yF + 8, COL_PX - 4, SLAB - 12, T.shaft); // grated threshold over the shaft
   g.fillStyle = T.floorNum; g.font = `900 34px ${T.font}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.fillText(String(f), 12, yF - 14);
+}
+
+// floppy disk icon (the secret documents), centred at x,y
+export function drawFloppy(g, T, x, y, s) {
+  rect(g, x - s / 2, y - s / 2, s, s, T.doc.floppy);
+  rect(g, x - s * 0.28, y - s / 2, s * 0.5, s * 0.34, T.doc.shutter);
+  rect(g, x - s * 0.34, y + s * 0.06, s * 0.68, s * 0.36, T.doc.label);
 }
 
 // hanging: lamp + light cone; falling: drops (accelerating), dark; broken: shards on the floor
@@ -101,8 +111,12 @@ function carBox(el, shaft, cam) {
   return { x, w, top: bottom - CAR_H, bottom };
 }
 
-function drawCarBack(g, T, el, box, dark) {
-  rect(g, box.x + box.w / 2 - 2, -2000, 4, box.top + 2000, dark ? T.darkFloor.silhouette : T.cable);
+function drawCarBack(g, T, el, box, dark, topY) {
+  rect(g, box.x + box.w / 2 - 2, topY, 4, Math.max(0, box.top - topY), dark ? T.darkFloor.silhouette : T.cable);
+  if (!dark) {                                      // pulley at the top of the shaft
+    g.fillStyle = T.car.pulley; g.beginPath(); g.arc(box.x + box.w / 2, topY, 16, 0, Math.PI * 2); g.fill();
+    rect(g, box.x + 6, topY - 4, box.w - 12, 8, T.car.pulley);
+  }
   if (dark) {                                       // silhouette car: black body, faint outline
     rect(g, box.x - 4, box.top - 10, box.w + 8, CAR_H + 10, T.darkFloor.silhouette);
     g.strokeStyle = T.darkFloor.rim; g.lineWidth = 3; g.strokeRect(box.x - 4, box.top - 10, box.w + 8, CAR_H + 10);
@@ -110,6 +124,7 @@ function drawCarBack(g, T, el, box, dark) {
   }
   neon(g, T, T.car[el.kind]); rect(g, box.x - 4, box.top - 10, box.w + 8, CAR_H + 10, T.car[el.kind]); noNeon(g);
   rect(g, box.x + 4, box.top + 4, box.w - 8, CAR_H - 8, T.car.interior);
+  rect(g, box.x + 12, box.top + 8, box.w - 24, 6, T.car.light);                 // ceiling light
 }
 
 function drawCarFront(g, T, el, box, riding, dark) {
@@ -119,8 +134,11 @@ function drawCarFront(g, T, el, box, riding, dark) {
   rect(g, box.x + 4, box.top + 4, panel, CAR_H - 8, T.car.panel);
   rect(g, box.x + box.w - 4 - panel, box.top + 4, panel, CAR_H - 8, T.car.panel);
   g.restore();
-  const lit = alignedFloor(el) !== null;           // "you can get out here" lamp
-  g.fillStyle = lit ? T.car.lampOk : T.car.lampWait; g.beginPath(); g.arc(box.x + box.w / 2, box.top - 22, 9, 0, Math.PI * 2); g.fill();
+  const lit = alignedFloor(el) !== null;           // "you can get out here" lamp + floor indicator
+  rect(g, box.x + box.w / 2 - 30, box.top - 40, 60, 28, T.car.indicator);
+  g.fillStyle = lit ? T.car.lampOk : T.car.lampWait; g.beginPath(); g.arc(box.x + box.w / 2 - 16, box.top - 26, 7, 0, Math.PI * 2); g.fill();
+  g.fillStyle = T.car.digit; g.font = `900 22px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(Math.round(el.y)), box.x + box.w / 2 + 10, box.top - 26);
 }
 
 const GREY_TICKS = 12;                     // 0.2 s grey, then the figure breaks into blocks
@@ -135,9 +153,10 @@ function drawShatter(g, x, y, seed, deadT) {
 }
 
 // a figure that may be dead: grey for GREY_TICKS, then grey blocks
-function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, deadT, seed, alpha }) {
+function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, deadT, seed, alpha, outfit, shield }) {
   if (dead && deadT >= GREY_TICKS) { drawShatter(g, x, y, seed, deadT); return; }
-  drawStickman(g, { action: dead ? 'idle' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
+  drawStickman(g, { action: dead ? 'fall' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, outfit, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
+  if (shield && !dead && !dark) { rect(g, x + facing * 26 - 8, y - 150, 16, 120, T.enemy.shield); }   // shield agent
 }
 
 function playerAction(p) {
@@ -147,8 +166,8 @@ function playerAction(p) {
   return p.state;
 }
 
-function drawPlayer(g, p, x, y, dark) {
-  drawFigureState(g, getTheme(), { action: playerAction(p), phase: p.state === 'jump' ? p.animPhase : p.shootT > 0 ? 1 - p.shootT / 10 : p.animPhase,
+function drawPlayer(g, p, x, y, dark, alpha) {
+  drawFigureState(g, getTheme(), { alpha, action: playerAction(p), phase: p.state === 'jump' ? p.animPhase : p.shootT > 0 ? 1 - p.shootT / 10 : p.animPhase,
     facing: p.facing, x, y, dark, role: 'hero', dead: p.state === 'dead', deadT: p.deadT, seed: Math.round(p.x) * 31 + Math.round(p.floor) });
 }
 
@@ -157,7 +176,8 @@ function drawEnemy(g, T, world, cam, e) {
   const action = (e.state === 'aim' || e.state === 'shoot') && !e.aimHigh ? 'shootLow' : ENEMY_ACTION[e.state];
   drawFigureState(g, T, { action, phase: e.state === 'shoot' ? e.stateT / 10 : e.state === 'aim' ? 0.3 : e.animPhase, facing: e.facing,
     x: e.x, y: screenY(cam, e.floor), dark: silhouetteMode(T) && isFloorDark(world, e.floor), role: 'enemy',
-    dead: e.state === 'dead', deadT: e.deadT, seed: e.id * 7919, alpha: e.state === 'emerge' ? Math.min(1, e.stateT / ENEMY_EMERGE_TICKS) : undefined });
+    dead: e.state === 'dead', deadT: e.deadT, seed: e.id * 7919, alpha: e.state === 'emerge' ? Math.min(1, e.stateT / ENEMY_EMERGE_TICKS) : undefined,
+    outfit: e.variant === 'fast' ? { ...enemyOutfit(T), color: T.enemy.fast, legs: T.enemy.fast } : undefined, shield: e.variant === 'shield' });
 }
 
 function drawBullet(g, T, world, cam, b) {
@@ -214,13 +234,17 @@ export function drawWorld(g, world, cam) {
     const shaft = b.shafts[i], riding = p.state === 'ride' && p.ridingShaft === shaft.id;
     const dark = silMode && isFloorDark(world, Math.round(el.y));
     const box = carBox(el, shaft, cam);
-    drawCarBack(g, T, el, box, dark);
+    drawCarBack(g, T, el, box, dark, screenY(cam, shaft.maxFloor + 1) + SLAB + 18);
     if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark);
     const rider = (world.enemies || []).find((e) => e.state === 'ride' && e.ridingShaft === shaft.id);
     if (rider) drawStickman(g, { action: 'idle', phase: 0, facing: rider.facing }, { x: box.x + box.w / 2, y: box.bottom - 6, scale: FIG_SCALE, role: 'enemy', silhouette: dark });
     drawCarFront(g, T, el, box, riding || !!rider, dark);
   });
   for (const e of world.enemies || []) if (e.state !== 'ride') drawEnemy(g, T, world, cam, e);
+  if (p.state === 'door') {                        // slipping into the doorway and back out
+    const k = Math.min(p.doorT, DOOR_ENTER_TICKS - p.doorT) / 8;
+    if (k < 1) drawPlayer(g, p, p.x, screenY(cam, p.floor), false, 1 - k);
+  }
   if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)));
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
@@ -248,6 +272,20 @@ export function drawActor(g, world, cam, a) {
 export const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // title / clear / fail overlays on top of the game area (play draws nothing)
+// escape: the hero's getaway car pulls out of the parking garage and drives off to the right
+function drawEscape(g, T, ms) {
+  const roadY = GAME_H * 0.86;
+  rect(g, 0, roadY, W, GAME_H - roadY, T.escape.road);
+  for (let x = ((ms * 0.6) % 160) - 160; x < W; x += 160) rect(g, W - x - 80, roadY + 60, 80, 8, T.ground.stripe);
+  const cx = -220 + Math.min(1, ms / 2600) ** 2 * (W + 440);
+  rect(g, cx, roadY - 70, 200, 50, T.escape.car);
+  rect(g, cx + 40, roadY - 108, 110, 42, T.escape.car);
+  rect(g, cx + 54, roadY - 100, 40, 28, T.escape.glass); rect(g, cx + 100, roadY - 100, 40, 28, T.escape.glass);
+  drawStickman(g, { action: 'ride', phase: 0, facing: 1 }, { x: cx + 74, y: roadY - 40, scale: 0.34, role: 'hero' });
+  for (const wx of [cx + 40, cx + 160]) { g.fillStyle = T.escape.wheel; g.beginPath(); g.arc(wx, roadY - 18, 22, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = T.escape.light; g.beginPath(); g.moveTo(cx + 200, roadY - 60); g.lineTo(cx + 420, roadY - 90); g.lineTo(cx + 420, roadY - 20); g.closePath(); g.save(); g.globalAlpha *= 0.25; g.fill(); g.restore();
+}
+
 function button(g, T, r, label, size = 40) {
   g.fillStyle = T.controls.fill; g.fillRect(r.x, r.y, r.w, r.h);
   g.strokeStyle = T.controls.stroke; g.lineWidth = 4; g.strokeRect(r.x, r.y, r.w, r.h);
@@ -255,12 +293,15 @@ function button(g, T, r, label, size = 40) {
   g.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
 }
 
-export function drawScene(g, scene, world, settings = {}) {
+// ms: time since the scene started (escape drive-off animation)
+export function drawScene(g, scene, world, settings = {}, ms = 0) {
   if (scene === 'play') return;
   const T = getTheme();
   rect(g, 0, 0, W, GAME_H, T.banner.bg);
   const line = (txt, y, size, color) => { g.fillStyle = color; g.font = `900 ${size}px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y); };
   if (scene === 'title') {
+    drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero' });
+    drawFloppy(g, T, W / 2 + 120, GAME_H * 0.24, 46);
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
     button(g, T, SETTINGS_ENTRY, t('title.settings'));
@@ -279,6 +320,7 @@ export function drawScene(g, scene, world, settings = {}) {
     button(g, T, L.back, t('settings.back'));
     return;
   }
+  if (scene === 'clear') drawEscape(g, T, ms);
   line(t(scene === 'clear' ? 'clear.title' : 'fail.title'), GAME_H * 0.34, 84, scene === 'clear' ? T.banner.text : T.call.refused);
   line(`${t('hud.score')} ${world.score}`, GAME_H * 0.48, 54, T.hud.text);
   if (scene === 'clear') line(`${t('result.timeLeft')} ${formatTime(world.timeLeft)}`, GAME_H * 0.56, 40, T.hud.text);
