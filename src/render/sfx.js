@@ -228,7 +228,8 @@ export function createSfx({ baseUrl = 'sfx', createAudioCtx, onPlay } = {}) {
           case 'doorSealed': play('door_seal'); break;
           case 'docCollected': play('doc_get'); break;
           case 'hiddenDoor':
-          case 'itemPickup': play('item_get'); break;
+          case 'itemPickup':
+          case 'minigameWin': play('item_get'); break;
           case 'playerDown': play('player_down'); break;
           case 'escape': play('escape_car'); break;
           default: break;

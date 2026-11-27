@@ -56,8 +56,11 @@ describe('히든문', () => {
     expect(w.player.armorT).toBe(ARMOR_TICKS);
     expect(w.score - score0).toBe(SCORE.hidden);
     expect(w.docs.collected).toBe(0);
-    run(w, 40);
+    expect(w.minigame).not.toBeNull();
+    // 미니게임을 그냥 두면 제한 시간(최대 720틱) + 결과 화면 뒤에 안전하게 복도로 나온다
+    for (let i = 0; i < 900 && w.minigame; i++) step(w, 0);
     expect(w.player.state).toBe('idle');
+    expect(w.minigame).toBeNull();
     w.player.armorT = 0;
     enter(w);
     expect(w.player.state).not.toBe('door');

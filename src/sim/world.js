@@ -12,6 +12,7 @@ import { stepScore } from './score.js';
 import { createItems, stepItems } from './items.js';
 import { createBombs, stepBombs } from './bombs.js';
 import { createMissions, stepMissions } from './missions.js';
+import { stepMinigame } from './minigame.js';
 import { worldDifficulty } from './difficulty.js';
 
 export function createWorld(def, seed) {
@@ -34,6 +35,7 @@ export function createWorld(def, seed) {
     items: createItems(building),
     bombs: createBombs(building),
     missions: createMissions(building),
+    minigame: null,
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
     flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
@@ -57,6 +59,14 @@ export function step(world, cmd) {
   world.events = [];
   stepFlashes(world);
   stepLights(world);
+  if (world.minigame) {
+    stepMinigame(world, cmd);
+    checkEscape(world);
+    stepScore(world);
+    stepMissions(world);
+    world.prevCmd = cmd;
+    return;
+  }
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   stepPlayer(world, cmd);
   stepItems(world);

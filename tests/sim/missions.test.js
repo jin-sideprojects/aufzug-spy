@@ -76,7 +76,7 @@ describe('달성형 임무와 탈출', () => {
     const evs = run(w, 2);
     expect(w.missions[0].state).toBe('done');
     expect(evs.concat(w.events).some((e) => e.type === 'missionDone') || w.missions[0].state === 'done').toBe(true);
-    run(w, 40);
+    for (let i = 0; i < 900 && w.minigame; i++) step(w, 0);   // leave the hidden-room mini-game (time-out + result)
     expect(walkOut(w).some((e) => e.type === 'escape')).toBe(true);
   });
 });

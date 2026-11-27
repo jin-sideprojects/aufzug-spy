@@ -6,6 +6,7 @@
 import { BTN } from '../sim/input.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { shaftStops, servesFloor } from '../sim/building.js';
+import { angleDist, WIRE_BTNS, DODGE_HIT, DODGE_SPEED, DODGE_JUMP_TICKS } from '../sim/minigame.js';
 import { shieldUp } from '../sim/enemy.js';
 import { COL_PX, DOORWAY_MARGIN_PX, ELEV_BRAKE } from '../sim/constants.js';
 
@@ -119,9 +120,45 @@ export function createBot(opts = {}) {
     return dist > 0 ? BTN.UP : BTN.DOWN;
   }
 
+  // hidden-room mini-games: plays them the way a careful person would (see src/sim/minigame.js)
+  function playMinigame(w) {
+    const mg = w.minigame;
+    if (mg.phase !== 'play') return 0;
+    if (mg.kind === 'dial') return angleDist(mg.pos, mg.target) <= mg.halfW * 0.55 ? pressOnce(w, BTN.FIRE) : 0;
+    if (mg.kind === 'wire') {
+      const p = mg.pulses.filter((x) => !x.decoy && !x.hit && !x.gone && Math.abs(x.y - mg.targetY) <= mg.halfW * 0.6)[0];
+      if (!p) return 0;
+      // never tap a wire while a decoy sits on its fuse window closer than the real spark
+      const decoy = mg.pulses.find((x) => x.decoy && !x.hit && !x.gone && x.ch === p.ch && Math.abs(x.y - mg.targetY) <= Math.abs(p.y - mg.targetY));
+      return decoy ? 0 : pressOnce(w, WIRE_BTNS[p.ch]);
+    }
+    if (mg.kind === 'code') return mg.showing ? 0 : pressOnce(w, mg.seq[mg.index]);
+    if (mg.kind === 'pins') { const h = mg.pins[mg.index].h; return h >= mg.band[0] + 0.04 ? pressOnce(w, BTN.FIRE) : 0; }
+    if (mg.kind === 'dodge') {
+      const ahead = mg.lasers.map((l) => ({ l, d: l.x - mg.x })).filter(({ d }) => d > -DODGE_HIT - 0.01 && d < 0.3).sort((a, b) => a.d - b.d)[0];
+      if (!ahead || mg.jumpT > 0) return BTN.RIGHT;
+      const { l, d } = ahead;
+      if (l.type === 'high') return d < 0.12 ? BTN.RIGHT | BTN.DOWN : BTN.RIGHT;
+      if (l.type === 'curtain') {
+        const offLeft = l.on ? 0 : l.period - l.t;                         // ticks until it lights again
+        if (d > 0.1) return BTN.RIGHT;
+        return !l.on && offLeft > 14 ? BTN.RIGHT : 0;                      // wait at the curtain for a long enough gap
+      }
+      // low beam: jump from the spot where the high part of the hop (ticks 4..26) covers its whole sweep
+      // range, so it cannot catch us whichever way it turns
+      const lo = DODGE_SPEED * 4, hi = DODGE_SPEED * (DODGE_JUMP_TICKS - 4);
+      const from = l.maxX + DODGE_HIT - hi, to = l.minX - DODGE_HIT - lo;
+      if (mg.x < from) return BTN.RIGHT;
+      return mg.x <= to + 1e-9 ? BTN.RIGHT | pressOnce(w, BTN.JUMP) : 0;   // overshot the spot: hold (it sweeps away again)
+    }
+    return 0;
+  }
+
   function plan(w) {
     const p = w.player;
-    if (w.status !== 'playing' || p.state === 'dead' || p.state === 'door') return 0;
+    if (w.status !== 'playing' || p.state === 'dead') return 0;
+    if (w.minigame) return playMinigame(w);
+    if (p.state === 'door') return 0;
     const g = goal(w);
     if (p.state === 'ride') {
       const i = w.building.shafts.findIndex((s) => s.id === p.ridingShaft), el = w.elevators[i], shaft = w.building.shafts[i];

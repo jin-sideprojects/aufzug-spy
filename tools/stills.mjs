@@ -75,6 +75,35 @@ const ROUND3 = [...hintShots('dark'), ...hintShots('light'), ...shots3('dark'), 
 // --ui: menu/overlay screens drawn from view models over a stage01 frame (pause button + overlay,
 // stage select, leaderboard, a ghost beside the hero). The page's own modules are imported, so these
 // are the real drawing functions; the canvas keeps the logical 1080×1920 transform after __rec.draw().
+// --mg: the hidden-room mini-games, each started in the real page and played to a telling moment
+// (bot = the scripted player; frames = sim ticks), plus win/lose result banners.
+if (process.argv.includes('--mg')) {
+  const SHOTS_MG = {
+    dial: `async (r) => { const m = await import('/src/sim/minigame.js'), b = await import('/src/dev/bot.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'dial'); });
+      const bot = b.createBot(); let w; r.stage((x) => { w = x; }); for (let i = 0; i < 600 && w.minigame.stage < 1; i++) r.press(bot.cmd(w)); r.press(0, 22); }`,
+    wire: `async (r) => { const m = await import('/src/sim/minigame.js'), b = await import('/src/dev/bot.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'wire'); });
+      const bot = b.createBot(); let w; r.stage((x) => { w = x; }); for (let i = 0; i < 120; i++) r.press(bot.cmd(w)); }`,
+    code: `async (r) => { const m = await import('/src/sim/minigame.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'code'); }); r.press(0, 72); }`,
+    dodge: `async (r) => { const m = await import('/src/sim/minigame.js'), b = await import('/src/dev/bot.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'dodge'); });
+      const bot = b.createBot(); let w; r.stage((x) => { w = x; }); for (let i = 0; i < 400 && !(w.minigame.jumpT > 12 && w.minigame.x > -0.75); i++) r.press(bot.cmd(w)); }`,
+    pins: `async (r) => { const m = await import('/src/sim/minigame.js'), b = await import('/src/dev/bot.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'pins'); });
+      const bot = b.createBot(); let w; r.stage((x) => { w = x; }); for (let i = 0; i < 600 && w.minigame.index < 2; i++) r.press(bot.cmd(w)); r.press(0, 9); }`,
+    win: `async (r) => { const m = await import('/src/sim/minigame.js'), b = await import('/src/dev/bot.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'pins'); });
+      const bot = b.createBot(); let w; r.stage((x) => { w = x; }); for (let i = 0; i < 900 && w.minigame.phase === 'play'; i++) r.press(bot.cmd(w)); r.press(0, 3); }`,
+    lose: `async (r) => { const m = await import('/src/sim/minigame.js'); r.stage((w) => { w.spawnT = 1e9; w.player.state = 'door'; m.startMinigame(w, 'dial'); });
+      let w; r.stage((x) => { w = x; }); for (let i = 0; i < 900 && w.minigame.phase === 'play'; i++) r.press(i % 37 === 5 ? 16 : 0); r.press(0, 3); }`,
+  };
+  for (const theme of ['dark', 'light']) for (const [name, fn] of Object.entries(SHOTS_MG)) {
+    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+    await page.goto(`${URL_}/?record=1&stage=stage02&theme=${theme}`);
+    await page.waitForFunction(() => window.__rec);
+    await page.evaluate(`(${fn})(window.__rec).then(() => { window.__rec.settle(); window.__rec.draw(); })`);
+    const file = path.join(OUT, `mg_${name}_${theme}.png`);
+    await page.locator('#game').screenshot({ path: file });
+    await page.close(); console.log(file);
+  }
+  await browser.close(); process.exit(0);
+}
 if (process.argv.includes('--ui')) {
   const SHOTS_UI = {
     pause: `async () => { const ui = await import('/src/render/ui.js'), th = await import('/src/render/theme.js'), g = document.getElementById('game').getContext('2d');

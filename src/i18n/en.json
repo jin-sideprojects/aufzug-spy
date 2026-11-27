@@ -75,5 +75,20 @@
   "daily.best": "BEST",
   "daily.play": "Play today's run",
   "board.title": "LEADERBOARD",
-  "board.you": "YOU"
+  "board.you": "YOU",
+  "mg.dial.title": "SAFE CRACK",
+  "mg.dial.hint": "FIRE when the needle is in the green notch",
+  "mg.wire.title": "CIRCUIT TAP",
+  "mg.wire.hint": "Tap ◀ ▲ ▶ as a spark crosses the fuse · never the red ones",
+  "mg.code.title": "CODE SCAN",
+  "mg.code.watch": "MEMORIZE",
+  "mg.code.input": "REPEAT CODE",
+  "mg.dodge.title": "LASER GRAB",
+  "mg.dodge.hint": "◀ ▶ run · JUMP low beams · ▼ duck high ones · wait for the curtain",
+  "mg.code.hint": "Watch the keypad, then repeat the code",
+  "mg.pins.title": "LOCKPICK",
+  "mg.pins.hint": "FIRE when the lit pin reaches the shear line",
+  "mg.win": "ACCESS GRANTED",
+  "mg.lose": "ALARM!",
+  "mg.reward": "+500  ·  ARMOR"
 }

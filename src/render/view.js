@@ -18,6 +18,7 @@ import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
 import { fitFont, drawButton, drawHintBubble, HINT_BUBBLE } from './ui.js';
+import { drawMinigame } from './minigame.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
 // HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
@@ -447,6 +448,7 @@ export function drawWorld(g, world, cam) {
   if (world.timeLeft !== undefined) { g.textAlign = 'right'; g.fillText(formatTime(world.timeLeft), W - 28, 80); }
   drawArmorHud(g, T, p);
   drawMissionChips(g, T, world);
+  drawMinigame(g, world);
   g.restore();
 }
 
