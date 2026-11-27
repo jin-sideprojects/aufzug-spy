@@ -42,6 +42,18 @@ export function createEnemy(world, { floor, x, facing = 1, variant = 'basic' }) 
 // a door is usable if it rested DOOR_SPAWN_COOLDOWN since its last enemy, was not the last door
 // used (when there is more than one), its floor has no live enemy outside a car, and it is not right beside the player.
 // Doors within SPAWN_NEAR_FLOORS of the player are preferred; else any usable door; else skip.
+// high or low shot. A smart enemy (difficulty.smart, normal/hard) sometimes counters the player's
+// stance: low at a ducking hero, high at a jumping one (the aim pose still shows which). No extra
+// world.rng draw when smart is off, so easy replays are unchanged.
+function chooseAim(world) {
+  const d = world.difficulty, p = world.player;
+  if (d.smart && world.rng.next() < d.smart) {
+    if (p.state === 'duck' || p.ducking) return false;
+    if (p.state === 'jump') return true;
+  }
+  return world.rng.next() < d.highShot;
+}
+
 export function stepSpawner(world) {
   for (const d of world.doors) if (d.spawnRest > 0) d.spawnRest -= 1;
   if (world.spawnT > 0) { world.spawnT -= 1; return; }
@@ -116,7 +128,7 @@ function stepRide(world, e) {
       if (x < X_MIN || x > X_MAX) { side = -side; x = c + side * (HALF_ZONE + 1); }
       Object.assign(e, { x, floor: f, facing: side, ridingShaft: null, dest: null, stateT: 0 });
       el.rider = null; el.holdT = 0;
-      if (playerHere && e.cooldown === 0) { e.state = 'aim'; e.aimHigh = world.rng.next() < world.difficulty.highShot; } else e.state = 'walk';
+      if (playerHere && e.cooldown === 0) { e.state = 'aim'; e.aimHigh = chooseAim(world); } else e.state = 'walk';
       world.events.push({ type: 'enemyExit', id: e.id, floor: f, faced: playerHere });
       return;
     }
@@ -146,8 +158,8 @@ export function stepEnemy(world, e) {
     case 'walk':
       if (sees) {
         e.facing = dx < 0 ? -1 : 1;
-        if (e.cooldown === 0) { e.state = 'aim'; e.stateT = 0; e.aimHigh = world.rng.next() < world.difficulty.highShot; break; }
-        if (Math.abs(dx) > ENEMY_KEEP_PX) walk(world, e, e.facing);
+        if (e.cooldown === 0) { e.state = 'aim'; e.stateT = 0; e.aimHigh = chooseAim(world); break; }
+        if (Math.abs(dx) > (world.difficulty.keepPx ?? ENEMY_KEEP_PX)) walk(world, e, e.facing);
       } else walk(world, e, e.facing, true);
       break;
     case 'ride':

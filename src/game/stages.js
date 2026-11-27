@@ -13,7 +13,7 @@ import stage09 from '../../stages/stage09.json';
 import stage10 from '../../stages/stage10.json';
 import proto from '../../stages/proto.json';
 import presets from '../../stages/difficulty.json';
-import { resolveDifficulty } from '../sim/difficulty.js';
+import { resolveDifficulty, applyLevel } from '../sim/difficulty.js';
 
 const CAMPAIGN = { stage01, stage02, stage03, stage04, stage05, stage06, stage07, stage08, stage09, stage10 };
 const STAGES = { ...CAMPAIGN, proto };
@@ -23,9 +23,10 @@ export function nextStage(name) {
   const list = campaign(), i = list.indexOf(name);
   return i >= 0 && i < list.length - 1 ? list[i + 1] : null;
 }
-export function loadStage(name) {
+// level: the game difficulty from Settings ('easy' = as tuned)
+export function loadStage(name, level = 'easy') {
   const def = STAGES[name];
   if (!def) throw new Error(`unknown stage "${name}"`);
   const difficultyName = typeof def.difficulty === 'string' ? def.difficulty : null;
-  return { ...def, difficultyName, difficulty: resolveDifficulty(def.difficulty, presets) };
+  return { ...def, difficultyName, difficulty: applyLevel(resolveDifficulty(def.difficulty, presets), level) };
 }

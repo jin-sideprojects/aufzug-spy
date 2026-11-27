@@ -1,15 +1,15 @@
-// Bot clear rate per stage: node tools/botrate.mjs [stage01,stage02,...] [seeds=30]
+// Bot clear rate per stage (LEVEL=easy|normal|hard for the game difficulty): node tools/botrate.mjs [stage01,stage02,...] [seeds=30]
 import fs from 'node:fs';
 import { createWorld, step } from '../src/sim/world.js';
 import { createBot } from '../src/dev/bot.js';
-import { resolveDifficulty } from '../src/sim/difficulty.js';
+import { resolveDifficulty, applyLevel } from '../src/sim/difficulty.js';
 
 const presets = JSON.parse(fs.readFileSync(new URL('../stages/difficulty.json', import.meta.url), 'utf8'));
 const names = (process.argv[2] || 'stage01,stage02,stage03,stage04,stage05,stage06,stage07,stage08,stage09,stage10').split(',');
 const n = Number(process.argv[3] || 30);
 for (const name of names) {
   const raw = JSON.parse(fs.readFileSync(new URL(`../stages/${name}.json`, import.meta.url), 'utf8'));
-  const def = { ...raw, difficulty: resolveDifficulty(raw.difficulty, presets) };
+  const def = { ...raw, difficulty: applyLevel(resolveDifficulty(raw.difficulty, presets), process.env.LEVEL || 'easy') };   // LEVEL=normal|hard
   let won = 0, secs = 0, stuck = 0, docsLeft = {}; const deathFloor = {}, missionFail = {};
   for (let seed = 1; seed <= n; seed++) {
     const w = createWorld(def, seed), bot = createBot({ features: !!process.env.FEATURES });
