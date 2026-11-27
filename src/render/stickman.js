@@ -1,0 +1,80 @@
+// src/render/stickman.js — adapter over the GrowKaz studio rig (vendor/growkaz, unmodified).
+// The rig is time-free here: the caller passes `phase` (0..1, loops) every tick.
+//
+// drawStickman(ctx, pose, opts)
+//   pose = { action: 'idle'|'walk'|'run'|'jump'|'duck'|'shoot'|'ride', phase: 0..1, facing: 1|-1 }
+//   opts = { x, y /* feet */, scale, tint?: css colour, alpha?: 0..1, outfit?, expr? }
+import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
+import { POSES, walkPose, blendPose, drawFigure } from '../../vendor/growkaz/rig2d.js';
+
+export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
+
+// the hero: mustard trench coat + fedora (enemies get black suit + sunglasses later)
+export const HERO_OUTFIT = { top: 'trench', color: '#e0a43a', legs: '#2a3150', head: 'fedora', headColor: '#5a3a24' };
+
+const TAU = Math.PI * 2;
+const wrap = (p) => ((p % 1) + 1) % 1;
+
+function ensureStyle() { if (!E.style || E.styleId !== 'pop') setStyle('pop'); }
+
+// small breathing offset on the upper body, looping exactly once per phase cycle
+function breatheLoop(p, phase, amt = 1) {
+  const b = Math.sin(phase * TAU) * 1.8 * amt;
+  const q = { ...p };
+  for (const k of ['head', 'sh', 'eF', 'hF', 'eB', 'hB']) q[k] = [p[k][0], p[k][1] + b];
+  return q;
+}
+
+export function poseFor(action, phase) {
+  const ph = wrap(phase);
+  switch (action) {
+    case 'walk': return walkPose(ph * TAU);
+    case 'run': return walkPose(ph * TAU, { run: true });
+    case 'jump': return blendPose('ready', 'jump', Math.sin(ph * Math.PI)); // take-off → apex → landing
+    case 'duck': return breatheLoop(POSES.crouch, ph, 0.6);
+    case 'shoot': {
+      // arm out; recoil kicks the hand up during the first quarter of the cycle
+      const kick = Math.max(0, 1 - ph * 4) * 14;
+      const p = POSES.point;
+      return { ...p, hF: [p.hF[0] - kick * 0.3, p.hF[1] - kick], eF: [p.eF[0], p.eF[1] - kick * 0.4] };
+    }
+    case 'ride': return breatheLoop(POSES.relaxed, ph, 0.7);
+    case 'idle':
+    default: return breatheLoop(POSES.stand, ph, 1);
+  }
+}
+
+function drawPistol(ctx, p, x, y, s, f, ink) {
+  const h = p.hF;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(f * s, s);
+  rr(ctx, h[0] - 4, h[1] - 12, 30, 10, 3); ctx.fillStyle = ink; ctx.fill();   // barrel + slide
+  rr(ctx, h[0] - 4, h[1] - 6, 10, 16, 3); ctx.fill();                        // grip
+  ctx.restore();
+}
+
+export function drawStickman(ctx, pose, opts) {
+  ensureStyle();
+  const action = ACTIONS.includes(pose.action) ? pose.action : 'idle';
+  const p = poseFor(action, pose.phase ?? 0);
+  const f = pose.facing === -1 ? -1 : 1;
+  const s = opts.scale ?? 1;
+  const tinted = typeof opts.tint === 'string';
+  const ink = tinted ? opts.tint : E.style.ink;
+  const fig = {
+    x: opts.x, y: opts.y, s, facing: f, pose: p,
+    outfit: tinted ? undefined : (opts.outfit ?? HERO_OUTFIT),
+    expr: opts.expr ?? (action === 'shoot' ? 'determined' : 'neutral'),
+    alpha: opts.alpha,
+  };
+  if (tinted) { fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
+  drawFigure(ctx, fig);
+  if (action === 'shoot') {
+    ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
+    drawPistol(ctx, p, opts.x, opts.y, s, f, ink);
+    ctx.restore();
+  }
+}
+
+// vertical extent helper for layout (base rig height ≈ 240 units)
+export const STICKMAN_HEIGHT = 240;

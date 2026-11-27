@@ -1,0 +1,10 @@
+{
+  "preview.title": "Stickman rig preview",
+  "action.idle": "idle",
+  "action.walk": "walk",
+  "action.run": "run",
+  "action.jump": "jump",
+  "action.duck": "duck",
+  "action.shoot": "shoot",
+  "action.ride": "ride"
+}
