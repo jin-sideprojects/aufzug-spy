@@ -5,21 +5,29 @@ import { dirY } from './input.js';
 import { createElevator, stepElevator } from './elevator.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { createDocs, checkEscape } from './docs.js';
+import { stepEnemy, stepSpawner } from './enemy.js';
+import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes } from './combat.js';
+import { ENEMY_SPAWN_TICKS } from './constants.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
+  const rng = createRng(seed);
   return {
     stageId: def.id,
     tick: 0,
     status: 'playing',
-    rng: createRng(seed),
+    rng,
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
     doors: building.doors.map((d) => ({ ...d, used: false })),
     docs: createDocs(building),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
-    flashes: [],                                                                 // Task 7: muzzle flashes {floor, x, facing, ticks}
+    flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
+    enemies: [],
+    nextEnemyId: 1,
+    spawnT: rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]),
+    bullets: [],
     prevCmd: 0,
     events: [],
   };
@@ -29,8 +37,15 @@ export function step(world, cmd) {
   if (world.status !== 'playing') return;
   world.tick += 1;
   world.events = [];
+  stepFlashes(world);
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   stepPlayer(world, cmd);
+  stepSpawner(world);
+  for (const e of world.enemies) stepEnemy(world, e);
+  stepBullets(world);
+  stepCrush(world);
+  stepKicks(world);
+  stepDeaths(world);
   checkEscape(world);
   world.prevCmd = cmd;
 }

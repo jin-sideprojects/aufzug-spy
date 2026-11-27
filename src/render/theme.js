@@ -25,6 +25,8 @@ const light = {
   preview: { bg: '#eef3fb', title: '#2a3150', label: '#5a6488', floor: '#c9d3e8' },
   panel: { bg: 'rgba(20,24,36,.92)', text: '#ffffff' },
   enemy: { suit: '#2a2833', tie: '#c0392b' },
+  bullet: { player: '#e8a317', enemy: '#d63a3a' },
+  dead: { tint: '#888888' },
   call: { panel: '#1b1f2e', frame: '#6b77a0', lamp: '#ffa21a', digit: '#ffa21a', refused: '#ff2d2d' },
 };
 
@@ -50,6 +52,8 @@ const dark = {
   preview: { bg: '#0a0f24', title: '#e8f0ff', label: '#8fa2d8', floor: '#2a3358' },
   panel: { bg: 'rgba(8,12,28,.92)', text: '#e8f0ff' },
   enemy: { suit: '#11131c', tie: '#ff3b5c' },
+  bullet: { player: '#fff3a0', enemy: '#ff5a7a' },
+  dead: { tint: '#888888' },
   call: { panel: '#0a0e1f', frame: '#2de2e6', lamp: '#ffd23f', digit: '#ffd23f', refused: '#ff2d4a' },
 };
 

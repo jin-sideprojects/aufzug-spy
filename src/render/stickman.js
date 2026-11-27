@@ -12,6 +12,9 @@ import { POSES, walkPose, blendPose, drawFigure } from '../../vendor/growkaz/rig
 import { getTheme } from './theme.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
+// extra poses on top of the core seven: shootLow = crouched, gun out (low shot / ducking fire)
+export const EXTRA_ACTIONS = ['shootLow'];
+const GUN_ACTIONS = ['shoot', 'shootLow'];
 
 // the hero: trench coat + fedora; colours per theme
 export const heroOutfit = (T = getTheme()) => ({ top: 'trench', head: 'fedora', ...T.figure.outfit });
@@ -54,6 +57,10 @@ export function poseFor(action, phase) {
       const p = POSES.point;
       return { ...p, hF: [p.hF[0] - kick * 0.3, p.hF[1] - kick], eF: [p.eF[0], p.eF[1] - kick * 0.4] };
     }
+    case 'shootLow': {
+      const kick = Math.max(0, 1 - ph * 4) * 10;
+      return { ...POSES.crouch, eF: [32, -104 - kick * 0.4], hF: [64 - kick * 0.3, -108 - kick] };
+    }
     case 'ride': return breatheLoop(POSES.relaxed, ph, 0.7);
     case 'idle':
     default: return breatheLoop(POSES.stand, ph, 1);
@@ -62,7 +69,7 @@ export function poseFor(action, phase) {
 
 // gun tip in world coords for a shooter (where a muzzle flash goes)
 export function muzzlePoint(pose, opts) {
-  const p = poseFor('shoot', pose.phase ?? 0), f = pose.facing === -1 ? -1 : 1, s = opts.scale ?? 1;
+  const p = poseFor(pose.action === 'shootLow' ? 'shootLow' : 'shoot', pose.phase ?? 0), f = pose.facing === -1 ? -1 : 1, s = opts.scale ?? 1;
   return { x: opts.x + f * s * (p.hF[0] + 26), y: opts.y + s * (p.hF[1] - 7) };
 }
 
@@ -79,7 +86,7 @@ export function drawStickman(ctx, pose, opts) {
   const T = getTheme();
   const sil = !!opts.silhouette;
   useStyle(T, sil);
-  const action = ACTIONS.includes(pose.action) ? pose.action : 'idle';
+  const action = ACTIONS.includes(pose.action) || EXTRA_ACTIONS.includes(pose.action) ? pose.action : 'idle';
   const p = poseFor(action, pose.phase ?? 0);
   const f = pose.facing === -1 ? -1 : 1;
   const s = opts.scale ?? 1;
@@ -89,7 +96,7 @@ export function drawStickman(ctx, pose, opts) {
   const fig = {
     x: opts.x, y: opts.y, s, facing: f, pose: p,
     outfit: tinted ? undefined : sil ? silOutfit : (opts.outfit ?? (enemy ? enemyOutfit(T) : heroOutfit(T))),
-    expr: opts.expr ?? (action === 'shoot' || enemy ? 'determined' : 'neutral'),
+    expr: opts.expr ?? (GUN_ACTIONS.includes(action) || enemy ? 'determined' : 'neutral'),
     alpha: opts.alpha,
     rim: { color: T.figure.rim },
   };
@@ -97,7 +104,7 @@ export function drawStickman(ctx, pose, opts) {
   if (sil) { fig.rim = { color: enemy ? T.darkFloor.rimEnemy : T.darkFloor.rimHero, w: 2.5 }; fig.shadow = false; }
   if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
   drawFigure(ctx, fig);
-  if (action === 'shoot') {
+  if (GUN_ACTIONS.includes(action)) {
     ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
     drawPistol(ctx, p, opts.x, opts.y, s, f, ink);
     ctx.restore();

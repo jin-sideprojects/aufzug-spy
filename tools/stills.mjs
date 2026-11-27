@@ -21,8 +21,15 @@ const SHOTS = {
   darkfloor: `(r) => { for (let i = 0; i < 300; i++) r.tick();
     r.stage((w) => { w.floors[3].darkTicks = 120; w.floors[2].darkTicks = 120; w.flashes.push({ floor: 3, x: 930, facing: -1, ticks: 2 }); });
     r.setActors([{ floor: 3, x: 930, facing: -1, action: 'shoot', phase: 0.05, role: 'enemy' }, { floor: 2, x: 820, facing: -1, action: 'walk', phase: 0.3, role: 'enemy' }]); }`,
+  combat: `(r) => { for (let i = 0; i < 300; i++) r.tick();
+    r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { state: 'duck', floor: 3, x: 480, facing: 1, shootT: 7, ridingShaft: null });
+      w.enemies.push({ id: 1, floor: 3, x: 760, state: 'aim', facing: -1, cooldown: 0, stateT: 10, aimHigh: true, deadT: 0, animPhase: 0 },
+        { id: 2, floor: 3, x: 960, state: 'dead', facing: -1, cooldown: 0, stateT: 0, aimHigh: true, deadT: 22, animPhase: 0 },
+        { id: 3, floor: 2, x: 700, state: 'shoot', facing: -1, cooldown: 0, stateT: 2, aimHigh: false, deadT: 0, animPhase: 0 });
+      w.bullets.push({ floor: 3, x: 600, vx: 900, owner: 'player', high: false }, { floor: 2, x: 520, vx: -900, owner: 'enemy', high: false });
+      w.flashes.push({ floor: 3, x: 480, facing: 1, low: true, ticks: 2 }, { floor: 2, x: 700, facing: -1, low: true, ticks: 2 }); }); }`,
 };
-const LIST = [['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
+const LIST = [['dark', 'combat'], ['light', 'combat'], ['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
 const browser = await chromium.launch();
 for (const [theme, name] of LIST) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });

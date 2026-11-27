@@ -5,13 +5,15 @@ import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_
 import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
+import { fireBullet } from './combat.js';
+import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS } from './constants.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0 };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0 };
 }
 
 export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
@@ -62,9 +64,29 @@ function callableShaftAt(world, p) {
   return world.building.shafts.findIndex((s) => s.kind !== 'auto' && Math.abs(p.x - shaftCenter(s)) <= HALF_ZONE + CALL_RANGE_PX);
 }
 
+// FIRE (held = auto-fire every PLAYER_FIRE_COOLDOWN). Low shot while ducking. From a car only with doors open.
+function stepFire(world, p, cmd) {
+  if (p.fireCd > 0) p.fireCd -= 1;
+  if (p.shootT > 0) p.shootT -= 1;
+  if (!has(cmd, BTN.FIRE) || p.fireCd > 0) return;
+  if (p.state === 'ride') {
+    const i = world.building.shafts.findIndex((s) => s.id === p.ridingShaft), el = world.elevators[i];
+    if (el.doors !== 'open' || alignedFloor(el) === null) return;
+    fireBullet(world, { owner: 'player', floor: alignedFloor(el), x: p.x + p.facing * 20, facing: p.facing, high: true });
+  } else if (['idle', 'walk', 'duck', 'jump'].includes(p.state)) {
+    fireBullet(world, { owner: 'player', floor: p.floor, x: p.x, facing: p.facing, high: p.state !== 'duck' });
+  } else return;
+  p.fireCd = PLAYER_FIRE_COOLDOWN; p.shootT = SHOOT_POSE_TICKS;
+}
+
 export function stepPlayer(world, cmd) {
   const p = world.player;
   if (p.state === 'dead') return;
+  stepPlayerMove(world, p, cmd);
+  stepFire(world, p, cmd);
+}
+
+function stepPlayerMove(world, p, cmd) {
   if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
   if (p.state === 'door') { stepInDoor(p); advanceAnim(p); return; }
   const pressedUp = (cmd & BTN.UP) & ~world.prevCmd;

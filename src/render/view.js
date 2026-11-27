@@ -3,11 +3,12 @@
 // Every colour comes from the active theme (src/render/theme.js).
 // Unlit floors (world.floors[f].darkTicks > 0): dark theme → black band, only silhouettes
 // and muzzle flashes; light theme → the floor is dimmed with an overlay.
-import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS } from '../sim/constants.js';
+import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS } from '../sim/constants.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
 import { drawStickman, muzzlePoint } from './stickman.js';
 import { getTheme } from './theme.js';
+import { createShatter } from './shatter.js';
 import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
 
@@ -108,8 +109,46 @@ function drawCarFront(g, T, el, box, riding, dark) {
   g.fillStyle = lit ? T.car.lampOk : T.car.lampWait; g.beginPath(); g.arc(box.x + box.w / 2, box.top - 22, 9, 0, Math.PI * 2); g.fill();
 }
 
+const GREY_TICKS = 12;                     // 0.2 s grey, then the figure breaks into blocks
+
+function drawShatter(g, x, y, seed, deadT) {
+  const t = (deadT - GREY_TICKS) / 60;
+  for (const b of createShatter(x, y, seed).at(t)) {
+    if (b.alpha <= 0) continue;
+    g.save(); g.globalAlpha *= b.alpha; g.translate(b.x, b.y); g.rotate(b.rot);
+    g.fillStyle = b.color; g.fillRect(-b.size / 2, -b.size / 2, b.size, b.size); g.restore();
+  }
+}
+
+// a figure that may be dead: grey for GREY_TICKS, then grey blocks
+function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, deadT, seed, alpha }) {
+  if (dead && deadT >= GREY_TICKS) { drawShatter(g, x, y, seed, deadT); return; }
+  drawStickman(g, { action: dead ? 'idle' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
+}
+
+function playerAction(p) {
+  if (p.shootT > 0 && p.state !== 'jump' && p.state !== 'ride') return p.state === 'duck' ? 'shootLow' : 'shoot';
+  return p.state;
+}
+
 function drawPlayer(g, p, x, y, dark) {
-  drawStickman(g, { action: p.state === 'dead' ? 'idle' : p.state, phase: p.animPhase, facing: p.facing }, { x, y, scale: FIG_SCALE, silhouette: dark, role: 'hero' });
+  drawFigureState(g, getTheme(), { action: playerAction(p), phase: p.state === 'jump' ? p.animPhase : p.shootT > 0 ? 1 - p.shootT / 10 : p.animPhase,
+    facing: p.facing, x, y, dark, role: 'hero', dead: p.state === 'dead', deadT: p.deadT, seed: Math.round(p.x) * 31 + Math.round(p.floor) });
+}
+
+const ENEMY_ACTION = { emerge: 'idle', walk: 'walk', aim: 'shoot', shoot: 'shoot', dead: 'idle' };
+function drawEnemy(g, T, world, cam, e) {
+  const action = (e.state === 'aim' || e.state === 'shoot') && !e.aimHigh ? 'shootLow' : ENEMY_ACTION[e.state];
+  drawFigureState(g, T, { action, phase: e.state === 'shoot' ? e.stateT / 10 : e.state === 'aim' ? 0.3 : e.animPhase, facing: e.facing,
+    x: e.x, y: screenY(cam, e.floor), dark: silhouetteMode(T) && isFloorDark(world, e.floor), role: 'enemy',
+    dead: e.state === 'dead', deadT: e.deadT, seed: e.id * 7919, alpha: e.state === 'emerge' ? Math.min(1, e.stateT / ENEMY_EMERGE_TICKS) : undefined });
+}
+
+function drawBullet(g, T, world, cam, b) {
+  if (silhouetteMode(T) && isFloorDark(world, b.floor)) return;   // in the dark only the muzzle flash shows
+  const y = screenY(cam, b.floor) - (b.high ? 141 : 92);
+  g.fillStyle = b.owner === 'player' ? T.bullet.player : T.bullet.enemy;
+  neon(g, T, g.fillStyle); g.fillRect(b.x - 13, y - 2.5, 26, 5); noNeon(g);
 }
 
 // Call panel beside the shaft on the calling floor: lamp + the car's current floor + direction.
@@ -133,7 +172,7 @@ function drawCallPanel(g, T, cam, el, shaft) {
 }
 
 function drawFlash(g, T, cam, fl) {
-  const m = muzzlePoint({ action: 'shoot', phase: 0, facing: fl.facing }, { x: fl.x, y: screenY(cam, fl.floor), scale: FIG_SCALE });
+  const m = muzzlePoint({ action: fl.low ? 'shootLow' : 'shoot', phase: 0, facing: fl.facing }, { x: fl.x, y: screenY(cam, fl.floor), scale: FIG_SCALE });
   const glow = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, 90);
   glow.addColorStop(0, T.darkFloor.flashGlow); glow.addColorStop(1, T.darkFloor.flashFade);
   g.fillStyle = glow; g.beginPath(); g.arc(m.x, m.y, 90, 0, Math.PI * 2); g.fill();
@@ -162,10 +201,12 @@ export function drawWorld(g, world, cam) {
     if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark);
     drawCarFront(g, T, el, box, riding, dark);
   });
+  for (const e of world.enemies || []) drawEnemy(g, T, world, cam, e);
   if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)));
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
   }
+  for (const bl of world.bullets || []) drawBullet(g, T, world, cam, bl);
   world.elevators.forEach((el, i) => drawCallPanel(g, T, cam, el, b.shafts[i]));
   for (const fl of world.flashes || []) drawFlash(g, T, cam, fl);
   // HUD

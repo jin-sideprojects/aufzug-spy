@@ -37,3 +37,27 @@ TUNING.CALL_SPEED = CALL_SPEED;
 export const DOOR_ENTER_TICKS = 30;     // time spent inside a red door grabbing the documents
 export const DOOR_REACH_PX = 30;        // stand within this of a door's centre to enter it
 export const EXIT_REACH_PX = 30;        // reach the exit column's centre within this to escape
+
+// ---- enemies & combat (Task 7) ----
+export const BULLET_SPEED = 900;        // px/s
+export const PLAYER_FIRE_COOLDOWN = 18;
+export const ENEMY_FIRE_COOLDOWN = 60;
+export const MAX_ENEMIES = 4;
+export const ENEMY_SPAWN_TICKS = [180, 360];
+export const ENEMY_SPEED = 150;         // px/s
+export const ENEMY_EMERGE_TICKS = 30;
+export const ENEMY_AIM_TICKS = 20;      // telegraph: the aim pose shows high or low before the shot
+export const ENEMY_SIGHT_PX = 700;
+export const ENEMY_KEEP_PX = 160;       // enemies stop closing in at this distance
+export const ENEMY_HIGH_SHOT = 0.7;     // chance an enemy shot is high (duck it); low = jump it
+export const HIT_HALF_W = 24;
+export const KICK_RANGE_PX = 44;
+export const KICK_MIN_HEIGHT_PX = 10;
+export const JUMP_CLEAR_PX = 60;        // jump at least this high to clear a low bullet
+export const BODY_H = { stand: 0.62, duck: 0.4 }; // floors, for crushing
+export const BULLET_H = { high: 0.44, low: 0.29 }; // floors above the floor line (car blocking)
+export const CAR_H_FLOORS = 0.86;
+export const DEATH_TICKS = 48;          // 0.2 s grey + shatter, then status 'lost'
+export const ENEMY_REMOVE_TICKS = 60;
+export const FLASH_TICKS = 3;
+export const SHOOT_POSE_TICKS = 10;
