@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도.
-- 테스트 **310개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **380개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -15,11 +15,13 @@ npm run dev               # http://localhost:5178 (vite.config.js에서 포트 �
 npm test                  # vitest 전체
 npx vite build            # dist/
 node tools/botrun.mjs stage01 1,2,3          # 봇이 헤드리스로 플레이(시드별 결과). DIFFICULTY='"standard"' 로 난이도 덮어쓰기
+node tools/botrate.mjs [stage01,stage02] [30]  # 스테이지별 봇 클리어율(DEATHS=1이면 죽은 층 분포). 인자 없으면 10스테이지 전부
+node tools/make-stages.mjs                    # stage02~10 다시 생성(통로 배치는 파일 안에 손으로, 문·전등 칸은 시드 고정). stage01은 안 건드림
 node tools/record.mjs --query "stage=stage01&bot=1&seed=6" --out out/clear.mp4 --max 400   # 봇 클리어 영상(30fps, 1080×1920)
 node tools/record.mjs                         # 6층 시제품 데모(stage=proto)
 node tools/stills.mjs                         # 테마·호출·어두운 층·전투 스틸 → out/stills/
 ```
-- URL 옵션: `?stage=stage01|proto` `?seed=N` `?theme=dark|light` `?play=1`(타이틀 건너뜀) `?tune=1`(엘리베이터 손맛 조정 패널) `?preview=1`(졸라맨 동작 미리보기) `?record=1[&bot=1]`.
+- URL 옵션: `?stage=stage01~stage10|proto` `?seed=N` `?theme=dark|light` `?play=1`(타이틀 건너뜀) `?tune=1`(엘리베이터 손맛 조정 패널) `?preview=1`(졸라맨 동작 미리보기) `?record=1[&bot=1]`.
 - 조작 배치: 설정 > Move pad Left/Right(저장). Right면 이동 패드 오른쪽, 쏘기·점프 왼쪽(거울).
 - 키보드: 화살표, Space 점프, X 쏘기, Shift 달리기, T 테마 전환, S 설정(타이틀에서), R 다시 시작, Esc 뒤로.
 - 녹화·스틸 도구는 **스튜디오의 Playwright를 읽기 전용으로 import**하고 ffmpeg는 `C:\Users\hissh\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe`(환경변수 `FFMPEG`로 바꿀 수 있음). 개발 서버가 떠 있어야 한다. `out/`은 git 제외.
@@ -34,10 +36,10 @@ src/input/      keyboard, touch, gamepad, tilt, viewport(레터박스), layout(�
 src/game/       loop(누적기·일시정지), scenes(title/settings/play/clear/fail), pointerRouter, settings(localStorage), settingsScreen, stages(스테이지+난이도 로더)
 src/dev/        preview, tune(조정 패널), demo(시제품 데모 정책), bot(스크립트 플레이어)
 src/i18n/en.json  화면 글자 전부
-stages/         stage01.json(15층, 난이도 easy), proto.json(6층 시제품, standard), difficulty.json(easy/standard 프리셋)
+stages/         stage01~10.json(캠페인), proto.json(6층 시제품, standard), difficulty.json(easy/normal/standard/hard/elite 프리셋)
 vendor/growkaz/ 스튜디오 엔진 복사본(원본과 바이트 동일, README에 출처·stat)
 tests/          src와 같은 구조 + fixtures/mini.json(3층 테스트 스테이지) + helpers/fakeCtx.js(캔버스 호출 기록)
-tools/          botrun, record, stills
+tools/          botrun, botrate, make-stages, record, stills, stopmeasure, make-icons, android-build
 ```
 
 ## 반드시 지킬 규칙
@@ -61,12 +63,18 @@ tools/          botrun, record, stills
 - 전등: 점프 중에 쏜 총알만 맞힘. 떨어지면 아래 적 탈락, 그 층 3초 어두움(dark 테마에서는 실루엣과 총구 불빛만).
 - 목숨 3, 죽으면 마지막으로 탄 엘리베이터 앞(들어온 쪽, 화면 밖이거나 다른 통로 칸이면 반대쪽, 둘 다 안 되면 이전 체크포인트)에서 재시작(문서 유지, 적 제거). 시간(300초)은 보너스용, 시간 초과로 지지 않음. 점수: 문서 500, 적 100, lateBoard 200, 남은 초당 10.
 - 화면 배치: 논리 1080×1920을 safe-area(`env(safe-area-inset-*)`, index.html의 #safe-probe로 읽음) 안쪽에 레터박스로 맞춘다. 실기에서 inset 값 확인 필요.
-- 난이도는 스테이지별(`stages/difficulty.json`). stage01=easy(봇 클리어 80/100), standard(이전 값, 봇 48/100)는 나중 스테이지용. 실패는 모두 문서 3/5 지점(7~9층 자동 C 주변)에 몰림.
+- 난이도는 스테이지별(`stages/difficulty.json`), 곡선 easy(1·2) → normal(3·4) → standard(5·6) → hard(7·8) → elite(9·10). 적 수·생성 간격·조준 시간·쿨다운·속도·변종 비율로 올라간다. `variants`는 standard에서 상속되지 않는다(easy=stage01은 변종 없음, 예전 리플레이 그대로).
+- **캠페인 10스테이지**(스펙 5.1): 테마 office·office·hotel·hotel·broadcast·broadcast·bank·bank·lab·hq, 15→20층, 통로 3→4개, 화물은 3스테이지부터, 문서 5→7개, `"free": true`는 1~3. 층 구성은 `tools/make-stages.mjs`(통로는 손으로, 문·전등 칸은 시드 rng) — 규칙: 파란 문은 문서 층에 두지 않고, 그 층에 서는 통로 바로 옆 칸에도 두지 않음(봇 사망이 몰리던 자리). 아래층을 자동 엘리베이터 하나만 잇게 하면 기다리다 많이 죽어서 7·9는 자동을 가운데로 옮김.
+- **봇 클리어율**(30시드, `node tools/botrate.mjs`): 1~10 = 100/100/100/87/100/97/73/90/67/57%. 대체로 내려가지만 4<5·6, 7<8로 튐. 봇은 사람과 다르니 실기 느낌으로 다시 조정할 것(통로 배치 또는 프리셋).
+- 클리어 화면에서 넘기면 다음 스테이지로 바로 간다(scene clear → play, 건물 테마도 바뀜). 진행 저장은 아직 없음(앱을 다시 열면 stage01부터, `?stage=`로 선택).
+- **적 생성 분산**(휴대폰 피드백 '특정 층에서 쉴 새 없이 나옴'): 문 하나는 쓰면 10초 쉼(DOOR_SPAWN_COOLDOWN), 직전 문은 다시 안 씀(파란 문이 하나뿐이면 예외), 밖에 살아 있는 적이 있는 층·플레이어 270px 안의 문은 제외, ±3층 문 우선 → 없으면 아무 문 → 없으면 그 차례 건너뜀.
+- **적 변종**: `difficulty.variants = { fast, shield }`(생성마다 world.rng로, 변종 설정이 없으면 rng를 안 씀). 빠른 요원: 걷기 ×1.5, 조준 ×0.75. 방패 요원: 걷기 ×0.7, 앞에서 오는 플레이어 총알을 막음(shieldBlock 이벤트, 불꽃) — 조준·발사 중에는 방패를 등에 메서 맞음. 뒤에서 쏘기·점프킥·깔림·전등은 통함.
+- 총알: 쏜 사람과 총구 사이(40px)에 붙어 선 상대도 첫 틱에 맞는다(전에는 서로 못 맞혀서 영원히 대치). 새 적의 첫 쿨다운은 정수(홀수 fireCooldown에서 -0.5로 멈춰 영원히 안 쏘던 버그).
 
 ## 그래픽 구성(렌더 전용, `src/sim` 무관)
 - `src/render/fx.js`: 틱마다 `world.events`를 읽어 총알 궤적·전등 불꽃·먼지·문서 반짝임·점수 팝업·약한 화면 흔들림(최대 10px). main.js가 `fx.ingest(world)`/`fx.update(dt)`/`fx.draw`.
 - 엘리베이터: 도르래(통로 위), 케이블, 차 천장 불빛, 층 표시등(현재 층 숫자+정렬 램프), 호출 패널.
-- 졸라맨: 문 들어가기/나오기 페이드, 쓰러짐(rig의 fall 자세 → 회색 → 블록). 적 변종은 `e.variant`가 'fast'(보라 양복)·'shield'(방패)일 때 그려짐 — **sim에는 아직 변종이 없음(로직 담당이 추가)**.
+- 졸라맨: 문 들어가기/나오기 페이드, 쓰러짐(rig의 fall 자세 → 회색 → 블록). 적 변종은 `e.variant`가 'fast'(보라 양복)·'shield'(방패)일 때 그려짐. 방패는 `shieldUp(e)`이면 앞, 조준·발사 중이면 등 뒤. 방패에 막힌 총알은 fx 불꽃.
 - 빨간 문 = 플로피 디스크 아이콘. 타이틀에 주인공+플로피, clear 화면에 주차장 탈출 차 장면(`drawScene(..., ms)`).
 
 ## 미뤄 둔 문제
@@ -87,11 +95,11 @@ tools/          botrun, record, stills
 - 아직 안 한 것: 태블릿 설치·실행, 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
 
 ## 할 일 목록(아직 만들지 않음) — 로직 작업, 다른 에이전트 담당
-- **적이 특정 층에서만 쉴 새 없이 나옴**: 휴대폰 실기에서 관찰. 생성 위치가 플레이어 ±2층의 파란 문 중에서만 골라져 특정 문에 몰리는 것으로 보임(`src/sim/enemy.js` stepSpawner). 문별 쿨다운·최근 사용 문 제외·층 분산이 필요. 테스트 먼저.
-- **스테이지 2~10 층 구성과 난이도 곡선**: 빌딩 테마 순서 사무실→호텔→방송국→은행→연구소→적 본부(스펙 5.1), 15~20층, 무료 1~3. `stages/difficulty.json`에 프리셋 추가(easy→standard→hard), 통로 수·자동/화물 비율·적 탑승 비율로 곡선. 각 스테이지는 `"theme"` 값으로 그래픽 테마 선택(그래픽 쪽은 구현됨/진행 중).
+- ~~적 생성 편중~~, ~~스테이지 2~10~~, ~~적 변종~~ — 2026-11-27 완료(위 '주요 결정').
+- **진행 저장·스테이지 선택 화면**: 지금은 클리어하면 다음 스테이지로 이어질 뿐, 앱을 닫으면 처음부터. 무료(1~3)/잠금 표시는 5차 구매와 같이.
 - **쉬운 모드(층 번호 탭 이동)**: 엘리베이터 안에서 층 번호를 탭하면 그 층으로 자동 이동. 사용자 요청으로 보류.
 
-## 다음 할 일 (2026-11-27 정리, 마지막 커밋 3c79b1a 기준)
+## 다음 할 일 (2026-11-27 정리, 로직 작업 반영)
 
 ### 지금까지 한 것
 - 1차 계획(Task 1~10) 완료: 결정론 시뮬레이션, 엘리베이터(운전·자동·화물·호출), 플레이어, 적(엘리베이터 탑승 포함), 총·점프킥·깔림·전등, 문서·탈출, 목숨·점수·장면, 게임패드·기울기·설정.
@@ -100,17 +108,18 @@ tools/          botrun, record, stills
 - 2차(진행 중): Capacitor 8 Android 프로젝트, 디버그 APK, 전체 화면, 앱 아이콘·시작 화면.
 - 휴대폰 피드백 반영: 짧게 탭=한 층, 가장 가까운 층 멈춤 보조(첫 시도 성공률 43~49% → 95~96%), 조작 좌우 배치 설정, 엘리베이터 안에서 죽은 적이 차를 막던 버그 수정.
 - 그래픽: 스테이지 테마 6종(+창밖 야경 시차), 엘리베이터 디테일, 문 들어가기·쓰러짐 연출, 적 변종 그림(sim 변종 대기), 효과(fx.js), 플로피 문서 아이콘, 탈출 차 장면.
-- 테스트 310개 통과. 원격 jin-sideprojects/aufzug-spy main에 모두 푸시됨.
+- 로직: 적 생성 분산, 적 변종(빠른·방패), 스테이지 2~10 + 난이도 곡선 + 클리어 후 다음 스테이지, 근접 사격·쿨다운 버그 수정, 봇 개선(방패 대응·주차된 차 열고 지나가기).
+- 테스트 380개 통과. 원격 jin-sideprojects/aufzug-spy main에 모두 푸시됨.
 
 ### 휴대폰(Redmi Note 9S, adb 38cb7631)에서 확인한 느낌 (사용자 피드백)
 - 처음: 엘리베이터를 한 번에 층에 맞추기 어려웠다 → 탭 이동·멈춤 보조로 수정함.
-- 적이 특정 층에서만 쉴 새 없이 나온다 → 아직 미해결(아래 로직 작업).
+- 적이 특정 층에서만 쉴 새 없이 나온다 → 생성 분산으로 수정함(휴대폰에서 다시 확인 필요).
 - 엘리베이터 안에서 적이 죽으면 그 차를 탈 수 없었다 → 수정함.
 - 그래픽 완성판까지 설치 후 사용자 평가: "현재까지 모두 좋아."
 - 1스테이지 한 판은 사람 기준 1분 남짓(여러 판 합쳐 7분). 길이는 그대로 둔다.
 
 ### 남은 일 (우선순위 순)
-1. **로직(다른 에이전트)**: 적 생성이 특정 층·문에 몰리는 문제, 적 변종(빠른·방패) 규칙 추가(그림은 `e.variant`로 이미 지원), 스테이지 2~10 층 구성·난이도 곡선·테마 지정, 쉬운 모드(층 번호 탭 이동) — 모두 테스트 먼저.
+1. **휴대폰에서 새 로직 확인**: APK 다시 빌드·설치(`npm run build && npx cap sync android` → `tools/android-build.ps1`) 후 적 생성 분산, 2~10스테이지 난이도 느낌, 방패 요원 대응이 이해되는지. 느낌에 따라 프리셋·통로 배치 재조정. 그다음 진행 저장/스테이지 선택, 쉬운 모드(층 번호 탭 이동, 보류 중).
 2. **2차 마무리**: 태블릿 실기(무선 디버깅 연결 → `adb install -r` → 실행·logcat). 실기 체크리스트: 터치 지연·멀티터치, 60fps 유지(긴 플레이), safe-area 실제 값과 버튼 위치, 상태바 숨김 확인, 백그라운드 복귀 시 일시정지, 기울기 권한(WebView), 블루투스 게임패드.
 3. **3차**: 소리(스튜디오 `audio/`로 효과음·BGM 생성: 엘리베이터 띵, 문, 발소리, 총, 블록 흩어짐, 문서 획득, 탈출 차).
 4. **4차**: 고스트 레이스(시드+입력 기록, 게임 버전 포함), 데일리 챌린지(Play 게임즈 순위표).
