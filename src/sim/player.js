@@ -25,9 +25,19 @@ function advanceAnim(p) {
   p.animPhase = (p.animPhase + 1 / (sec * TICK_HZ)) % 1;
 }
 
+export function respawnSpotOk(world, floor, x) {
+  if (x < X_MIN || x > X_MAX) return false;
+  return world.building.shafts.every((s) => floor < s.minFloor || floor > s.maxFloor || Math.abs(x - shaftCenter(s)) >= HALF_ZONE);
+}
+
 function board(world, p, el, shaft) {
-  const side = p.x < shaftCenter(shaft) ? -1 : 1;     // checkpoint: just outside this doorway, on the side you came from
-  world.checkpoint = { floor: el.y, x: shaftCenter(shaft) + side * (HALF_ZONE + RESPAWN_OFFSET_PX), facing: -side };
+  // checkpoint: just outside this doorway on the side you came from; if that spot is off the map or
+  // inside another shaft serving this floor, the other side; if both are bad, keep the old checkpoint
+  const side = p.x < shaftCenter(shaft) ? -1 : 1;
+  for (const s of [side, -side]) {
+    const x = shaftCenter(shaft) + s * (HALF_ZONE + RESPAWN_OFFSET_PX);
+    if (respawnSpotOk(world, el.y, x)) { world.checkpoint = { floor: el.y, x, facing: -s }; break; }
+  }
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
   p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
   el.rider = 'player'; el.holdT = -1; el.parked = false;
