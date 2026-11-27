@@ -45,14 +45,15 @@ describe('2. 깔림: 플레이어는 내려오는 차에만, 올라오는 차는
     expect(down).toMatchObject({ cause: 'crush' });
   });
 
-  test('적은 올라오는 차에도 깔린다', () => {
+  test('적도 플레이어와 같다: 올라오는 차에는 깔리지 않고 밀려난다(2026-11-27, 내려오는 차 아래일 때만 죽음)', () => {
     const w = world();
     Object.assign(w.player, { floor: 2, x: 100 });
     const e = createEnemy(w, { floor: 1, x: C, facing: 1 }); e.stateT = -1000;
     Object.assign(el(w), { y: 0, vy: 0, doors: 'closed', parked: false, call: { floor: 2 } });
     let down = null;
     for (let i = 0; i < 150 && !down; i++) { step(w, 0); down = w.events.find((x) => x.type === 'enemyDown'); }
-    expect(down).toMatchObject({ id: e.id, cause: 'crush' });
+    expect(down).toBe(undefined);
+    expect(Math.abs(e.x - C)).toBeGreaterThanOrEqual(COL_PX / 2);
   });
 });
 

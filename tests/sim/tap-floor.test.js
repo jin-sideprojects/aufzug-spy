@@ -65,13 +65,15 @@ describe('월드에서도', () => {
   });
 });
 
-describe('가장 가까운 층으로 끌려간다(조금 늦게 떼서 지나쳐도)', () => {
-  test('목표층을 0.15층 지나칠 시점에 떼도 그 층으로 돌아와 선다(순간이동 없이)', () => {
+describe('늦게 떼서 층을 지나치면 뒤로 돌아오지 않고 다음 층으로 간다(2026-11-27 규칙)', () => {
+  test('6층을 0.15층 지나칠 시점에 떼면 7층에 선다(뒤로 가지 않고, 순간이동 없이)', () => {
     const el = Object.assign(createElevator(sh), { doors: 'closed', rider: 'player' });
     for (let i = 0; i < 200; i++) { const stop = (el.vy * el.vy) / 60; if (el.y + stop >= 6.15) break; stepElevator(el, 1, sh); }
     let maxJump = 0, prev = el.y;
-    for (let i = 0; i < 200 && !(el.vy === 0 && el.doors !== 'closed'); i++) { stepElevator(el, 0, sh); maxJump = Math.max(maxJump, Math.abs(el.y - prev)); prev = el.y; }
-    expect(alignedFloor(el)).toBe(6);
+    const y0 = el.y; let minY = el.y;
+    for (let i = 0; i < 200 && !(el.vy === 0 && el.doors !== 'closed'); i++) { stepElevator(el, 0, sh); maxJump = Math.max(maxJump, Math.abs(el.y - prev)); prev = el.y; minY = Math.min(minY, el.y); }
+    expect(alignedFloor(el)).toBe(7);
+    expect(minY).toBeGreaterThanOrEqual(y0 - 1e-9);   // never moved back down
     expect(maxJump).toBeLessThan(0.05);        // moves smoothly, never snaps across distance
   });
 });

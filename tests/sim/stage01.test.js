@@ -60,7 +60,7 @@ describe('목숨', () => {
     const w = world();
     for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT); // board car A on floor 2
     expect(w.player.state).toBe('ride');
-    for (let i = 0; i < 300 && !(w.elevators[0].y === 1 && w.elevators[0].doors === 'open'); i++) step(w, w.elevators[0].y > 1.08 ? BTN.DOWN : 0);
+    for (let i = 0; i < 300 && !(w.elevators[0].y === 1 && w.elevators[0].doors === 'open'); i++) step(w, w.elevators[0].y > 1.25 ? BTN.DOWN : 0);   // let go early enough: the car goes on to the next floor ahead
     step(w, BTN.LEFT); for (let i = 0; i < 60; i++) step(w, BTN.LEFT);   // walk to the red door on floor 1 (x 135)
     step(w, BTN.UP); for (let i = 0; i < 40; i++) step(w, 0);
     expect(w.docs.collected).toBe(1);

@@ -70,15 +70,14 @@ function stepCalled(el) {
   if (dir === 0 || (target - el.y) * dir <= 1e-9) { el.y = target; arrive(el); el.call = null; el.holdT = 0; }
 }
 
-// Stop assist: on release, if a floor lies within STOP_ASSIST ahead of the car (and inside the shaft),
-// brake exactly onto it instead of stopping wherever the brake ends. Further away: plain braking.
-// target = the floor nearest to where plain braking would stop, if within STOP_ASSIST of it
+// A car never stops between floors. On release it carries on to the next floor (stop) AHEAD: the first
+// one at or beyond where plain braking would end, so it never slides back to a floor it just passed.
+// (TUNING.STOP_ASSIST is no longer used for this; kept so old replays/tune panels still load.)
 function chooseAssist(el, shaft) {
-  const stopAt = el.y + Math.sign(el.vy) * (el.vy * el.vy) / (2 * TUNING.ELEV_BRAKE);
-  const f = el.stops ? nearestStop(el, shaft, stopAt) : Math.round(stopAt);
-  if (f < shaft.minFloor || f > shaft.maxFloor) return null;
-  const reach = el.rider === 'player' ? TUNING.STOP_ASSIST : Infinity;   // nobody driving: always finish at a floor
-  return Math.abs(stopAt - f) <= reach ? f : null;
+  const dir = Math.sign(el.vy), stopAt = el.y + dir * (el.vy * el.vy) / (2 * TUNING.ELEV_BRAKE);
+  const list = stopsOf(el, shaft);
+  const ahead = dir > 0 ? list.find((f) => f >= stopAt - 1e-9) : [...list].reverse().find((f) => f <= stopAt + 1e-9);
+  return ahead ?? (dir > 0 ? shaft.maxFloor : shaft.minFloor);
 }
 const SNAP_BACK_SPEED = 0.8;   // floors/s: gliding back to a floor the car slid past
 
@@ -105,7 +104,10 @@ function stepManual(el, drive, shaft) {
   if (drive !== 0) { el.parked = false; el.assist = null; }
   if (drive === 0 && el.vy !== 0 && el.assist === null) el.assist = chooseAssist(el, shaft) ?? -1;
   if (drive === 0 && el.assist !== null && el.assist >= 0) { stepAssist(el); return; }
-  if (drive === 0 && el.vy === 0) { if (within(el.y) && isStop(el, nearest(el.y)) && !el.parked) arrive(el); return; }
+  if (drive === 0 && el.vy === 0) {
+    if (within(el.y) && isStop(el, nearest(el.y))) { if (!el.parked) arrive(el); return; }
+    el.assist = nearestStop(el, shaft, el.y); el.parked = false; stepAssist(el); return;   // between floors: glide to the nearest
+  }
   el.vy = approach(el.vy, drive * TUNING.ELEV_SPEED[el.kind]);
   el.y += el.vy * DT;
   if (el.y >= shaft.maxFloor) { el.y = shaft.maxFloor; el.vy = 0; }

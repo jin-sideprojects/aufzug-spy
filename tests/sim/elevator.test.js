@@ -15,14 +15,15 @@ describe('manual 엘리베이터', () => {
     expect(el).toMatchObject({ shaftId: 'A', kind: 'manual', y: 2, vy: 0, doors: 'closed', rider: null });
   });
 
-  test('▲를 누르는 동안만 올라가고 떼면 바로 멈춘다', () => {
+  test('▲를 누르는 동안 올라가고, 떼면 층 사이에 서지 않고 다음 층까지 가서 선다(사용자 규칙, 2026-11-27)', () => {
     const sh = shaft(), el = at(2, sh);
     run(el, sh, 1, 30);
     expect(el.y).toBeGreaterThan(2);
     expect(el.vy).toBeGreaterThan(0);
-    let stoppedAt = -1;
-    for (let i = 1; i <= 6; i++) { stepElevator(el, 0, sh); if (el.vy === 0) { stoppedAt = i; break; } }
-    expect(stoppedAt).toBeGreaterThan(0);
+    const y0 = el.y;
+    for (let i = 0; i < 200 && el.vy !== 0; i++) stepElevator(el, 0, sh);
+    expect(Number.isInteger(el.y)).toBe(true);
+    expect(el.y).toBeGreaterThan(y0);
   });
 
   test('▼는 내려간다, 속도는 ELEV_SPEED를 넘지 않는다', () => {
@@ -44,12 +45,12 @@ describe('manual 엘리베이터', () => {
     expect(down.y).toBe(sh.minFloor);
   });
 
-  test('층 사이(y=2.5)에 멈추면 alignedFloor는 null, 문은 닫힌 채', () => {
+  test('층 사이(y=2.5)는 alignedFloor null; 그대로 두면 층 사이에 남지 않고 가까운 층으로 가서 연다', () => {
     const sh = shaft(), el = at(2.5, sh);
-    run(el, sh, 0, 60);
     expect(alignedFloor(el)).toBe(null);
-    expect(el.doors).toBe('closed');
-    expect(el.y).toBe(2.5);
+    run(el, sh, 0, 120);
+    expect(Number.isInteger(el.y)).toBe(true);
+    expect(el.doors).not.toBe('closed');
   });
 
   test('y=3.05에 멈추면 3층으로 정렬되고 문이 열린다', () => {
@@ -70,12 +71,15 @@ describe('manual 엘리베이터', () => {
     expect(el2.y).toBe(3);
   });
 
-  test('y=3.07(허용 오차 밖)이면 열리지 않는다', () => {
+  test('y=3.07(허용 오차 밖)은 정렬이 아니다 — 그 자리에서 열리지 않고 3층으로 맞춘 뒤 연다', () => {
     expect(STOP_TOLERANCE).toBe(0.06);
     const sh = shaft(), el = at(3.07, sh);
-    run(el, sh, 0, 30);
     expect(alignedFloor(el)).toBe(null);
+    stepElevator(el, 0, sh);
     expect(el.doors).toBe('closed');
+    run(el, sh, 0, 60);
+    expect(el.y).toBe(3);
+    expect(el.doors).not.toBe('closed');
   });
 
   test('움직이는 중에는 alignedFloor가 null', () => {

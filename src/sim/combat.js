@@ -115,8 +115,8 @@ function crushedBy(el, shaft, floor, x, bottomPx, height) {
   return el.y < hi && el.y + CAR_H_FLOORS > lo;
 }
 
-// A car coming DOWN onto the player crushes them; a car coming UP shoves them out to the
-// nearest corridor side. Enemies are crushed either way.
+// A car coming DOWN onto someone crushes them; a car coming UP shoves them out to the nearest
+// corridor side. Same rule for the player and enemies (an enemy dies only under a descending car).
 export function stepCrush(world) {
   const p = world.player;
   world.building.shafts.forEach((shaft, i) => {
@@ -124,8 +124,19 @@ export function stepCrush(world) {
     if (!['dead', 'ride', 'door'].includes(p.state) && crushedBy(el, shaft, p.floor, p.x, jumpHeight(p), p.state === 'duck' ? BODY_H.duck : BODY_H.stand)) {
       if (el.vy < 0) killPlayer(world, 'crush'); else pushOut(world, p, shaft);
     }
-    for (const e of world.enemies) if (e.state !== 'dead' && e.state !== 'ride' && crushedBy(el, shaft, e.floor, e.x, 0, BODY_H.stand)) killEnemy(world, e, 'crush');
+    for (const e of world.enemies) {
+      if (e.state === 'dead' || e.state === 'ride' || !crushedBy(el, shaft, e.floor, e.x, 0, BODY_H.stand)) continue;
+      if (el.vy < 0) killEnemy(world, e, 'crush'); else pushEnemyOut(world, e, shaft);
+    }
   });
+}
+
+function pushEnemyOut(world, e, shaft) {
+  const c = centre(shaft.col), half = COL_PX / 2 + DOORWAY_MARGIN_PX + 1, xMin = COL_PX / 2, xMax = COLS * COL_PX - COL_PX / 2;
+  let side = e.x < c ? -1 : e.x > c ? 1 : -(e.facing || 1);
+  if (c + side * half < xMin || c + side * half > xMax) side = -side;
+  e.x = c + side * half;
+  world.events.push({ type: 'enemyPushed', id: e.id, shaftId: shaft.id, x: e.x });
 }
 
 function pushOut(world, p, shaft) {

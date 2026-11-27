@@ -86,7 +86,7 @@ describe('타기 / 내리기', () => {
 
   test('문이 닫힌 엘리베이터에는 탈 수 없다(벽처럼 막힌다)', () => {
     const w = createWorld(stage01, 1);
-    Object.assign(el(w), { y: 1.5, vy: 0, doors: 'closed' }); // car between floors 1 and 2, overlapping floor 2
+    Object.assign(el(w), { y: 2, vy: 0, doors: 'closed', parked: true }); // parked closed on the player's floor (cars no longer rest between floors)
     repeat(w, BTN.RIGHT, 200);
     expect(w.player.state).not.toBe('ride');
     expect(w.player.x).toBeLessThan(5 * COL_PX);
@@ -108,12 +108,11 @@ describe('타기 / 내리기', () => {
     expect(el(w).vy).toBeLessThan(0);
   });
 
-  test('탑승 중 정렬되어 문이 열렸을 때 ◀▶로 내린다; 층 사이에서는 못 내린다', () => {
+  test('탑승 중 정렬되어 문이 열렸을 때 ◀▶로 내린다; 움직이는 동안(층 사이)에는 못 내린다', () => {
     const w = boardedWorld();
     until(w, BTN.DOWN, (x) => el(x).y < 1.6 && el(x).y > 1.3);
-    until(w, 0, (x) => el(x).vy === 0);
     expect(alignedFloor(el(w))).toBe(null);
-    repeat(w, BTN.LEFT, 30);
+    for (let i = 0; i < 5; i++) { step(w, BTN.LEFT | BTN.DOWN); expect(w.player.state).toBe('ride'); }
     expect(w.player.state).toBe('ride');
     until(w, BTN.DOWN, (x) => el(x).y === 0);
     until(w, 0, (x) => el(x).doors === 'open');

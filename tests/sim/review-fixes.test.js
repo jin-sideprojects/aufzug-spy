@@ -38,19 +38,12 @@ describe('F3: 멈춤 보조 — 손을 떼는 타이밍 창이 충분히 넓다'
     const el = Object.assign(createElevator(sh), { doors: 'closed' });
     for (let i = 0; i < 40; i++) stepElevator(el, -1, sh);          // reach full speed
     for (let i = 0; i < k; i++) stepElevator(el, -1, sh);
-    for (let i = 0; i < 30 && el.vy !== 0; i++) stepElevator(el, 0, sh);
+    for (let i = 0; i < 120 && el.vy !== 0; i++) stepElevator(el, 0, sh);
     return alignedFloor(el) !== null;
   };
-  test('한 층(25틱) 동안 정렬로 끝나는 release 틱이 8개 이상', () => {
-    expect(STOP_ASSIST).toBeGreaterThan(0);
-    let good = 0;
-    for (let k = 0; k < 25; k++) if (endsAligned(k)) good++;
-    expect(good).toBeGreaterThanOrEqual(8);
-  });
-  test('그래도 층 한가운데서 떼면 층 사이에 선다(보조는 근처에서만)', () => {
-    let between = 0;
-    for (let k = 0; k < 25; k++) if (!endsAligned(k)) between++;
-    expect(between).toBeGreaterThanOrEqual(8);
+  test('2026-11-27 규칙: 언제 떼도 층에 맞게 선다(층 사이 정지 없음)', () => {
+    expect(STOP_ASSIST).toBeGreaterThan(0);                 // still in TUNING for old replays, no longer decides
+    for (let k = 0; k < 25; k++) expect(endsAligned(k), `release tick ${k}`).toBe(true);
   });
 });
 
