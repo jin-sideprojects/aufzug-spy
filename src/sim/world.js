@@ -11,6 +11,7 @@ import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX, TUNING } from './const
 import { stepScore } from './score.js';
 import { createItems, stepItems } from './items.js';
 import { createBombs, stepBombs } from './bombs.js';
+import { createMissions, stepMissions } from './missions.js';
 import { worldDifficulty } from './difficulty.js';
 
 export function createWorld(def, seed) {
@@ -32,6 +33,7 @@ export function createWorld(def, seed) {
     docs: createDocs(building),
     items: createItems(building),
     bombs: createBombs(building),
+    missions: createMissions(building),
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
     flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
@@ -67,6 +69,7 @@ export function step(world, cmd) {
   stepDeaths(world);
   checkEscape(world);
   stepScore(world);
+  stepMissions(world);
   world.prevCmd = cmd;
 }
 

@@ -1,6 +1,7 @@
 // StageDef -> Building (validated plain data). Floor 0 = bottom (exit), floors-1 = roof.
 import { COLS, COL_PX, DOORWAY_MARGIN_PX, CALL_RANGE_PX } from './constants.js';
 import { ITEM_KINDS } from './items.js';
+import { validateMissions } from './missions.js';
 
 const KINDS = ['manual', 'auto', 'cargo'];
 const fail = (msg) => { throw new Error(`stage: ${msg}`); };
@@ -66,7 +67,8 @@ export function createBuilding(def) {
     if (def.spawn && def.spawn.floor === bm.floor && def.spawn.col === bm.col) bad('on the spawn');
     return { floor: bm.floor, col: bm.col };
   });
+  const missions = validateMissions(def.missions || [], doors, fail);
   if (!def.spawn || !inFloor(def.spawn.floor) || !inCol(def.spawn.col)) fail('bad spawn');
   if (!def.exit || def.exit.floor !== 0 || !inCol(def.exit.col)) fail('exit must be on floor 0');
-  return { id: def.id, floors, shafts, doors, lights, items, bombs, spawn: { ...def.spawn }, exit: { ...def.exit } };
+  return { id: def.id, floors, shafts, doors, lights, items, bombs, missions, spawn: { ...def.spawn }, exit: { ...def.exit } };
 }

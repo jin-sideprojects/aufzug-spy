@@ -1,4 +1,5 @@
 // Red doors hold the secret documents; collect them all, then reach the exit on floor 0.
+import { exitOpen } from './missions.js';
 import { COL_PX, DOOR_ENTER_TICKS, DOOR_REACH_PX, EXIT_REACH_PX, ARMOR_TICKS } from './constants.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -42,7 +43,7 @@ export function stepInDoor(p) {
 
 export function checkEscape(world) {
   const p = world.player, { exit } = world.building;
-  if (world.docs.collected < world.docs.total) return;
+  if (!exitOpen(world)) return;                      // all documents and every mission
   if (p.state === 'ride' || p.state === 'door' || p.state === 'dead' || p.floor !== exit.floor) return;
   if (Math.abs(p.x - centre(exit.col)) > EXIT_REACH_PX) return;
   world.status = 'won';
