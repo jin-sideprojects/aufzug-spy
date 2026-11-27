@@ -20,9 +20,11 @@ const light = {
   controls: { bg: '#1b1f2e', fill: 'rgba(255,255,255,.08)', stroke: 'rgba(255,255,255,.35)', onFill: 'rgba(255,194,61,.6)', onStroke: '#ffc23d', icon: '#ffffff' },
   figure: { ink: '#1b1f2e', inkFar: '#3a4058', feature: '#ffffff', rim: '#ffc68a', outfit: { color: '#e0a43a', legs: '#2a3150', headColor: '#5a3a24' } },
   glow: { neon: 0, color: 'rgba(0,0,0,0)' },
-  darkFloor: { mode: 'dim', band: 'rgba(10,12,24,.62)', silhouette: '#05060c', rim: '#3a4670', flash: '#fff2b0', flashGlow: 'rgba(255,214,110,.55)', flashFade: 'rgba(255,214,110,0)' },
+  darkFloor: { mode: 'dim', band: 'rgba(10,12,24,.62)', silhouette: '#05060c', rim: '#3a4670', rimHero: '#2a7d8c', rimEnemy: '#8a2a3c', glint: '#e8f0ff', flash: '#fff2b0', flashGlow: 'rgba(255,214,110,.55)', flashFade: 'rgba(255,214,110,0)' },
   preview: { bg: '#eef3fb', title: '#2a3150', label: '#5a6488', floor: '#c9d3e8' },
   panel: { bg: 'rgba(20,24,36,.92)', text: '#ffffff' },
+  enemy: { suit: '#2a2833', tie: '#c0392b' },
+  call: { panel: '#1b1f2e', frame: '#6b77a0', lamp: '#ffa21a', digit: '#ffa21a', refused: '#ff2d2d' },
 };
 
 const dark = {
@@ -42,9 +44,11 @@ const dark = {
   controls: { bg: '#070a16', fill: 'rgba(45,226,230,.07)', stroke: 'rgba(45,226,230,.45)', onFill: 'rgba(255,61,242,.45)', onStroke: '#ff3df2', icon: '#e8f0ff' },
   figure: { ink: '#eef4ff', inkFar: '#9fb0d8', feature: '#141a2e', rim: '#2de2e6', outfit: { color: '#e0a43a', legs: '#3a4a80', headColor: '#6a4a30' } },
   glow: { neon: 18, color: 'rgba(45,226,230,.8)' },
-  darkFloor: { mode: 'silhouette', band: '#020309', silhouette: '#000000', rim: '#3a4c8a', flash: '#fff6c8', flashGlow: 'rgba(255,214,110,.6)', flashFade: 'rgba(255,214,110,0)' },
+  darkFloor: { mode: 'silhouette', band: '#020309', silhouette: '#000000', rim: '#3a4c8a', rimHero: '#1f6a78', rimEnemy: '#7a2433', glint: '#d8e4ff', flash: '#fff6c8', flashGlow: 'rgba(255,214,110,.6)', flashFade: 'rgba(255,214,110,0)' },
   preview: { bg: '#0a0f24', title: '#e8f0ff', label: '#8fa2d8', floor: '#2a3358' },
   panel: { bg: 'rgba(8,12,28,.92)', text: '#e8f0ff' },
+  enemy: { suit: '#11131c', tie: '#ff3b5c' },
+  call: { panel: '#0a0e1f', frame: '#2de2e6', lamp: '#ffd23f', digit: '#ffd23f', refused: '#ff2d4a' },
 };
 
 export const THEMES = { dark, light };

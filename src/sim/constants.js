@@ -25,3 +25,10 @@ export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, dead: 1 }; /
 // Live-tunable copy of the elevator feel numbers. The sim reads ONLY this object.
 // Dev panel (?tune=1) edits it; changing it mid-run breaks replay determinism (dev only).
 export const TUNING = { ELEV_SPEED: { ...ELEV_SPEED }, ELEV_ACCEL, ELEV_BRAKE, STOP_TOLERANCE };
+
+// ---- calling an empty elevator ----
+export const CALL_SPEED = 0.8;          // floors/s (cargo comes at half); clearly slower than driving
+export const CALL_HOLD_TICKS = 180;     // a called car waits this long with doors open, then closes and parks
+export const CALL_REFUSE_TICKS = 45;    // red lamp blink when a call is refused
+export const CALL_RANGE_PX = 60;        // "just in front of the shaft": up to this far outside the doorway
+TUNING.CALL_SPEED = CALL_SPEED;

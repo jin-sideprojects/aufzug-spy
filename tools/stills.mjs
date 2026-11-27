@@ -1,6 +1,6 @@
-// Theme stills: runs the scripted demo to chosen ticks in each theme and saves PNGs.
+// Theme stills for review. Each shot is staged by hand on top of the scripted demo
+// (lights-out floors and enemies are Tasks 7-8, so they are set directly here).
 // Usage: node tools/stills.mjs [--url http://localhost:5178] [--out out/stills]
-// "dark floor" stills stage floor darkness + a muzzle flash by hand (lights/enemies arrive in Tasks 7-8).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -10,29 +10,28 @@ const OUT = path.resolve(arg('--out', 'out/stills'));
 const { chromium } = await import('file:///D:/3d-video-studio/growkaz-stickman-studio/node_modules/playwright/index.mjs');
 fs.mkdirSync(OUT, { recursive: true });
 
-const SHOTS = [
-  { name: 'ride', ticks: 120 },                       // riding car A between floors
-  { name: 'floor3', ticks: 300 },                     // out on floor 3, auto car nearby
-  { name: 'darkfloor', ticks: 300, dark: true },      // same moment, floor 3 lights out + gunfire
-];
+// stage01: shaft A (manual) col 3 → doorway left edge x≈215; floor 3
+const SHOTS = {
+  call: `(r) => { for (let i = 0; i < 300; i++) r.tick();
+    r.stage((w) => { Object.assign(w.elevators[0], { y: 0, vy: 0, doors: 'closed', parked: true, rider: null }); Object.assign(w.player, { state: 'idle', floor: 3, x: 205, facing: 1, ridingShaft: null }); w.prevCmd = 0; });
+    r.press(4); r.press(0, 45); }`,
+  refused: `(r) => { for (let i = 0; i < 300; i++) r.tick();
+    r.stage((w) => { Object.assign(w.elevators[0], { y: 1, vy: 0, doors: 'closed', parked: true, rider: 'enemy' }); Object.assign(w.player, { state: 'idle', floor: 3, x: 205, facing: 1, ridingShaft: null }); w.prevCmd = 0; });
+    r.press(4); r.press(0, 4); }`,
+  darkfloor: `(r) => { for (let i = 0; i < 300; i++) r.tick();
+    r.stage((w) => { w.floors[3].darkTicks = 120; w.floors[2].darkTicks = 120; w.flashes.push({ floor: 3, x: 930, facing: -1, ticks: 2 }); });
+    r.setActors([{ floor: 3, x: 930, facing: -1, action: 'shoot', phase: 0.05, role: 'enemy' }, { floor: 2, x: 820, facing: -1, action: 'walk', phase: 0.3, role: 'enemy' }]); }`,
+};
+const LIST = [['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
 const browser = await chromium.launch();
-for (const theme of ['dark', 'light']) {
-  for (const s of SHOTS) {
-    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
-    await page.goto(`${URL_}/?record=1&theme=${theme}`);
-    await page.waitForFunction(() => window.__rec);
-    await page.evaluate(({ ticks, dark }) => {
-      for (let i = 0; i < ticks; i++) window.__rec.tick();
-      if (dark) {
-        window.__rec.stage((w) => { w.floors[3].darkTicks = 120; w.floors[2].darkTicks = 120; w.flashes.push({ floor: 3, x: 930, facing: -1, ticks: 2 }); });
-        window.__rec.setActors([{ floor: 3, x: 930, facing: -1, action: 'shoot', phase: 0.05 }]);
-      }
-      window.__rec.settle(); window.__rec.draw();
-    }, s);
-    const file = path.join(OUT, `${theme}_${s.name}.png`);
-    await page.locator('#game').screenshot({ path: file });
-    await page.close();
-    console.log(file);
-  }
+for (const [theme, name] of LIST) {
+  const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  await page.goto(`${URL_}/?record=1&theme=${theme}`);
+  await page.waitForFunction(() => window.__rec);
+  await page.evaluate(`(${SHOTS[name]})(window.__rec); window.__rec.settle(); window.__rec.draw();`);
+  const file = path.join(OUT, `${theme}_${name}.png`);
+  await page.locator('#game').screenshot({ path: file });
+  await page.close();
+  console.log(file);
 }
 await browser.close();

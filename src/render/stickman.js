@@ -4,7 +4,8 @@
 //
 // drawStickman(ctx, pose, opts)
 //   pose = { action: 'idle'|'walk'|'run'|'jump'|'duck'|'shoot'|'ride', phase: 0..1, facing: 1|-1 }
-//   opts = { x, y /* feet */, scale, tint?: css colour, alpha?: 0..1, silhouette?: bool, outfit?, expr? }
+//   opts = { x, y /* feet */, scale, role?: 'hero'|'enemy', tint?: css colour, alpha?: 0..1, silhouette?: bool, outfit?, expr? }
+//   silhouette (unlit floor): hero = fedora shape + faint teal rim; enemy = sunglasses glint + faint red rim
 import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
 import { STYLES } from '../../vendor/growkaz/styles.js';
 import { POSES, walkPose, blendPose, drawFigure } from '../../vendor/growkaz/rig2d.js';
@@ -14,6 +15,8 @@ export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
 
 // the hero: trench coat + fedora; colours per theme
 export const heroOutfit = (T = getTheme()) => ({ top: 'trench', head: 'fedora', ...T.figure.outfit });
+// enemies: black suit, tie, sunglasses
+export const enemyOutfit = (T = getTheme()) => ({ top: 'suit', color: T.enemy.suit, color2: T.enemy.tie, legs: T.enemy.suit, face: 'sunglasses' });
 
 const TAU = Math.PI * 2;
 const wrap = (p) => ((p % 1) + 1) % 1;
@@ -80,16 +83,18 @@ export function drawStickman(ctx, pose, opts) {
   const p = poseFor(action, pose.phase ?? 0);
   const f = pose.facing === -1 ? -1 : 1;
   const s = opts.scale ?? 1;
+  const enemy = opts.role === 'enemy';
   const tinted = !sil && typeof opts.tint === 'string';
+  const silOutfit = enemy ? undefined : { head: 'fedora', headColor: T.darkFloor.silhouette };
   const fig = {
     x: opts.x, y: opts.y, s, facing: f, pose: p,
-    outfit: tinted || sil ? undefined : (opts.outfit ?? heroOutfit(T)),
-    expr: opts.expr ?? (action === 'shoot' ? 'determined' : 'neutral'),
+    outfit: tinted ? undefined : sil ? silOutfit : (opts.outfit ?? (enemy ? enemyOutfit(T) : heroOutfit(T))),
+    expr: opts.expr ?? (action === 'shoot' || enemy ? 'determined' : 'neutral'),
     alpha: opts.alpha,
     rim: { color: T.figure.rim },
   };
   let ink = E.style.ink;
-  if (sil) { fig.rim = { color: T.darkFloor.rim, w: 3 }; fig.shadow = false; }
+  if (sil) { fig.rim = { color: enemy ? T.darkFloor.rimEnemy : T.darkFloor.rimHero, w: 2.5 }; fig.shadow = false; }
   if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = shade(opts.tint, -0.2); fig.rim = false; }
   drawFigure(ctx, fig);
   if (action === 'shoot') {
@@ -97,6 +102,18 @@ export function drawStickman(ctx, pose, opts) {
     drawPistol(ctx, p, opts.x, opts.y, s, f, ink);
     ctx.restore();
   }
+  if (sil && enemy) drawGlint(ctx, p, opts.x, opts.y, s, f, T.darkFloor.glint, opts.alpha);
+}
+
+// two faint glints where the sunglasses lenses are
+function drawGlint(ctx, p, x, y, s, f, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha *= 0.75 * (alpha ?? 1);
+  ctx.translate(x, y); ctx.scale(f * s, s);
+  ctx.fillStyle = color;
+  ctx.fillRect(p.head[0] + 3, p.head[1] - 8, 6, 2.5);
+  ctx.fillRect(p.head[0] + 21, p.head[1] - 8, 6, 2.5);
+  ctx.restore();
 }
 
 // vertical extent helper for layout (base rig height ≈ 240 units)

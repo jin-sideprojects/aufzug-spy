@@ -1,9 +1,9 @@
 // Player state machine: idle / walk / jump / duck on a corridor, ride inside an elevator.
 // Shaft columns: walkable when no car overlaps this floor; a car that is aligned here with
 // doors not closed is boarded on entry; any other car blocks like a wall.
-import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW } from './constants.js';
+import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW, CALL_RANGE_PX } from './constants.js';
 import { BTN, has, dirX, dirY } from './input.js';
-import { alignedFloor } from './elevator.js';
+import { alignedFloor, requestCall } from './elevator.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
@@ -23,7 +23,7 @@ function advanceAnim(p) {
 function board(world, p, el, shaft) {
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
   p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
-  el.rider = 'player';
+  el.rider = 'player'; el.holdT = -1; el.parked = false;
   if (el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
 }
 
@@ -55,18 +55,34 @@ function walkTo(world, p, nx) {
   p.x = Math.min(X_MAX, Math.max(X_MIN, nx));
 }
 
+// index of a callable (non-auto) shaft whose doorway the player stands in front of, or -1
+function callableShaftAt(world, p) {
+  if (!Number.isInteger(p.floor)) return -1;
+  return world.building.shafts.findIndex((s) => s.kind !== 'auto' && Math.abs(p.x - shaftCenter(s)) <= HALF_ZONE + CALL_RANGE_PX);
+}
+
 export function stepPlayer(world, cmd) {
   const p = world.player;
   if (p.state === 'dead') return;
   if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
   const dx = dirX(cmd), pressedJump = has(cmd, BTN.JUMP) && !has(world.prevCmd, BTN.JUMP);
   if (dx) p.facing = dx;
+  // in front of a shaft, ▲/▼ call the elevator instead of ducking
+  const callIdx = p.state === 'jump' ? -1 : callableShaftAt(world, p);
+  const pressedUpDown = (cmd & (BTN.UP | BTN.DOWN)) & ~world.prevCmd;
+  if (callIdx >= 0 && pressedUpDown) {
+    const shaft = world.building.shafts[callIdx];
+    const r = requestCall(world.elevators[callIdx], p.floor);
+    if (r === 'accepted' || r === 'opened') world.events.push({ type: 'call', shaftId: shaft.id, floor: p.floor });
+    if (r === 'refused') world.events.push({ type: 'callRefused', shaftId: shaft.id, floor: p.floor });
+  }
+  const wantsDuck = dirY(cmd) < 0 && callIdx < 0;
   if (p.state === 'jump') {
     p.jumpT += 1;
     if (p.jumpT >= JUMP_TICKS) { p.state = 'idle'; p.jumpT = 0; }
   } else if (pressedJump) {
     p.state = 'jump'; p.jumpT = 1;
-  } else if (dirY(cmd) < 0) {
+  } else if (wantsDuck) {
     p.state = 'duck';
   } else {
     p.state = dx ? 'walk' : 'idle';

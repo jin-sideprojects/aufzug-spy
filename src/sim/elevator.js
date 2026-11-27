@@ -1,11 +1,12 @@
 // Elevators: y in floors (0.0 = floor 0), vy in floors/s, 60 Hz steps.
 // doors: closed → opening(DOOR_TICKS) → open → closing(DOOR_TICKS) → closed. Never moves while doors are not closed.
-import { TICK_HZ, TUNING, DOOR_TICKS, AUTO_WAIT_TICKS } from './constants.js';
+import { TICK_HZ, TUNING, DOOR_TICKS, AUTO_WAIT_TICKS, CALL_HOLD_TICKS, CALL_REFUSE_TICKS } from './constants.js';
 
 const DT = 1 / TICK_HZ;
 
 export function createElevator(shaft) {
-  return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0 };
+  return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
+    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1 };
 }
 
 const nearest = (y) => Math.round(y);
@@ -29,7 +30,10 @@ function stepDoors(el, drive) {
   }
   if (el.doors === 'open') {
     el.vy = 0;
-    const close = el.kind === 'auto' ? el.waitT >= AUTO_WAIT_TICKS - DOOR_TICKS : drive !== 0;
+    if (el.holdT >= 0 && el.rider === null) el.holdT += 1;
+    const hold = el.holdT >= CALL_HOLD_TICKS && el.rider === null;        // called, nobody came: close and park
+    const close = el.kind === 'auto' ? el.waitT >= AUTO_WAIT_TICKS - DOOR_TICKS : drive !== 0 || el.call !== null || hold;
+    if (hold) { el.parked = true; el.holdT = -1; }
     if (close) { el.doors = 'closing'; el.doorT = 0; }
     return true;
   }
@@ -43,8 +47,18 @@ function approach(v, target) {
   return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate);
 }
 
+// called: glide at CALL_SPEED (cargo: half) to the calling floor, then open and start the hold timer
+function stepCalled(el) {
+  const target = el.call.floor, dir = Math.sign(target - el.y);
+  el.vy = dir * TUNING.CALL_SPEED * (el.kind === 'cargo' ? 0.5 : 1);
+  el.y += el.vy * DT;
+  if (dir === 0 || (target - el.y) * dir <= 1e-9) { el.y = target; arrive(el); el.call = null; el.holdT = 0; }
+}
+
 function stepManual(el, drive, shaft) {
-  if (drive === 0 && el.vy === 0) { if (within(el.y)) arrive(el); return; }
+  if (el.call) { stepCalled(el); return; }
+  if (drive !== 0) el.parked = false;
+  if (drive === 0 && el.vy === 0) { if (within(el.y) && !el.parked) arrive(el); return; }
   el.vy = approach(el.vy, drive * TUNING.ELEV_SPEED[el.kind]);
   el.y += el.vy * DT;
   if (el.y >= shaft.maxFloor) { el.y = shaft.maxFloor; el.vy = 0; }
@@ -69,8 +83,25 @@ function stepAuto(el, shaft) {
 
 // drive: -1 | 0 | 1 from the rider (ignored by auto)
 export function stepElevator(el, drive, shaft) {
+  if (el.refuseT > 0) el.refuseT -= 1;
   if (el.kind === 'auto' && el.doors !== 'closed') el.waitT += 1;
   if (stepDoors(el, drive)) return;
   if (el.kind === 'auto') stepAuto(el, shaft);
   else stepManual(el, drive, shaft);
+}
+
+// A player at the doorway on `floor` presses ▲/▼. Returns 'ignored' | 'refused' | 'already' | 'opened' | 'accepted'.
+export function requestCall(el, floor) {
+  if (el.kind === 'auto') return 'ignored';
+  const refuse = () => { el.refuseT = CALL_REFUSE_TICKS; el.refuseFloor = floor; return 'refused'; };
+  if (el.rider !== null) return refuse();
+  if (el.call) return el.call.floor === floor ? 'already' : refuse();
+  if (alignedFloor(el) === floor) {
+    if (el.doors !== 'closed') return 'already';
+    el.parked = false; arrive(el); el.holdT = 0;          // parked right here: just open
+    return 'opened';
+  }
+  if (el.vy !== 0) return refuse();
+  el.call = { floor }; el.parked = false;
+  return 'accepted';
 }

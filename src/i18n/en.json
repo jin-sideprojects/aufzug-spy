@@ -21,5 +21,6 @@
   "tune.reset": "Restart (R)",
   "settings.theme": "Theme",
   "theme.dark": "Night (dark)",
-  "theme.light": "Day (light)"
+  "theme.light": "Day (light)",
+  "tune.callSpeed": "Call speed (floors/s)"
 }

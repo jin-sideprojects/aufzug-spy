@@ -105,6 +105,7 @@ function startGame() {
       cmds: () => cmds,
       world: () => world,
       stage(fn) { fn(world); },
+      press(cmd, n = 1) { for (let i = 0; i < n; i++) step(world, cmd); },
       setActors(list) { actors = list; },
       settle() { cam.y = world.player.floor; },
     };

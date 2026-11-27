@@ -9,6 +9,7 @@ const SLIDERS = [
   ['tune.speedAuto', () => TUNING.ELEV_SPEED.auto, (v) => { TUNING.ELEV_SPEED.auto = v; }, 0.5, 4, 0.1],
   ['tune.accel', () => TUNING.ELEV_ACCEL, (v) => { TUNING.ELEV_ACCEL = v; }, 2, 60, 1],
   ['tune.brake', () => TUNING.ELEV_BRAKE, (v) => { TUNING.ELEV_BRAKE = v; }, 2, 90, 1],
+  ['tune.callSpeed', () => TUNING.CALL_SPEED, (v) => { TUNING.CALL_SPEED = v; }, 0.2, 2.4, 0.1],
   ['tune.tolerance', () => TUNING.STOP_TOLERANCE, (v) => { TUNING.STOP_TOLERANCE = v; }, 0.01, 0.2, 0.01],
 ];
 

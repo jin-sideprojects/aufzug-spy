@@ -51,17 +51,57 @@ test('light: 꺼진 층은 어둡게 덮는다(문은 그대로 보임)', () => 
   expect(dark.has(T.darkFloor.band)).toBe(true);
 });
 
-test('실루엣 졸라맨은 실루엣 색과 테두리 색만 쓴다(얼굴·옷 색 없음)', () => {
+const silStyles = (role) => {
+  const calls = recordCalls((g) => drawStickman(g, { action: 'shoot', phase: 0.1, facing: 1 }, { x: 100, y: 300, scale: 1, silhouette: true, role }));
+  return { calls, used: new Set(calls.filter((c) => ['fill', 'stroke', 'fillRect'].includes(c.op)).map((c) => c.style)) };
+};
+
+test('주인공 실루엣: 청록 테두리 + 모자, 붉은 테두리·선글라스 반짝임 없음', () => {
   setTheme('dark');
-  const T = THEMES.dark;
-  const calls = recordCalls((g) => drawStickman(g, { action: 'shoot', phase: 0.1, facing: 1 }, { x: 100, y: 300, scale: 1, silhouette: true }));
-  const used = new Set(calls.filter((c) => c.op === 'fill' || c.op === 'stroke').map((c) => c.style));
-  for (const s of used) expect([T.darkFloor.silhouette, T.darkFloor.rim]).toContain(s);
-  expect(used.has(T.darkFloor.silhouette)).toBe(true);
+  const T = THEMES.dark.darkFloor, { calls, used } = silStyles('hero');
+  expect(used.has(T.rimHero)).toBe(true);
+  expect(used.has(T.rimEnemy)).toBe(false);
+  expect(used.has(T.glint)).toBe(false);
+  expect(calls.some((c) => c.op === 'ellipse')).toBe(true);     // fedora brim
+});
+
+test('적 실루엣: 붉은 테두리 + 선글라스 반짝임, 청록 테두리·모자 없음', () => {
+  setTheme('dark');
+  const T = THEMES.dark.darkFloor, { calls, used } = silStyles('enemy');
+  expect(used.has(T.rimEnemy)).toBe(true);
+  expect(used.has(T.glint)).toBe(true);
+  expect(used.has(T.rimHero)).toBe(false);
+  expect(calls.some((c) => c.op === 'ellipse' && c.style === undefined && c.args[2] > 40)).toBe(false); // no wide brim
+});
+
+test('실루엣은 희미하다: 테두리·반짝임은 어두운 색이고 옷 색·얼굴 색을 쓰지 않는다', () => {
+  setTheme('dark');
+  const D = THEMES.dark;
+  const lum = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+  expect(lum(D.darkFloor.rimHero)).toBeLessThan(0.45);
+  expect(lum(D.darkFloor.rimEnemy)).toBeLessThan(0.45);
+  for (const role of ['hero', 'enemy']) {
+    const { used } = silStyles(role);
+    for (const c of [D.figure.ink, D.figure.feature, D.figure.outfit.color, D.enemy.suit]) expect(used.has(c)).toBe(false);
+  }
 });
 
 test('테마에 따라 졸라맨 선 색이 바뀐다', () => {
   const inkOf = (name) => { setTheme(name); return new Set(recordCalls((g) => drawStickman(g, { action: 'idle', phase: 0, facing: 1 }, { x: 0, y: 0, scale: 1 })).filter((c) => c.op === 'stroke').map((c) => c.style)); };
   expect(inkOf('dark').has(THEMES.dark.figure.ink)).toBe(true);
   expect(inkOf('light').has(THEMES.light.figure.ink)).toBe(true);
+});
+
+test('호출 램프: 호출 중이면 램프 색과 엘리베이터의 현재 층 숫자, 거절이면 빨간 램프', () => {
+  setTheme('dark');
+  const T = THEMES.dark.call;
+  const draw = (mut) => { const w = createWorld(mini, 1); w.player.floor = 2; mut(w); return recordCalls((g) => drawWorld(g, w, { y: 2 })); };
+  const styles = (calls) => new Set(calls.filter((c) => ['fill', 'fillRect'].includes(c.op)).map((c) => c.style));
+  const none = draw(() => {}), called = draw((w) => { w.elevators[0].y = 0; w.elevators[0].call = { floor: 2 }; }),
+    refused = draw((w) => { w.elevators[0].refuseT = 40; w.elevators[0].refuseFloor = 2; });
+  expect(styles(none).has(T.lamp)).toBe(false);
+  expect(styles(called).has(T.lamp)).toBe(true);
+  expect(called.some((c) => c.op === 'fillText' && c.args[0] === '0')).toBe(true);
+  expect(styles(refused).has(T.refused)).toBe(true);
+  expect(styles(none).has(T.refused)).toBe(false);
 });

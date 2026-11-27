@@ -103,7 +103,27 @@ function drawCarFront(g, T, el, box, riding, dark) {
 }
 
 function drawPlayer(g, p, x, y, dark) {
-  drawStickman(g, { action: p.state === 'dead' ? 'idle' : p.state, phase: p.animPhase, facing: p.facing }, { x, y, scale: FIG_SCALE, silhouette: dark });
+  drawStickman(g, { action: p.state === 'dead' ? 'idle' : p.state, phase: p.animPhase, facing: p.facing }, { x, y, scale: FIG_SCALE, silhouette: dark, role: 'hero' });
+}
+
+// Call panel beside the shaft on the calling floor: lamp + the car's current floor + direction.
+// A refused call blinks the lamp red on the floor where it was pressed.
+function drawCallPanel(g, T, cam, el, shaft) {
+  const blinkOn = el.refuseT > 0 && Math.floor(el.refuseT / 6) % 2 === 0;
+  if (!el.call && !blinkOn) return;
+  const floor = el.call ? el.call.floor : el.refuseFloor;
+  const right = shaft.col < COLS - 1, x = right ? colX(shaft.col) + COL_PX + 6 : colX(shaft.col) - 62, y = screenY(cam, floor) - 250;
+  rect(g, x, y, 56, 92, T.call.panel);
+  g.strokeStyle = T.call.frame; g.lineWidth = 2; g.strokeRect(x, y, 56, 92);
+  const lamp = el.call ? T.call.lamp : T.call.refused;
+  neon(g, T, lamp); g.fillStyle = lamp; g.beginPath(); g.arc(x + 28, y + 20, 11, 0, Math.PI * 2); g.fill(); noNeon(g);
+  if (!el.call) return;
+  const up = el.y < floor;                          // car is below → coming up
+  g.fillStyle = T.call.digit; g.beginPath();
+  if (up) { g.moveTo(x + 28, y + 40); g.lineTo(x + 18, y + 50); g.lineTo(x + 38, y + 50); } else { g.moveTo(x + 28, y + 50); g.lineTo(x + 18, y + 40); g.lineTo(x + 38, y + 40); }
+  g.closePath(); g.fill();
+  g.font = `900 30px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(Math.round(el.y)), x + 28, y + 74);
 }
 
 function drawFlash(g, T, cam, fl) {
@@ -140,6 +160,7 @@ export function drawWorld(g, world, cam) {
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
   }
+  world.elevators.forEach((el, i) => drawCallPanel(g, T, cam, el, b.shafts[i]));
   for (const fl of world.flashes || []) drawFlash(g, T, cam, fl);
   // HUD
   rect(g, 0, 0, W, 96, T.hud.bar);
@@ -151,7 +172,7 @@ export function drawWorld(g, world, cam) {
 // Extra figure on a floor (dev stills now; enemies reuse this path in Task 7).
 export function drawActor(g, world, cam, a) {
   const T = getTheme();
-  drawStickman(g, { action: a.action, phase: a.phase ?? 0, facing: a.facing }, { x: a.x, y: screenY(cam, a.floor), scale: FIG_SCALE, tint: a.tint, silhouette: silhouetteMode(T) && isFloorDark(world, a.floor) });
+  drawStickman(g, { action: a.action, phase: a.phase ?? 0, facing: a.facing }, { x: a.x, y: screenY(cam, a.floor), scale: FIG_SCALE, role: a.role, tint: a.tint, silhouette: silhouetteMode(T) && isFloorDark(world, a.floor) });
 }
 
 function icon(g, T, name, b) {
