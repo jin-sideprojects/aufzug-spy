@@ -190,6 +190,7 @@ function drawBombs(g, T, world, cam, lo, hi) {
     const x = colX(bm.col) + COL_PX / 2, yF = screenY(cam, bm.floor), hidden = silhouetteMode(T) && isFloorDark(world, bm.floor);
     if (!hidden) {
       g.fillStyle = T.bomb.body; g.beginPath(); g.ellipse(x, yF - 17, 22, 17, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = T.bomb.rim; g.lineWidth = 2; g.stroke();
       rect(g, x - 22, yF - 20, 44, 6, T.bomb.band);
       g.strokeStyle = T.bomb.fuse; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 6, yF - 32); g.quadraticCurveTo(x + 14, yF - 46, x + 22, yF - 42); g.stroke();
     }

@@ -52,7 +52,14 @@ const shots3 = (theme) => [
   // armor item on the floor (floor 5), the player walking to it
   ['item', 'stage02', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 5, x: 200, facing: 1, state: 'idle' }); }); r.press(2, 10); }`],
 ];
-const ROUND3 = [...shots3('dark'), ...shots3('light')];
+// stage01 floor 13: bomb at col 4 (x 405) between shaft A and the red door; jumping over it / walking into it
+const bombShots = (theme) => [
+  ['bomb_jump', 'stage01', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 300, facing: 1, state: 'idle' }); w.prevCmd = 0; });
+    r.press(2 | 32, 1); r.press(2, 13); }`],
+  ['bomb_hit', 'stage01', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 330, facing: 1, state: 'idle' }); w.prevCmd = 0; });
+    r.press(2, 12); r.press(0, 10); }`],
+];
+const ROUND3 = [...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light')];
 if (process.argv.includes('--round3')) {
   const only = arg('--only', null);
   for (const [name, stage, theme, fn] of ROUND3) {
