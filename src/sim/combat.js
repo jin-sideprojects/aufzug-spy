@@ -1,7 +1,7 @@
 // Bullets, hits, jump kicks, elevator crushing, deaths. All deterministic, fixed order:
 // player first, then enemies in creation order.
 import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KICK_MIN_HEIGHT_PX, JUMP_CLEAR_PX, BODY_H, BULLET_H,
-  CAR_H_FLOORS, DEATH_TICKS, ENEMY_SPAWN_TICKS, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
+  CAR_H_FLOORS, DEATH_TICKS, ENEMY_SPAWN_TICKS, DOORWAY_MARGIN_PX, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
 import { jumpHeight } from './player.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -26,6 +26,11 @@ export function killPlayer(world, cause) {
 
 export function killEnemy(world, e, cause) {
   if (e.state === 'dead') return;
+  if (e.state === 'ride') {                       // the car is free again (an enemy-driven call still finishes its trip)
+    const i = world.building.shafts.findIndex((s) => s.id === e.ridingShaft);
+    if (i >= 0) world.elevators[i].rider = null;
+    e.ridingShaft = null;
+  }
   e.state = 'dead'; e.deadT = 0;
   world.events.push({ type: 'enemyDown', id: e.id, cause });
 }
@@ -35,14 +40,14 @@ function carBlocks(world, b) {
   const h = b.floor + (b.high ? BULLET_H.high : BULLET_H.low);
   return world.building.shafts.some((s, i) => {
     const el = world.elevators[i];
-    return Math.abs(b.x - centre(s.col)) < COL_PX / 2 && el.y <= h && h <= el.y + CAR_H_FLOORS;
+    return el.doors !== 'open' && Math.abs(b.x - centre(s.col)) < COL_PX / 2 && el.y <= h && h <= el.y + CAR_H_FLOORS; // open doors let shots into the car
   });
 }
 
 function playerHitBy(world, b) {
   const p = world.player;
   if (p.state === 'dead' || p.state === 'door' || p.floor !== b.floor || Math.abs(b.x - p.x) >= HIT_HALF_W) return false;
-  if (b.high && p.state === 'duck') return false;
+  if (b.high && (p.state === 'duck' || p.ducking)) return false;
   if (!b.high && jumpHeight(p) >= JUMP_CLEAR_PX) return false;
   return true;
 }
@@ -69,7 +74,7 @@ export function stepKicks(world) {
   const p = world.player;
   if (p.state !== 'jump' || jumpHeight(p) < KICK_MIN_HEIGHT_PX) return;
   for (const e of world.enemies) {
-    if (e.state !== 'dead' && e.state !== 'emerge' && e.floor === p.floor && Math.abs(e.x - p.x) < KICK_RANGE_PX) killEnemy(world, e, 'kick');
+    if (e.state !== 'dead' && e.state !== 'emerge' && e.state !== 'ride' && e.floor === p.floor && Math.abs(e.x - p.x) < KICK_RANGE_PX) killEnemy(world, e, 'kick');
   }
 }
 
@@ -80,13 +85,26 @@ function crushedBy(el, shaft, floor, x, bottomPx, height) {
   return el.y < hi && el.y + CAR_H_FLOORS > lo;
 }
 
+// A car coming DOWN onto the player crushes them; a car coming UP shoves them out to the
+// nearest corridor side. Enemies are crushed either way.
 export function stepCrush(world) {
   const p = world.player;
   world.building.shafts.forEach((shaft, i) => {
     const el = world.elevators[i];
-    if (!['dead', 'ride', 'door'].includes(p.state) && crushedBy(el, shaft, p.floor, p.x, jumpHeight(p), p.state === 'duck' ? BODY_H.duck : BODY_H.stand)) killPlayer(world, 'crush');
-    for (const e of world.enemies) if (e.state !== 'dead' && crushedBy(el, shaft, e.floor, e.x, 0, BODY_H.stand)) killEnemy(world, e, 'crush');
+    if (!['dead', 'ride', 'door'].includes(p.state) && crushedBy(el, shaft, p.floor, p.x, jumpHeight(p), p.state === 'duck' ? BODY_H.duck : BODY_H.stand)) {
+      if (el.vy < 0) killPlayer(world, 'crush'); else pushOut(world, p, shaft);
+    }
+    for (const e of world.enemies) if (e.state !== 'dead' && e.state !== 'ride' && crushedBy(el, shaft, e.floor, e.x, 0, BODY_H.stand)) killEnemy(world, e, 'crush');
   });
+}
+
+function pushOut(world, p, shaft) {
+  const c = centre(shaft.col), half = COL_PX / 2 + DOORWAY_MARGIN_PX + 1, xMin = COL_PX / 2, xMax = COLS * COL_PX - COL_PX / 2;
+  let side = p.x < c ? -1 : p.x > c ? 1 : -(p.facing || 1);
+  let x = c + side * half;
+  if (x < xMin || x > xMax) { side = -side; x = c + side * half; }      // shaft at the building edge: other side
+  p.x = x;
+  world.events.push({ type: 'playerPushed', shaftId: shaft.id, x });
 }
 
 export function stepDeaths(world) {
@@ -121,8 +139,12 @@ function loseLife(world) {
   world.lives -= 1;
   if (world.lives <= 0) { world.lives = 0; world.status = 'lost'; return; }
   const cp = world.checkpoint, p = world.player;
-  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false });
+  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false });
   world.enemies = []; world.bullets = []; world.flashes = [];
+  for (const el of world.elevators) {            // cars the removed enemies were riding/driving are free again
+    if (el.rider === 'enemy') el.rider = null;
+    if (el.call?.enemy) el.call = null;
+  }
   world.spawnT = world.rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]);
   world.events.push({ type: 'respawn', floor: cp.floor, x: cp.x });
 }

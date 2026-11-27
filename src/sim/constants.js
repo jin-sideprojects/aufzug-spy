@@ -47,7 +47,7 @@ export const BULLET_SPEED = 900;        // px/s
 export const PLAYER_FIRE_COOLDOWN = 18;
 export const ENEMY_FIRE_COOLDOWN = 60;
 export const MAX_ENEMIES = 4;
-export const ENEMY_SPAWN_TICKS = [180, 360];
+export const ENEMY_SPAWN_TICKS = [120, 240];   // round 2: was [180, 360]
 export const ENEMY_SPEED = 150;         // px/s
 export const ENEMY_EMERGE_TICKS = 30;
 export const ENEMY_AIM_TICKS = 20;      // telegraph: the aim pose shows high or low before the shot
@@ -80,3 +80,6 @@ export const RESPAWN_OFFSET_PX = 5;     // respawn just outside the doorway of t
 
 // ---- running (Task 10) ----
 export const RUN_FACTOR = 1.6;          // BTN.RUN while walking: WALK_SPEED * RUN_FACTOR
+
+// ---- enemies ride elevators (round 2) ----
+export const ENEMY_RIDE_SPEED = 0.75;   // enemy-driven cars travel at this fraction of the car's own speed

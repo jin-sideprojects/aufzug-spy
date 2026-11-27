@@ -76,6 +76,16 @@ export function createBot() {
       let dest = g.floor;
       if (g.floor < shaft.minFloor || g.floor > shaft.maxFloor) dest = (hops.find((h) => h.shaft !== i) ? route(w.building.shafts, Math.round(el.y), g.floor).find((h) => h.shaft === i)?.floor : null) ?? (g.floor < el.y ? shaft.minFloor : shaft.maxFloor);
       const here = alignedFloor(el);
+      // doors open on a floor with an enemy: shoot from the car if facing it, else step out toward it
+      if (here !== null && el.doors === 'open') {
+        const foe = w.enemies.find((e) => e.state !== 'dead' && e.state !== 'ride' && e.floor === here && Math.abs(e.x - p.x) < 650);
+        if (foe) {
+          const facingOk = (foe.x > p.x ? 1 : -1) === p.facing;
+          if (el.kind === 'auto' && foe.state === 'aim' && foe.aimHigh) return BTN.DOWN | (facingOk ? BTN.FIRE : 0);
+          if (facingOk) return BTN.FIRE;
+          return (w.prevCmd & (BTN.LEFT | BTN.RIGHT)) ? 0 : toward(p.x, foe.x);
+        }
+      }
       if (here === dest && el.doors === 'open') {
         const next = hops.length && hops[0].shaft !== i ? centre(w.building.shafts[hops[0].shaft].col) : g.x;
         return (w.prevCmd & (BTN.LEFT | BTN.RIGHT)) ? 0 : toward(p.x, next);

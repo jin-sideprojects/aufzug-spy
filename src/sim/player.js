@@ -13,7 +13,7 @@ const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false };
 }
 
 export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
@@ -30,20 +30,24 @@ function board(world, p, el, shaft) {
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
   p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
   el.rider = 'player'; el.holdT = -1; el.parked = false;
-  if (el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
+  const reboard = p.lastExit && p.lastExit.shaftId === shaft.id && p.lastExit.floor === el.y;   // stepped out and back in: no bonus
+  if (!reboard && el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
+  p.lastExit = null;
 }
 
 function stepRide(world, p, cmd) {
   const i = world.building.shafts.findIndex((s) => s.id === p.ridingShaft);
   const el = world.elevators[i], shaft = world.building.shafts[i];
   p.floor = el.y; p.x = shaftCenter(shaft);
+  p.ducking = el.kind === 'auto' && dirY(cmd) < 0;     // nothing to drive in an auto car: ▼ ducks
   const dx = dirX(cmd);
   if (dx) p.facing = dx;
   if (!dx) p.exitLock = false;
   const f = alignedFloor(el);
   if (dx && !p.exitLock && f !== null && el.doors === 'open') {      // step out
     el.rider = null;
-    Object.assign(p, { state: 'walk', ridingShaft: null, exitLock: false, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
+    p.lastExit = { shaftId: shaft.id, floor: f };
+    Object.assign(p, { state: 'walk', ridingShaft: null, exitLock: false, ducking: false, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
   }
 }
 

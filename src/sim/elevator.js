@@ -50,7 +50,7 @@ function approach(v, target) {
 // called: glide at CALL_SPEED (cargo: half) to the calling floor, then open and start the hold timer
 function stepCalled(el) {
   const target = el.call.floor, dir = Math.sign(target - el.y);
-  el.vy = dir * TUNING.CALL_SPEED * (el.kind === 'cargo' ? 0.5 : 1);
+  el.vy = dir * (el.call.speed ?? TUNING.CALL_SPEED * (el.kind === 'cargo' ? 0.5 : 1));
   el.y += el.vy * DT;
   if (dir === 0 || (target - el.y) * dir <= 1e-9) { el.y = target; arrive(el); el.call = null; el.holdT = 0; }
 }
@@ -123,6 +123,10 @@ export function requestCall(el, floor, shaft) {
   if (el.rider !== null) return refuse();
   if (el.call) return el.call.floor === floor ? 'already' : refuse();
   if (alignedFloor(el) === floor) {
+    if (el.doors === 'closing') {                         // closing in your face: open again from where they are
+      el.doors = 'opening'; el.doorT = DOOR_TICKS - el.doorT; el.parked = false; el.holdT = 0;
+      return 'opened';
+    }
     if (el.doors !== 'closed') return 'already';
     el.parked = false; arrive(el); el.holdT = 0;          // parked right here: just open
     return 'opened';

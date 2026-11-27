@@ -14,7 +14,7 @@ const put = (w, floor, x, extra = {}) => Object.assign(w.player, { floor, x, sta
 
 test('상수', () => {
   expect([BULLET_SPEED, PLAYER_FIRE_COOLDOWN, ENEMY_FIRE_COOLDOWN, MAX_ENEMIES]).toEqual([900, 18, 60, 4]);
-  expect(ENEMY_SPAWN_TICKS).toEqual([180, 360]);
+  expect(ENEMY_SPAWN_TICKS).toEqual([120, 240]);   // round 2: more frequent (was [180, 360])
 });
 
 describe('총', () => {

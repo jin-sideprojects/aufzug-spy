@@ -139,6 +139,7 @@ function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, 
 }
 
 function playerAction(p) {
+  if (p.state === 'ride' && p.ducking) return 'duck';
   if (p.state === 'walk' && p.running && !(p.shootT > 0)) return 'run';
   if (p.shootT > 0 && p.state !== 'jump' && p.state !== 'ride') return p.state === 'duck' ? 'shootLow' : 'shoot';
   return p.state;
@@ -168,14 +169,15 @@ function drawBullet(g, T, world, cam, b) {
 // A refused call blinks the lamp red on the floor where it was pressed.
 function drawCallPanel(g, T, cam, el, shaft) {
   const blinkOn = el.refuseT > 0 && Math.floor(el.refuseT / 6) % 2 === 0;
-  if (!el.call && !blinkOn) return;
-  const floor = el.call ? el.call.floor : el.refuseFloor;
+  const showCall = !!el.call && !el.call.enemy;   // enemy-driven trips light no call lamp
+  if (!showCall && !blinkOn) return;
+  const floor = showCall ? el.call.floor : el.refuseFloor;
   const right = shaft.col < COLS - 1, x = right ? colX(shaft.col) + COL_PX + 6 : colX(shaft.col) - 62, y = screenY(cam, floor) - 250;
   rect(g, x, y, 56, 92, T.call.panel);
   g.strokeStyle = T.call.frame; g.lineWidth = 2; g.strokeRect(x, y, 56, 92);
-  const lamp = el.call ? T.call.lamp : T.call.refused;
+  const lamp = showCall ? T.call.lamp : T.call.refused;
   neon(g, T, lamp); g.fillStyle = lamp; g.beginPath(); g.arc(x + 28, y + 20, 11, 0, Math.PI * 2); g.fill(); noNeon(g);
-  if (!el.call) return;
+  if (!showCall) return;
   const up = el.y < floor;                          // car is below → coming up
   g.fillStyle = T.call.digit; g.beginPath();
   if (up) { g.moveTo(x + 28, y + 40); g.lineTo(x + 18, y + 50); g.lineTo(x + 38, y + 50); } else { g.moveTo(x + 28, y + 50); g.lineTo(x + 18, y + 40); g.lineTo(x + 38, y + 40); }
@@ -212,9 +214,11 @@ export function drawWorld(g, world, cam) {
     const box = carBox(el, shaft, cam);
     drawCarBack(g, T, el, box, dark);
     if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark);
-    drawCarFront(g, T, el, box, riding, dark);
+    const rider = (world.enemies || []).find((e) => e.state === 'ride' && e.ridingShaft === shaft.id);
+    if (rider) drawStickman(g, { action: 'idle', phase: 0, facing: rider.facing }, { x: box.x + box.w / 2, y: box.bottom - 6, scale: FIG_SCALE, role: 'enemy', silhouette: dark });
+    drawCarFront(g, T, el, box, riding || !!rider, dark);
   });
-  for (const e of world.enemies || []) drawEnemy(g, T, world, cam, e);
+  for (const e of world.enemies || []) if (e.state !== 'ride') drawEnemy(g, T, world, cam, e);
   if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)));
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
