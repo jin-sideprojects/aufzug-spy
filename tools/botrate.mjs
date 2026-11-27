@@ -12,7 +12,7 @@ for (const name of names) {
   const def = { ...raw, difficulty: resolveDifficulty(raw.difficulty, presets) };
   let won = 0, secs = 0, stuck = 0, docsLeft = {}; const deathFloor = {};
   for (let seed = 1; seed <= n; seed++) {
-    const w = createWorld(def, seed), bot = createBot();
+    const w = createWorld(def, seed), bot = createBot({ features: !!process.env.FEATURES });
     while (w.status === 'playing' && w.tick < 60 * 60 * 8) {
       step(w, bot.cmd(w));
       for (const ev of w.events) if (ev.type === 'playerDown') { const k = `${Math.round(w.player.floor)}${w.player.ridingShaft ? 'r' : ''}:${ev.cause}`; deathFloor[k] = (deathFloor[k] || 0) + 1; }

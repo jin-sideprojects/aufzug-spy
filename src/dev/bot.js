@@ -39,7 +39,9 @@ export function carWallBetween(w, floor, x1, x2) {
   return w.building.shafts.findIndex((s, i) => { const c = centre(s.col), el = w.elevators[i]; return c > lo && c < hi && Math.abs(el.y - floor) < 1; });
 }
 
-export function createBot() {
+// opts.features: also use round-3 extras on the way — duck to pick up a floor item, seal a blue door
+// close by (off by default so soak numbers stay comparable; tools/botrate.mjs FEATURES=1)
+export function createBot(opts = {}) {
   let mode = 'go';
   const pressOnce = (w, bit) => ((w.prevCmd & bit) ? 0 : bit);
 
@@ -67,6 +69,18 @@ export function createBot() {
     if (e.state === 'emerge') return facingOk ? 0 : dir;
     if (shieldUp(e) && e.facing !== (e.x > p.x ? 1 : -1)) return facingOk ? 0 : dir;   // shield toward us: wait for it to aim
     return facingOk ? BTN.FIRE : dir;
+  }
+
+  // a floor item within 400 px (duck on it) or an open blue door within 250 px (▲), when no foe is here
+  // and no car stands in between
+  function extras(w) {
+    const p = w.player;
+    if (w.enemies.some((e) => e.state !== 'dead' && e.floor === p.floor)) return null;
+    const it = !p.armorItem && (w.items || []).find((i) => !i.taken && i.floor === p.floor && Math.abs(centre(i.col) - p.x) < 400 && carWallBetween(w, p.floor, p.x, centre(i.col)) < 0);
+    if (it) return Math.abs(centre(it.col) - p.x) <= 20 ? BTN.DOWN : toward(p.x, centre(it.col));
+    const d = w.doors.find((d) => d.kind === 'blue' && !d.sealed && d.floor === p.floor && Math.abs(centre(d.col) - p.x) < 250 && carWallBetween(w, p.floor, p.x, centre(d.col)) < 0);
+    if (d) return Math.abs(centre(d.col) - p.x) <= 18 ? pressOnce(w, BTN.UP) : toward(p.x, centre(d.col));
+    return null;
   }
 
   function drive(w, el, dest) {
@@ -110,6 +124,7 @@ export function createBot() {
     const f = fight(w);
     if (f !== null) return f;
     if (p.state === 'jump') return 0;
+    if (opts.features) { const x = extras(w); if (x !== null) return x; }
     if (p.floor === g.floor) {
       if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
       // a parked closed car is in the way: at its doorway, ▲ opens it; walking in boards, and the ride
