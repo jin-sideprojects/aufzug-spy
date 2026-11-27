@@ -4,6 +4,11 @@ import { ITEM_KINDS } from './items.js';
 import { validateMissions } from './missions.js';
 
 const KINDS = ['manual', 'auto', 'cargo'];
+
+// Floors a shaft's car stops at: its optional "stops" list (express shaft), else every floor of its range.
+// Elsewhere it only passes through: no doors, no calls, no boarding.
+export const shaftStops = (s) => s.stops ?? Array.from({ length: s.maxFloor - s.minFloor + 1 }, (_, i) => s.minFloor + i);
+export const servesFloor = (s, f) => f >= s.minFloor && f <= s.maxFloor && (!s.stops || s.stops.includes(f));
 const fail = (msg) => { throw new Error(`stage: ${msg}`); };
 const isInt = Number.isInteger;
 
@@ -20,7 +25,16 @@ export function createBuilding(def) {
     if (!inCol(s.col)) fail(`shaft ${s.id}: col out of range`);
     if (!inFloor(s.minFloor) || !inFloor(s.maxFloor) || s.minFloor >= s.maxFloor) fail(`shaft ${s.id}: bad floor range`);
     if (!isInt(s.startFloor) || s.startFloor < s.minFloor || s.startFloor > s.maxFloor) fail(`shaft ${s.id}: startFloor out of range`);
-    return { id: s.id, col: s.col, kind: s.kind, minFloor: s.minFloor, maxFloor: s.maxFloor, startFloor: s.startFloor };
+    const out = { id: s.id, col: s.col, kind: s.kind, minFloor: s.minFloor, maxFloor: s.maxFloor, startFloor: s.startFloor };
+    if (s.stops !== undefined) {
+      const st = s.stops;
+      if (!Array.isArray(st) || st.length < 2 || !st.every(isInt)) fail(`shaft ${s.id}: stops must be a list of floors`);
+      if (st.some((f, i) => i > 0 && f <= st[i - 1])) fail(`shaft ${s.id}: stops must be ascending`);
+      if (st[0] !== s.minFloor || st[st.length - 1] !== s.maxFloor) fail(`shaft ${s.id}: stops must start at minFloor and end at maxFloor`);
+      if (!st.includes(s.startFloor)) fail(`shaft ${s.id}: startFloor must be one of its stops`);
+      out.stops = [...st];
+    }
+    return out;
   });
   const doors = (def.doors || []).map((d) => {
     if (!inFloor(d.floor) || !inCol(d.col) || !['red', 'blue', 'hidden'].includes(d.kind)) fail(`bad door ${JSON.stringify(d)}`);
@@ -44,7 +58,7 @@ export function createBuilding(def) {
     seenItem.add(key);
     const x = it.col * COL_PX + COL_PX / 2;
     for (const s of shafts) {
-      if (it.floor < s.minFloor || it.floor > s.maxFloor) continue;
+      if (!servesFloor(s, it.floor)) continue;
       const d = Math.abs(x - (s.col * COL_PX + COL_PX / 2)), half = COL_PX / 2 + DOORWAY_MARGIN_PX;
       if (d < half) bad('inside a shaft');
       if (s.kind !== 'auto' && d <= half + CALL_RANGE_PX) bad(`in shaft ${s.id}'s call range`);
@@ -60,7 +74,8 @@ export function createBuilding(def) {
     const key = `${bm.floor}:${bm.col}`;
     if (seenBomb.has(key)) bad('duplicate');
     seenBomb.add(key);
-    for (const s of shafts) if (bm.floor >= s.minFloor && bm.floor <= s.maxFloor && Math.abs(bm.col - s.col) <= 1) bad(`at shaft ${s.id}`);
+    for (const s of shafts) if (servesFloor(s, bm.floor) && Math.abs(bm.col - s.col) <= 1) bad(`at shaft ${s.id}`);
+    for (const s of shafts) if (bm.col === s.col && bm.floor >= s.minFloor && bm.floor <= s.maxFloor) bad(`in shaft ${s.id}'s column`);
     if (doors.some((d) => d.floor === bm.floor && d.col === bm.col)) bad('on a door');
     if (items.some((i) => i.floor === bm.floor && i.col === bm.col)) bad('on an item');
     if (def.exit && def.exit.floor === bm.floor && def.exit.col === bm.col) bad('on the exit');

@@ -5,6 +5,7 @@ import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_
 import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall, refuseCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
+import { servesFloor } from './building.js';
 import { fireBullet } from './combat.js';
 import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX, RUN_FACTOR, CALL_PRESS_TICKS } from './constants.js';
 
@@ -86,7 +87,7 @@ function walkTo(world, p, nx) {
 // index of a callable (non-auto) shaft whose doorway the player stands in front of, or -1
 function callableShaftAt(world, p) {
   if (!Number.isInteger(p.floor)) return -1;
-  return world.building.shafts.findIndex((s) => s.kind !== 'auto' && p.floor >= s.minFloor && p.floor <= s.maxFloor
+  return world.building.shafts.findIndex((s) => s.kind !== 'auto' && servesFloor(s, p.floor)
     && Math.abs(p.x - shaftCenter(s)) <= HALF_ZONE + CALL_RANGE_PX);
 }
 

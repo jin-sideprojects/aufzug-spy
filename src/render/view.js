@@ -16,6 +16,7 @@ import { t } from '../i18n/index.js';
 import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
+import { servesFloor } from '../sim/building.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
 // HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
@@ -96,6 +97,7 @@ function drawFloorBand(g, T, world, f, cam) {
   for (const s of shaftsHere) {                     // open shaft behind the corridor (only where it runs)
     rect(g, colX(s.col) + 2, yC, COL_PX - 4, yF - yC, T.shaft);
     rect(g, colX(s.col) + 22, yC, 3, yF - yC, T.cable); rect(g, colX(s.col) + COL_PX - 25, yC, 3, yF - yC, T.cable);
+    if (!servesFloor(s, f)) for (let k = 1; k <= 5; k++) rect(g, colX(s.col) + 4, yF - k * 38, COL_PX - 8, 5, T.shaftBar);   // express: passes this floor
   }
   for (const d of (world.doors || b.doors).filter((d) => d.floor === f && d.kind !== 'hidden')) {   // hidden doors: drawHiddenDoors
     const x = colX(d.col) + COL_PX / 2 - 38, fill = d.kind === 'red' ? T.door.red : T.door.blue;
@@ -188,6 +190,7 @@ function drawCallArrows(g, T, world, cam, lo, hi) {
     if (s.kind === 'auto') return;
     const el = world.elevators[i];
     for (let f = Math.max(lo, s.minFloor); f <= Math.min(hi, s.maxFloor); f++) {
+      if (!servesFloor(s, f)) continue;                // express: no call on a pass-through floor
       const { x } = callArrowSpot(world, s, f), y = screenY(cam, f) - ARROW_PLATE.top;
       rect(g, x, y, ARROW_PLATE.w, ARROW_PLATE.h, T.call.plate);
       const refused = el.refuseT > 0 && el.refuseFloor === f;

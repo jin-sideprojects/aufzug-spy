@@ -4,6 +4,7 @@
 // After running, check with `npm test` and `node tools/botrun.mjs stageNN 1,2,3,...`.
 import fs from 'node:fs';
 import { createRng } from '../src/sim/rng.js';
+import { servesFloor } from '../src/sim/building.js';
 
 const COLS = 12;
 const M = (id, col, kind, minFloor, maxFloor, startFloor = maxFloor) => ({ id, col, kind, minFloor, maxFloor, startFloor });
@@ -60,7 +61,7 @@ function build(s) {
     blueFloors.add(g);
     // not beside a shaft that stops on this floor (where the player stands waiting for a car)
     const avoid = new Set(g === 0 ? [10, 11] : []);
-    for (const x of s.shafts) if (g >= x.minFloor && g <= x.maxFloor) { avoid.add(x.col - 1); avoid.add(x.col + 1); }
+    for (const x of s.shafts) if (servesFloor(x, g)) { avoid.add(x.col - 1); avoid.add(x.col + 1); }
     const col = freeCol(g, avoid) ?? freeCol(g); take(g, col); doors.push({ floor: g, col, kind: 'blue' });
   }
   doors.sort((a, b) => b.floor - a.floor || a.col - b.col);
@@ -81,7 +82,7 @@ function build(s) {
   const items = [], halves = s.n >= 6 ? [[Math.ceil(top / 2), top - 1], [1, Math.floor(top / 2)]] : [[1, top - 1]];
   for (const [a, b] of halves) {
     const f = rng.int(a, b), avoid = new Set();
-    for (const x of s.shafts) if (f >= x.minFloor && f <= x.maxFloor && x.kind !== 'auto') { avoid.add(x.col - 1); avoid.add(x.col + 1); }
+    for (const x of s.shafts) if (servesFloor(x, f) && x.kind !== 'auto') { avoid.add(x.col - 1); avoid.add(x.col + 1); }
     const col = freeCol(f, avoid);
     if (col === undefined) continue;
     take(f, col); items.push({ floor: f, col, kind: 'armor' });
@@ -91,14 +92,14 @@ function build(s) {
   // Legal: not on a shaft column or beside a shaft serving the floor, not on a door/item/spawn/exit.
   const nBombs = s.n <= 4 ? 3 : s.n <= 7 ? 4 : 5, bombs = [];
   const legal = (f, c) => c >= 0 && c < COLS && !used.get(f)?.has(c) && !shaftCols.has(c)
-    && !s.shafts.some((x) => f >= x.minFloor && f <= x.maxFloor && Math.abs(x.col - c) <= 1);
+    && !s.shafts.some((x) => servesFloor(x, f) && Math.abs(x.col - c) <= 1);
   const reds = doors.filter((d) => d.kind === 'red');
   for (let k = 0, guard = 0; bombs.length < nBombs && guard < 200; guard++, k++) {
     let f, cands = [];
     if (k < reds.length * 4) {
       const d = reds[rng.int(0, reds.length - 1)]; f = d.floor;
       if (bombs.some((b) => b.floor === f)) continue;
-      for (const x of s.shafts) if (f >= x.minFloor && f <= x.maxFloor) {
+      for (const x of s.shafts) if (servesFloor(x, f)) {
         const lo = Math.min(x.col, d.col), hi = Math.max(x.col, d.col);
         for (let c = lo + 1; c < hi; c++) if (legal(f, c)) cands.push(c);
       }

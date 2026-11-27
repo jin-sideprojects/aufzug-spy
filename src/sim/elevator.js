@@ -10,15 +10,25 @@ let TUNING = DEFAULT_TUNING;
 export function useTuning(t) { TUNING = t || DEFAULT_TUNING; }
 
 export function createElevator(shaft) {
-  return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
+  return { ...(shaft.stops ? { stops: [...shaft.stops] } : {}), shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
     call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null, press: null, callPress: null };
 }
 
 const nearest = (y) => Math.round(y);
 const within = (y) => Math.abs(y - nearest(y)) <= TUNING.STOP_TOLERANCE + 1e-9;
 
+// express shafts (el.stops) only stop at listed floors
+const isStop = (el, f) => !el.stops || el.stops.includes(f);
+const stopsOf = (el, shaft) => el.stops ?? Array.from({ length: shaft.maxFloor - shaft.minFloor + 1 }, (_, i) => shaft.minFloor + i);
+// next stop strictly beyond y in direction dir (null at the end of the shaft)
+function nextStop(el, shaft, y, dir) {
+  const list = stopsOf(el, shaft);
+  return dir > 0 ? list.find((f) => f > y + 1e-9) ?? null : [...list].reverse().find((f) => f < y - 1e-9) ?? null;
+}
+const nearestStop = (el, shaft, y) => stopsOf(el, shaft).reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+
 export function alignedFloor(el) {
-  return el.vy === 0 && within(el.y) ? nearest(el.y) : null;
+  return el.vy === 0 && within(el.y) && isStop(el, nearest(el.y)) ? nearest(el.y) : null;
 }
 
 function arrive(el) {
@@ -65,7 +75,7 @@ function stepCalled(el) {
 // target = the floor nearest to where plain braking would stop, if within STOP_ASSIST of it
 function chooseAssist(el, shaft) {
   const stopAt = el.y + Math.sign(el.vy) * (el.vy * el.vy) / (2 * TUNING.ELEV_BRAKE);
-  const f = Math.round(stopAt);
+  const f = el.stops ? nearestStop(el, shaft, stopAt) : Math.round(stopAt);
   if (f < shaft.minFloor || f > shaft.maxFloor) return null;
   const reach = el.rider === 'player' ? TUNING.STOP_ASSIST : Infinity;   // nobody driving: always finish at a floor
   return Math.abs(stopAt - f) <= reach ? f : null;
@@ -95,23 +105,23 @@ function stepManual(el, drive, shaft) {
   if (drive !== 0) { el.parked = false; el.assist = null; }
   if (drive === 0 && el.vy !== 0 && el.assist === null) el.assist = chooseAssist(el, shaft) ?? -1;
   if (drive === 0 && el.assist !== null && el.assist >= 0) { stepAssist(el); return; }
-  if (drive === 0 && el.vy === 0) { if (within(el.y) && !el.parked) arrive(el); return; }
+  if (drive === 0 && el.vy === 0) { if (within(el.y) && isStop(el, nearest(el.y)) && !el.parked) arrive(el); return; }
   el.vy = approach(el.vy, drive * TUNING.ELEV_SPEED[el.kind]);
   el.y += el.vy * DT;
   if (el.y >= shaft.maxFloor) { el.y = shaft.maxFloor; el.vy = 0; }
   if (el.y <= shaft.minFloor) { el.y = shaft.minFloor; el.vy = 0; }
   if (el.vy === 0) el.assist = null;
-  if (drive === 0 && el.vy === 0 && within(el.y)) arrive(el);
+  if (drive === 0 && el.vy === 0 && within(el.y) && isStop(el, nearest(el.y))) arrive(el);
 }
 
 function stepAuto(el, shaft) {
-  if (el.vy === 0 && within(el.y)) {
+  if (el.vy === 0 && within(el.y) && isStop(el, nearest(el.y))) {
     if (el.waitT === 0) { arrive(el); return; }          // just got here (or level start): open
     if (el.y >= shaft.maxFloor) el.dir = -1;             // waited: depart, reversing at the ends
     if (el.y <= shaft.minFloor) el.dir = 1;
     el.waitT = 0;
   }
-  const target = el.dir > 0 ? Math.floor(el.y + 1e-9) + 1 : Math.ceil(el.y - 1e-9) - 1;
+  const target = el.stops ? nextStop(el, shaft, el.y, el.dir) ?? (el.dir > 0 ? shaft.maxFloor : shaft.minFloor) : el.dir > 0 ? Math.floor(el.y + 1e-9) + 1 : Math.ceil(el.y - 1e-9) - 1;
   const dist = Math.abs(target - el.y);
   const cap = Math.min(TUNING.ELEV_SPEED.auto, Math.sqrt(2 * TUNING.ELEV_BRAKE * dist));
   el.vy = el.dir * Math.min(cap, Math.abs(el.vy) + TUNING.ELEV_ACCEL * DT);
@@ -134,8 +144,8 @@ function trackPress(el, drive, shaft) {
   }
   if (!el.press) return;
   const p = el.press; el.press = null;
-  const target = p.from + p.dir;
-  if (p.ticks <= TUNING.TAP_TICKS && target >= shaft.minFloor && target <= shaft.maxFloor) {
+  const target = el.stops ? nextStop(el, shaft, p.from, p.dir) : p.from + p.dir;   // a tap = the next floor the car stops at
+  if (p.ticks <= TUNING.TAP_TICKS && target !== null && target >= shaft.minFloor && target <= shaft.maxFloor) {
     el.call = { floor: target, speed: TUNING.ELEV_SPEED[el.kind], tap: true }; el.assist = null;
   }
 }
@@ -156,6 +166,7 @@ export function refuseCall(el, floor) { el.refuseT = CALL_REFUSE_TICKS; el.refus
 export function requestCall(el, floor, shaft) {
   if (el.kind === 'auto') return 'ignored';
   if (shaft && (floor < shaft.minFloor || floor > shaft.maxFloor)) return 'ignored';   // the shaft does not reach this floor
+  if (!isStop(el, floor)) return 'ignored';                                             // express: passes this floor
   const refuse = () => refuseCall(el, floor);
   if (el.rider !== null) return refuse();
   if (el.call) return el.call.floor === floor ? 'already' : refuse();

@@ -4,6 +4,7 @@ import { createWorld } from '../../src/sim/world.js';
 import { loadStage, stageNames, campaign, nextStage } from '../../src/game/stages.js';
 import { COLS } from '../../src/sim/constants.js';
 import { resolveDifficulty } from '../../src/sim/difficulty.js';
+import { shaftStops, servesFloor } from '../../src/sim/building.js';
 
 const CAMPAIGN = ['stage01', 'stage02', 'stage03', 'stage04', 'stage05', 'stage06', 'stage07', 'stage08', 'stage09', 'stage10'];
 const THEMES = ['office', 'office', 'hotel', 'hotel', 'broadcast', 'broadcast', 'bank', 'bank', 'lab', 'hq'];
@@ -13,7 +14,7 @@ function reachableFloors(def) {
   const seen = new Set([def.spawn.floor]), queue = [def.spawn.floor];
   while (queue.length) {
     const f = queue.shift();
-    for (const s of def.shafts) if (f >= s.minFloor && f <= s.maxFloor) for (let g = s.minFloor; g <= s.maxFloor; g++) if (!seen.has(g)) { seen.add(g); queue.push(g); }
+    for (const s of def.shafts) if (servesFloor(s, f)) for (const g of shaftStops(s)) if (!seen.has(g)) { seen.add(g); queue.push(g); }
   }
   return seen;
 }

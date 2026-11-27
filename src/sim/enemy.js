@@ -7,6 +7,7 @@ import { COL_PX, COLS, TICK_HZ, ENEMY_SPEED, ENEMY_EMERGE_TICKS, ENEMY_AIM_TICKS
   ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED,
   DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX, FAST_SPEED, FAST_AIM, SHIELD_SPEED } from './constants.js';
 import { alignedFloor } from './elevator.js';
+import { shaftStops, servesFloor } from './building.js';
 import { fireBullet } from './combat.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2, HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
@@ -82,9 +83,8 @@ function blocked(world, e, nx) {
 function chooseDest(world, e, shaft, el) {
   if (el.call) return el.call.floor;
   const pf = Math.round(world.player.floor);
-  if (pf !== e.floor && pf >= shaft.minFloor && pf <= shaft.maxFloor) return pf;
-  const floors = [];
-  for (let f = shaft.minFloor; f <= shaft.maxFloor; f++) if (f !== e.floor) floors.push(f);
+  if (pf !== e.floor && servesFloor(shaft, pf)) return pf;
+  const floors = shaftStops(shaft).filter((f) => f !== e.floor);
   return floors[world.rng.int(0, floors.length - 1)];
 }
 

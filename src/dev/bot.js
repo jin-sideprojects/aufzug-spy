@@ -5,6 +5,7 @@
 // Fights: shoots enemies on its floor, ducks high shots, jumps low ones.
 import { BTN } from '../sim/input.js';
 import { alignedFloor } from '../sim/elevator.js';
+import { shaftStops, servesFloor } from '../sim/building.js';
 import { shieldUp } from '../sim/enemy.js';
 import { COL_PX, DOORWAY_MARGIN_PX, ELEV_BRAKE } from '../sim/constants.js';
 
@@ -19,10 +20,10 @@ export function route(shafts, a, b) {
     const f = queue.shift();
     if (f === b) break;
     shafts.forEach((s, i) => {
-      if (f < s.minFloor || f > s.maxFloor) return;
+      if (!servesFloor(s, f)) return;                 // express shafts: only their stops
       // try floors closest to the target first so ties prefer progress
       const floors = [];
-      for (let g = s.minFloor; g <= s.maxFloor; g++) floors.push(g);
+      floors.push(...shaftStops(s));
       floors.sort((x, y) => Math.abs(x - b) - Math.abs(y - b));
       for (const g of floors) if (!prev.has(g)) { prev.set(g, { from: f, shaft: i }); queue.push(g); }
     });
@@ -98,7 +99,9 @@ export function createBot(opts = {}) {
       const hops = route(w.building.shafts, Math.round(el.y), g.floor) || [];
       // where this car should take us: the furthest floor of the route reachable in this shaft
       let dest = g.floor;
-      if (g.floor < shaft.minFloor || g.floor > shaft.maxFloor) dest = (hops.find((h) => h.shaft !== i) ? route(w.building.shafts, Math.round(el.y), g.floor).find((h) => h.shaft === i)?.floor : null) ?? (g.floor < el.y ? shaft.minFloor : shaft.maxFloor);
+      if (!servesFloor(shaft, g.floor)) {          // goal not on this car's stops: ride to where the route changes cars
+        dest = hops.find((h) => h.shaft === i)?.floor ?? shaftStops(shaft).reduce((a, b) => (Math.abs(b - g.floor) < Math.abs(a - g.floor) ? b : a));
+      }
       const here = alignedFloor(el);
       // auto car with open doors: duck under a high shot coming in (▼ only ducks in an auto car)
       if (el.kind === 'auto' && here !== null && el.doors !== 'closed'

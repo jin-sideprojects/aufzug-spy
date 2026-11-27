@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { createElevator, stepElevator, alignedFloor, useTuning } from '../src/sim/elevator.js';
 import { TUNING, TICK_HZ } from '../src/sim/constants.js';
+import { shaftStops, servesFloor } from '../src/sim/building.js';
 
 const names = (process.argv[2] || Array.from({ length: 10 }, (_, i) => `stage${String(i + 1).padStart(2, '0')}`).join(',')).split(',');
 useTuning(JSON.parse(JSON.stringify(TUNING)));
@@ -14,8 +15,8 @@ function reach(def, kinds) {
   const seen = new Set([def.spawn.floor]), queue = [def.spawn.floor];
   while (queue.length) {
     const f = queue.shift();
-    for (const s of def.shafts) if (kinds.includes(s.kind) && f >= s.minFloor && f <= s.maxFloor) {
-      for (let g = s.minFloor; g <= s.maxFloor; g++) if (!seen.has(g)) { seen.add(g); queue.push(g); }
+    for (const s of def.shafts) if (kinds.includes(s.kind) && servesFloor(s, f)) {
+      for (const g of shaftStops(s)) if (!seen.has(g)) { seen.add(g); queue.push(g); }
     }
   }
   return seen;
@@ -45,10 +46,10 @@ for (const name of names) {
   const needs = new Set([...def.doors.filter((d) => d.kind === 'red').map((d) => d.floor), def.exit.floor]);
   if (!autoOnly.length) { rows.push({ name, all: 'none', shaft: '-', autoOnly: '-', needed: '-', wait: '-', trip: '-' }); continue; }
   for (const s of def.shafts.filter((s) => s.kind === 'auto')) {
-    const served = autoOnly.filter((f) => f >= s.minFloor && f <= s.maxFloor);
+    const served = autoOnly.filter((f) => servesFloor(s, f));
     if (!served.length) continue;
     // transfer floors: where this car meets another shaft (manual, cargo or another auto)
-    const transfers = []; for (let f = s.minFloor; f <= s.maxFloor; f++) if (def.shafts.some((o) => o !== s && f >= o.minFloor && f <= o.maxFloor)) transfers.push(f);
+    const transfers = shaftStops(s).filter((f) => def.shafts.some((o) => o !== s && servesFloor(o, f)));
     const { open, lap } = timeline(s);
     const start = lap;                                  // measure on a settled lap
     let worstWait = 0, worstTrip = 0, worstPair = '';
