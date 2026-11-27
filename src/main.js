@@ -1,5 +1,5 @@
 // Entry point: canvas + letterbox, 60 Hz fixed-step loop, keyboard + touch → sim, scenes.
-// URL options: ?stage=stage01..stage10|proto  ?seed=N  ?theme=dark|light  ?play=1 (skip title)
+// URL options: ?stage=stage01..stage10|proto  ?seed=N  ?theme=dark|light (dev only; the app is dark)  ?play=1 (skip title)
 //              ?preview=1 (rig preview)  ?tune=1 (elevator feel panel)
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
 import { loadStage, stageNames, nextStage } from './game/stages.js';
@@ -13,13 +13,15 @@ import { createViewport, readSafeInsets, LOGICAL_W, LOGICAL_H } from './input/vi
 import { buttonLayout } from './input/layout.js';
 import { BTN } from './sim/input.js';
 import { TUNING } from './sim/constants.js';
-import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera } from './render/view.js';
+import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera, stageNumber } from './render/view.js';
+import { drawPauseButton, drawPauseOverlay } from './render/ui.js';
+import { createPause } from './game/pause.js';
 import { startPreview } from './dev/preview.js';
 import { createFx } from './render/fx.js';
 import { createSfx } from './render/sfx.js';
 import { createDemoPolicy } from './dev/demo.js';
 import { createBot } from './dev/bot.js';
-import { getTheme, setTheme, otherTheme, resolveThemeName, setStage } from './render/theme.js';
+import { getTheme, setTheme, resolveThemeName, setStage } from './render/theme.js';
 import { loadSettings, saveSettings } from './game/settings.js';
 import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
@@ -35,10 +37,9 @@ let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
 // tiltDenied is screen state only, never stored
 const save = (s) => { const { tiltDenied, ...keep } = s; saveSettings(keep); };
 setTheme(resolveThemeName(location.search, settings));
-// T toggles the theme and remembers it (also on the settings screen).
-export function chooseTheme(name) { setTheme(name); settings = { ...settings, theme: getTheme().name }; save(settings); document.body.style.background = getTheme().letterbox; }
+// the app is dark only (light mode left the menu); chooseTheme stays for the dev tune panel
+export function chooseTheme(name) { setTheme(name); document.body.style.background = getTheme().letterbox; }
 document.body.style.background = getTheme().letterbox;
-window.addEventListener('keydown', (e) => { if (e.code === 'KeyT') chooseTheme(otherTheme()); });
 
 if (params.has('icon') || params.has('splash')) import('./dev/brand.js').then(({ drawIcon, drawSplash }) => {
   const icon = params.has('icon'), w = icon ? 1024 : 1080, h = icon ? 1024 : 1920;
@@ -52,15 +53,16 @@ else startGame();
 
 function startGame() {
   const g = canvas.getContext('2d');
-  let world, cam, touch = null, inputCmd = null;
+  let world, cam, touch = null, inputCmd = null, pause = null;
   const fx = createFx();
   const sfx = createSfx();
   sfx.setMuted(!!settings.muted);
-  const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset(); };
+  // the run uses the stage with the game difficulty chosen in Settings (easy = as tuned)
+  const newRun = () => { world = createWorld(loadStage(stageName, settings.difficulty ?? 'easy'), seed); cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset(); };
   newRun();
   // every scene change releases held buttons; a new run starts with the currently held buttons as
   // 'already pressed' so the Space/A that started the game does not also jump
-  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); sfx.setMoveLoop(false); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
+  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); pause?.reset(); sfx.setMoveLoop(false); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
   let vp, dpr;
   const fit = () => {
     dpr = window.devicePixelRatio || 1;
@@ -92,7 +94,7 @@ function startGame() {
     tilt.enabled = settings.tilt; tilt.setSensitivity(settings.tiltSensitivity);
     sfx.setMuted(settings.muted);
     if (action === 'controlsSide') touch.setLayout(buttonLayout(settings.controlsSide));
-    if (action === 'theme') chooseTheme(settings.theme); else save(settings);
+    save(settings);
   };
   // title → play, clear/fail → title
   const advance = () => {
@@ -107,6 +109,7 @@ function startGame() {
   if (params.has('play') || params.has('record')) scenes.go('play');
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
+    if ((e.code === 'Escape' || e.code === 'KeyP') && scenes.current === 'play' && !e.repeat) { pause.key(e.code); return; }
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
     if (e.code === 'KeyS' && scenes.current === 'title') { sfx.play('ui_tap'); scenes.go('settings'); }
     else if (e.code === 'Escape' && scenes.current === 'settings') { sfx.play('ui_tap'); scenes.go('title'); }
@@ -120,7 +123,14 @@ function startGame() {
     if (scenes.canAdvance()) sfx.play('ui_tap');
     advance();
   };
-  const route = createPointerRouter({ scenes, touch, onMenuDown: menuTap });
+  // in-game pause: button at the top of the pad, Esc / P, or the app going to the background
+  pause = createPause({
+    onPause: () => { touch.reset(); sfx.setMoveLoop(false); sfx.play('ui_tap'); },
+    onResume: () => { sfx.play('ui_tap'); world.prevCmd = inputCmd(); },
+    onRestart: () => { sfx.play('ui_tap'); newRun(); world.prevCmd = inputCmd(); },
+    onTitle: () => { sfx.play('ui_tap'); scenes.go('title'); },
+  });
+  const route = createPointerRouter({ scenes, touch, onMenuDown: menuTap, pause });
   const toPad = (type) => (e) => {
     e.preventDefault();
     if (type === 'down') sfx.unlock();
@@ -150,6 +160,10 @@ function startGame() {
     extra?.();
     g.restore();
     drawControls(g, touch.layout, pressed);
+    if (scenes.current === 'play' && !params.has('record')) {
+      drawPauseButton(g, getTheme(), pause.paused);
+      if (pause.paused) drawPauseOverlay(g, getTheme(), { stage: stageNumber(world.stageId) });
+    }
     drawScene(g, scenes.current, world, settings, scenes.since());
     g.restore();
   };
@@ -158,7 +172,7 @@ function startGame() {
 
   let lastDraw = null, lastPad = 0;
   const loop = createLoop({
-    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
+    onTick: () => { if (scenes.current !== 'play' || pause.paused) return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
     onDraw: () => {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
@@ -172,7 +186,7 @@ function startGame() {
 
   document.addEventListener('visibilitychange', () => {
     sfx.onVisibilityChange(document.hidden);
-    if (document.hidden) { loop.pause(); touch.reset(); keyboard.reset(); }
+    if (document.hidden) { loop.pause(); touch.reset(); keyboard.reset(); if (scenes.current === 'play') pause.onHidden(); }
     else { loop.resume(); lastDraw = null; }
   });
   const frame = (now) => { loop.feed(now); requestAnimationFrame(frame); };

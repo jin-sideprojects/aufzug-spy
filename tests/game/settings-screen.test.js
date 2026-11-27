@@ -16,7 +16,16 @@ test('기울기 켜기/끄기, 민감도 0.5~2(0.25 단위), 기준 각도', () 
   for (let i = 0; i < 10; i++) s = applySettingsAction(s, 'sensDown');
   expect(s.tiltSensitivity).toBe(0.5);
   expect(applySettingsAction(s, 'calibrate')).toEqual(s);   // calibration lives in the tilt reader, not in settings
-  s = applySettingsAction(s, 'theme'); expect(['dark', 'light']).toContain(s.theme);
+});
+
+test('난이도: 기본 쉬움, 누를 때마다 쉬움 → 중간 → 어려움 → 쉬움 (라이트 모드 항목은 없음)', () => {
+  let s = { ...DEFAULT_SETTINGS };
+  expect(s.difficulty).toBe('easy');
+  expect(Object.keys(SETTINGS_LAYOUT)).not.toContain('theme');
+  s = applySettingsAction(s, 'difficulty'); expect(s.difficulty).toBe('normal');
+  s = applySettingsAction(s, 'difficulty'); expect(s.difficulty).toBe('hard');
+  s = applySettingsAction(s, 'difficulty'); expect(s.difficulty).toBe('easy');
+  expect(applySettingsAction({ ...s, difficulty: 'bogus' }, 'difficulty').difficulty).toBe('easy');
 });
 
 import mini from '../fixtures/mini.json';
@@ -27,17 +36,19 @@ import { t } from '../../src/i18n/index.js';
 
 const texts = (calls) => calls.filter((c) => c.op === 'fillText').map((c) => String(c.args[0]));
 
-test('설정 화면: 제목, 기울기 켜짐/꺼짐, 민감도 값, 기준 각도, 테마, 돌아가기(모두 en.json)', () => {
+test('설정 화면: 제목, 기울기 켜짐/꺼짐, 민감도 값, 기준 각도, 난이도, 돌아가기(모두 en.json), 테마 항목 없음', () => {
   const w = createWorld(mini, 1);
-  const off = texts(recordCalls((g) => drawScene(g, 'settings', w, { tilt: false, tiltSensitivity: 1.25, theme: 'dark' })));
+  const off = texts(recordCalls((g) => drawScene(g, 'settings', w, { tilt: false, tiltSensitivity: 1.25, difficulty: 'easy' })));
   expect(off).toContain(t('settings.title'));
   expect(off).toContain(`${t('settings.tilt')}: ${t('settings.off')}`);
   expect(off).toContain(`${t('settings.sensitivity')} ×1.25`);
   expect(off).toContain(t('settings.calibrate'));
-  expect(off).toContain(`${t('settings.theme')}: ${t('theme.dark')}`);
+  expect(off).toContain(`${t('settings.difficulty')}: ${t('difficulty.easy')}`);
+  expect(off.some((s) => s.startsWith(t('settings.theme')))).toBe(false);
   expect(off).toContain(t('settings.back'));
-  const on = texts(recordCalls((g) => drawScene(g, 'settings', w, { tilt: true, tiltSensitivity: 1, theme: 'light' })));
+  const on = texts(recordCalls((g) => drawScene(g, 'settings', w, { tilt: true, tiltSensitivity: 1, difficulty: 'hard' })));
   expect(on).toContain(`${t('settings.tilt')}: ${t('settings.on')}`);
+  expect(on).toContain(`${t('settings.difficulty')}: ${t('difficulty.hard')}`);
 });
 
 test('타이틀 화면에 설정 버튼', () => {

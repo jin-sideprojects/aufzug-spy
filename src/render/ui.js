@@ -61,9 +61,9 @@ export function drawPauseButton(g, T, pressed) {
 
 const PAUSE_CARD = { x: 150, y: 380, w: 780, h: 800 };
 const pauseBtn = (i) => ({ x: PAUSE_CARD.x + 70, y: PAUSE_CARD.y + 250 + i * 130, w: PAUSE_CARD.w - 140, h: 106 });
-export const PAUSE_LAYOUT = { card: PAUSE_CARD, buttons: { resume: pauseBtn(0), restart: pauseBtn(1), settings: pauseBtn(2), title: pauseBtn(3) } };
+export const PAUSE_LAYOUT = { card: PAUSE_CARD, buttons: { resume: pauseBtn(0), restart: pauseBtn(1), title: pauseBtn(2) } };   // title = back to the lobby
 
-// model: { stage: number|null, selected: 'resume'|'restart'|'settings'|'title'|null }
+// model: { stage: number|null, selected: 'resume'|'restart'|'title'|null }
 export function drawPauseOverlay(g, T, model = {}) {
   const U = T.ui, c = PAUSE_CARD;
   g.fillStyle = U.scrim; g.fillRect(0, 0, 1080, 1920);

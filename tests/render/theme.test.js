@@ -32,7 +32,7 @@ describe('테마 객체', () => {
 
 describe('테마 고르기', () => {
   test('?theme=light가 설정보다 우선', () => { expect(resolveThemeName('?theme=light', { theme: 'dark' })).toBe('light'); });
-  test('쿼리가 없으면 설정값', () => { expect(resolveThemeName('', { theme: 'light' })).toBe('light'); });
+  test('라이트 모드는 메뉴에서 뺐다: 예전에 저장된 light 설정도 무시하고 dark(개발용 ?theme=light만 남김)', () => { expect(resolveThemeName('', { theme: 'light' })).toBe('dark'); });
   test('모르는 이름이나 아무것도 없으면 dark', () => {
     expect(resolveThemeName('?theme=pink', {})).toBe('dark');
     expect(resolveThemeName('', {})).toBe('dark');

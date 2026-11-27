@@ -1,7 +1,8 @@
-// Screen flow: title → play → clear | fail → title, clear → play (next stage), title ⇄ settings. Win/lose is decided by the world only.
+// Screen flow: title → play → clear | fail → title, clear → play (next stage), title ⇄ settings,
+// play → title (the pause menu's Lobby). Win/lose is decided by the world only.
 // Result screens ignore "advance" for MENU_LOCK_MS so a tap or key held at the moment of
 // escape/death cannot skip the score.
-const NEXT = { title: ['play', 'settings'], settings: ['title'], play: [], clear: ['title', 'play'], fail: ['title'] };
+const NEXT = { title: ['play', 'settings'], settings: ['title'], play: ['title'], clear: ['title', 'play'], fail: ['title'] };
 export const MENU_LOCK_MS = 600;
 
 export function createScenes({ onEnter, now = () => (typeof performance !== 'undefined' ? performance.now() : 0) } = {}) {

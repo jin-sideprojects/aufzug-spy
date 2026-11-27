@@ -138,7 +138,6 @@ export const otherTheme = () => (current.name === 'dark' ? 'light' : 'dark');
 // search = location.search ('?theme=light'), settings = saved settings object
 export function resolveThemeName(search, settings) {
   const q = new URLSearchParams(search || '').get('theme');
-  if (THEMES[q]) return q;
-  if (settings && THEMES[settings.theme]) return settings.theme;
+  if (THEMES[q]) return q;                         // dev / stills only: the menu no longer offers light mode
   return DEFAULT_THEME;
 }

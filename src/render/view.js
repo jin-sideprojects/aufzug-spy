@@ -501,7 +501,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     line(`${t('settings.sensitivity')} ×${settings.tiltSensitivity ?? 1}`, L.sensDown.y + L.sensDown.h / 2, 36, T.hud.text);
     button(g, T, L.sensDown, '−', 64); button(g, T, L.sensUp, '+', 64);
     button(g, T, L.calibrate, t('settings.calibrate'), 34);
-    button(g, T, L.theme, `${t('settings.theme')}: ${t(`theme.${settings.theme === 'light' ? 'light' : 'dark'}`)}`);
+    button(g, T, L.difficulty, `${t('settings.difficulty')}: ${t(`difficulty.${['normal', 'hard'].includes(settings.difficulty) ? settings.difficulty : 'easy'}`)}`);
     button(g, T, L.controlsSide, `${t('settings.controls')}: ${t(settings.controlsSide === 'right' ? 'settings.controlsRight' : 'settings.controlsLeft')}`);
     button(g, T, L.muteToggle, `${t('settings.sound')}: ${t(settings.muted ? 'settings.off' : 'settings.on')}`);
     button(g, T, L.back, t('settings.back'));

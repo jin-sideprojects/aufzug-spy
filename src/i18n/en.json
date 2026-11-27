@@ -61,8 +61,7 @@
   "mission.failed": "Objective failed:",
   "pause.resume": "Resume",
   "pause.restart": "Restart",
-  "pause.settings": "Settings",
-  "pause.title": "Title screen",
+  "pause.title": "Back to lobby",
   "select.title": "SELECT STAGE",
   "select.free": "FREE",
   "stagetheme.office": "OFFICE",
@@ -90,5 +89,9 @@
   "mg.pins.hint": "FIRE when the lit pin reaches the shear line",
   "mg.win": "ACCESS GRANTED",
   "mg.lose": "ALARM!",
-  "mg.reward": "+500  ·  ARMOR"
+  "mg.reward": "+500  ·  ARMOR",
+  "settings.difficulty": "Difficulty",
+  "difficulty.easy": "Easy",
+  "difficulty.normal": "Normal",
+  "difficulty.hard": "Hard"
 }

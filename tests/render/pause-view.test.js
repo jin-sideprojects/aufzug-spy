@@ -24,7 +24,7 @@ for (const theme of ['dark', 'light']) {
     expect(idle.some((c) => c.op === 'stroke' && c.style === T.controls.onStroke)).toBe(false);
   });
 
-  test(`${theme}: 일시정지 오버레이 — 화면 전체 가림막, 카드, PAUSED, 버튼 4개(재개·다시 시작·설정·타이틀)`, () => {
+  test(`${theme}: 일시정지 오버레이 — 화면 전체 가림막, 카드, PAUSED, 버튼 3개(재개·다시 시작·로비)`, () => {
     setTheme(theme); const T = getTheme();
     const calls = recordCalls((g) => drawPauseOverlay(g, T, { stage: 3, selected: 'resume' }));
     const scrim = calls.find((c) => c.op === 'fillRect' && c.style === T.ui.scrim);
@@ -32,7 +32,7 @@ for (const theme of ['dark', 'light']) {
     const tx = texts(calls).map((c) => String(c.args[0]));
     expect(tx).toContain(t('hud.paused'));
     expect(tx).toContain(`${t('hud.stage')} 3`);
-    for (const k of ['pause.resume', 'pause.restart', 'pause.settings', 'pause.title']) expect(tx).toContain(t(k));
+    for (const k of ['pause.resume', 'pause.restart', 'pause.title']) expect(tx).toContain(t(k));
     for (const c of texts(calls)) expect(c.args[3]).toBeLessThanOrEqual(PAUSE_LAYOUT.card.w);
     expect(calls.filter((c) => c.op === 'stroke' && c.style === T.ui.btnOnEdge).length).toBe(1);   // the selected one
   });
@@ -40,7 +40,7 @@ for (const theme of ['dark', 'light']) {
 
 test('버튼 자리는 카드 안에 있고 서로 겹치지 않으며, pauseHit가 동작 이름을 돌려준다', () => {
   const { card, buttons } = PAUSE_LAYOUT, list = Object.entries(buttons);
-  expect(list.map(([k]) => k)).toEqual(['resume', 'restart', 'settings', 'title']);
+  expect(list.map(([k]) => k)).toEqual(['resume', 'restart', 'title']);
   for (const [, r] of list) { expect(r.x).toBeGreaterThanOrEqual(card.x); expect(r.x + r.w).toBeLessThanOrEqual(card.x + card.w); expect(r.y + r.h).toBeLessThanOrEqual(card.y + card.h); }
   for (let i = 1; i < list.length; i++) expect(list[i][1].y).toBeGreaterThanOrEqual(list[i - 1][1].y + list[i - 1][1].h);
   for (const [k, r] of list) expect(pauseHit(r.x + r.w / 2, r.y + r.h / 2)).toBe(k);
