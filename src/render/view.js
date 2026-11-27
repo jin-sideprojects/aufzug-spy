@@ -181,6 +181,25 @@ function drawCallArrows(g, T, world, cam, lo, hi) {
   });
 }
 
+// corridor bombs: a squat black bomb with a yellow band, a fuse and a blinking red light; on a
+// pitch-dark floor (dark theme) only the blinking light shows
+function drawBombs(g, T, world, cam, lo, hi) {
+  const blinkOn = Math.floor((world.tick || 0) / 8) % 2 === 0;
+  for (const bm of world.bombs || []) {
+    if (!bm.armed || bm.floor < lo || bm.floor > hi) continue;
+    const x = colX(bm.col) + COL_PX / 2, yF = screenY(cam, bm.floor), hidden = silhouetteMode(T) && isFloorDark(world, bm.floor);
+    if (!hidden) {
+      g.fillStyle = T.bomb.body; g.beginPath(); g.ellipse(x, yF - 17, 22, 17, 0, 0, Math.PI * 2); g.fill();
+      rect(g, x - 22, yF - 20, 44, 6, T.bomb.band);
+      g.strokeStyle = T.bomb.fuse; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 6, yF - 32); g.quadraticCurveTo(x + 14, yF - 46, x + 22, yF - 42); g.stroke();
+    }
+    if (blinkOn) {
+      g.fillStyle = T.bomb.glow; g.beginPath(); g.arc(x - 6, yF - 26, 10, 0, Math.PI * 2); g.fill();
+      g.save(); neon(g, T, T.bomb.led); g.fillStyle = T.bomb.led; g.beginPath(); g.arc(x - 6, yF - 26, 4, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+  }
+}
+
 function drawStar(g, x, y, r, color) {
   g.fillStyle = color; g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -343,6 +362,7 @@ export function drawWorld(g, world, cam) {
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
   drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
   drawItems(g, T, world, cam, lo, hi);
+  drawBombs(g, T, world, cam, lo, hi);
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
   if (ground < GAME_H) { rect(g, 0, ground, W, GAME_H - ground, T.ground.fill); for (let x = 30; x < W; x += 160) rect(g, x, ground + 60, 90, 10, T.ground.stripe); }

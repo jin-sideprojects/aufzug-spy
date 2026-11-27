@@ -35,6 +35,11 @@ export function createFx() {
           for (let i = 0; i < 10; i++) fx.add('spark', { floor: e.floor, x, h: 6, vx: (rnd() - 0.5) * 520, vy: -160 - rnd() * 320 });
           fx.add('dust', { floor: e.floor, x, h: 8, r: 60 });
           fx.shake = Math.max(fx.shake, 6);
+        } else if (e.type === 'bombBlast') {
+          const x = e.col * 90 + 45;
+          for (let i = 0; i < 18; i++) fx.add('spark', { floor: e.floor, x, h: 20, vx: (rnd() - 0.5) * 700, vy: -200 - rnd() * 420 });
+          fx.add('dust', { floor: e.floor, x, h: 30, r: 90 });
+          fx.shake = Math.max(fx.shake, 10);
         } else if (e.type === 'armorBlock') {
           for (let i = 0; i < 8; i++) fx.add('spark', { floor: e.floor, x: e.x, h: 141, vx: (rnd() - 0.5) * 420, vy: -100 - rnd() * 240 });
         } else if (e.type === 'shieldBlock') {
