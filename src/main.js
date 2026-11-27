@@ -17,7 +17,7 @@ import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCame
 import { startPreview } from './dev/preview.js';
 import { createDemoPolicy } from './dev/demo.js';
 import { createBot } from './dev/bot.js';
-import { getTheme, setTheme, otherTheme, resolveThemeName } from './render/theme.js';
+import { getTheme, setTheme, otherTheme, resolveThemeName, setStage } from './render/theme.js';
 import { loadSettings, saveSettings } from './game/settings.js';
 import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
@@ -26,6 +26,7 @@ import { DEFAULT_SETTINGS, settingsHit, inEntry, applySettingsAction } from './g
 const params = new URLSearchParams(location.search);
 const stageDef = loadStage(stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01');
 const seed = Number(params.get('seed') || 1);
+setStage(params.get('stagetheme') || stageDef.theme || 'office');   // building look; ?stagetheme= previews another
 const canvas = document.getElementById('game');
 let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
 // tiltDenied is screen state only, never stored

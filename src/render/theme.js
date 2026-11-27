@@ -24,6 +24,8 @@ const light = {
   darkFloor: { mode: 'dim', band: 'rgba(10,12,24,.62)', silhouette: '#05060c', rim: '#3a4670', rimHero: '#2a7d8c', rimEnemy: '#8a2a3c', glint: '#e8f0ff', flash: '#fff2b0', flashGlow: 'rgba(255,214,110,.55)', flashFade: 'rgba(255,214,110,0)' },
   preview: { bg: '#eef3fb', title: '#2a3150', label: '#5a6488', floor: '#c9d3e8' },
   panel: { bg: 'rgba(20,24,36,.92)', text: '#ffffff' },
+  city: { sky: ['#9ec4ee', '#dcebfa'], far: '#9aa7bd', near: '#7a879e', lit: '#fff6c8', frame: '#3a4058', glass: 'rgba(255,255,255,.18)' },
+  prop: { a: '#6b5a48', b: '#c9d3e8', c: '#4f9a5a', d: '#3a4058', glow: '#ffd56a' },
   enemy: { suit: '#2a2833', tie: '#c0392b' },
   bullet: { player: '#e8a317', enemy: '#d63a3a' },
   dead: { tint: '#888888', blocks: ['#4a4a4a', '#606060', '#787878', '#909090', '#a8a8a8', '#c0c0c0'] },
@@ -51,6 +53,8 @@ const dark = {
   darkFloor: { mode: 'silhouette', band: '#020309', silhouette: '#000000', rim: '#3a4c8a', rimHero: '#1f6a78', rimEnemy: '#7a2433', glint: '#d8e4ff', flash: '#fff6c8', flashGlow: 'rgba(255,214,110,.6)', flashFade: 'rgba(255,214,110,0)' },
   preview: { bg: '#0a0f24', title: '#e8f0ff', label: '#8fa2d8', floor: '#2a3358' },
   panel: { bg: 'rgba(8,12,28,.92)', text: '#e8f0ff' },
+  city: { sky: ['#03050f', '#101a3a'], far: '#0c1230', near: '#141c40', lit: '#ffd56a', frame: '#05070f', glass: 'rgba(120,160,255,.10)' },
+  prop: { a: '#2a3358', b: '#4ad0ff', c: '#2ec27e', d: '#1a2142', glow: '#4ad0ff' },
   enemy: { suit: '#11131c', tie: '#ff3b5c' },
   bullet: { player: '#fff3a0', enemy: '#ff5a7a' },
   dead: { tint: '#888888', blocks: ['#3c3c3c', '#565656', '#707070', '#8a8a8a', '#a4a4a4', '#bebebe'] },
@@ -58,11 +62,49 @@ const dark = {
 };
 
 export const THEMES = { dark, light };
+
+// Stage (building) themes: partial overrides of the base palette — walls, trims, props, the
+// night view through the windows. Gameplay colours (doors, enemies, bullets, exit, darkness) stay.
+export const STAGE_PALETTES = {
+  office: {
+    dark: { prop: { a: '#2a3358', b: '#4ad0ff', c: '#2ec27e', d: '#1a2142', glow: '#4ad0ff' } },
+    light: { prop: { a: '#8a7a68', b: '#5aa0d8', c: '#4f9a5a', d: '#c9c2b4', glow: '#5aa0d8' } },
+  },
+  hotel: {
+    dark: { wallA: '#2a1420', wallB: '#321826', trim: '#1c0e16', trimLine: '#ffb35c', slabTop: '#ffb35c', prop: { a: '#5a2a3a', b: '#ffcf7a', c: '#2e7d4f', d: '#8a5a2a', glow: '#ffcf7a' } },
+    light: { wallA: '#f3e2dc', wallB: '#ead2ca', trim: '#c9a18a', trimLine: '#c9a18a', prop: { a: '#8a3a4a', b: '#e8b860', c: '#3f8a5a', d: '#a0703a', glow: '#e8b860' } },
+  },
+  broadcast: {
+    dark: { wallA: '#101826', wallB: '#141e30', trim: '#0a101c', trimLine: '#ff3b5c', slabTop: '#3dd6ff', prop: { a: '#2a2f3a', b: '#3dd6ff', c: '#ff3b3b', d: '#1a1f2a', glow: '#3dd6ff' } },
+    light: { wallA: '#e6ebf2', wallB: '#dce3ec', trim: '#aab6c8', trimLine: '#e8474f', prop: { a: '#4a5160', b: '#3a9ad8', c: '#e8474f', d: '#9aa4b4', glow: '#3a9ad8' } },
+  },
+  bank: {
+    dark: { wallA: '#1a1a22', wallB: '#20202a', trim: '#121218', trimLine: '#e8c35a', slabTop: '#e8c35a', prop: { a: '#3a3a48', b: '#8a8f9a', c: '#e8c35a', d: '#26262f', glow: '#e8c35a' } },
+    light: { wallA: '#efeae0', wallB: '#e6e0d2', trim: '#c8bfa8', trimLine: '#c8a24a', prop: { a: '#d8d2c4', b: '#8a8f9a', c: '#c8a24a', d: '#b8b0a0', glow: '#c8a24a' } },
+  },
+  lab: {
+    dark: { wallA: '#0f1f1e', wallB: '#132624', trim: '#0a1514', trimLine: '#5cff9d', slabTop: '#5cff9d', prop: { a: '#5cff9d', b: '#9fe8ff', c: '#ffd23f', d: '#1c302e', glow: '#5cff9d' } },
+    light: { wallA: '#e8f3f1', wallB: '#dcece9', trim: '#a8cfc8', trimLine: '#3fbf7a', prop: { a: '#3fbf7a', b: '#5ab8d8', c: '#e8b81a', d: '#b8d4d0', glow: '#3fbf7a' } },
+  },
+  hq: {
+    dark: { wallA: '#1e0f12', wallB: '#241216', trim: '#14080a', trimLine: '#ff2d2d', slabTop: '#ff5a2d', prop: { a: '#5a4a2a', b: '#ff2d2d', c: '#3a3f4a', d: '#2a1a1c', glow: '#ff2d2d' } },
+    light: { wallA: '#e4dcd8', wallB: '#dad0ca', trim: '#a89890', trimLine: '#c83a2a', prop: { a: '#8a7448', b: '#c83a2a', c: '#5a606c', d: '#b8aca4', glow: '#c83a2a' } },
+  },
+};
+export const STAGE_THEMES = Object.keys(STAGE_PALETTES);
+let stage = 'office';
+let merged = null;
+const mergeDeep = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? mergeDeep(a[k] || {}, v) : v; return o; };
+export const getStage = () => stage;
+export function setStage(name) { if (STAGE_PALETTES[name]) { stage = name; merged = null; } return stage; }
 export const DEFAULT_THEME = 'dark';
 
 let current = THEMES[DEFAULT_THEME];
-export const getTheme = () => current;
-export function setTheme(name) { if (THEMES[name]) current = THEMES[name]; return current; }
+export function getTheme() {
+  if (!merged || merged.name !== current.name || merged._stage !== stage) merged = { ...mergeDeep(current, STAGE_PALETTES[stage][current.name]), _stage: stage };
+  return merged;
+}
+export function setTheme(name) { if (THEMES[name]) { current = THEMES[name]; merged = null; } return getTheme(); }
 export const otherTheme = () => (current.name === 'dark' ? 'light' : 'dark');
 
 // search = location.search ('?theme=light'), settings = saved settings object

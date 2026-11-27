@@ -31,6 +31,19 @@ const SHOTS = {
 };
 const LIST = [['dark', 'combat'], ['light', 'combat'], ['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
 const browser = await chromium.launch();
+// --themes: one still per stage theme (stage01 played by the bot to a fixed tick)
+if (process.argv.includes('--themes')) {
+  for (const st of ['office', 'hotel', 'broadcast', 'bank', 'lab', 'hq']) {
+    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+    await page.goto(`${URL_}/?record=1&bot=1&stage=stage01&seed=6&stagetheme=${st}&theme=${arg('--mode', 'dark')}`);
+    await page.waitForFunction(() => window.__rec);
+    await page.evaluate(() => { for (let i = 0; i < 700; i++) window.__rec.tick(); window.__rec.settle(); window.__rec.draw(); });
+    const file = path.join(OUT, `stage_${st}.png`);
+    await page.locator('#game').screenshot({ path: file });
+    await page.close(); console.log(file);
+  }
+  await browser.close(); process.exit(0);
+}
 for (const [theme, name] of LIST) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
   await page.goto(`${URL_}/?record=1&stage=proto&theme=${theme}`);

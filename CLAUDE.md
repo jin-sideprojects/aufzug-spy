@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도.
-- 테스트 **286개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **299개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -43,7 +43,7 @@ tools/          botrun, record, stills
 ## 반드시 지킬 규칙
 - 스튜디오 `D:\3d-video-studio\growkaz-stickman-studio`는 **읽기만**. 확정 결과물(MBTI 31편, `out_all/`, `out_shorts/`) 절대 수정 금지. vendor 파일도 고치지 말고 `src/render/stickman.js` 어댑터에서 처리.
 - `src/sim/` 안에서 `Math.random`, `Date.now`, `performance.now` 금지(테스트가 검사). 모든 게임 규칙 변경은 `step(world, cmd)` 안에서만. 난수는 `world.rng`.
-- **색은 `src/render/theme.js`에만**(dark 기본=밤 네온, light=낮 pop). 그리기 코드에 색 값 직접 쓰면 테스트 실패.
+- **색은 `src/render/theme.js`에만**(dark 기본=밤 네온, light=낮 pop). 스테이지 테마 6종(office/hotel/broadcast/bank/lab/hq)은 `STAGE_PALETTES`가 벽·몰딩·소품·야경 색만 덮어쓴다(문·적·총알·출구·어둠 색은 그대로). 스테이지 파일 `"theme"`로 고르고 `?stagetheme=`로 미리보기. 소품·창밖 야경(시차 스크롤)은 `src/render/scenery.js`. 테마 스틸: `node tools/stills.mjs --themes`. 그리기 코드에 색 값 직접 쓰면 테스트 실패.
 - **화면 글자는 `src/i18n/en.json` 키로만**(다국어는 5차).
 - 탈락 연출은 회색 → 블록 흩어짐. 피 표현, 원작(Taito Elevator Action) 이름·그래픽·소리 금지.
 - TDD: 테스트를 먼저 쓰고 실패를 확인한 뒤 구현. 사용자 확인 지점에서는 보고하고 멈춘다.

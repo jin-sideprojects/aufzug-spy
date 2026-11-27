@@ -7,7 +7,8 @@ import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICK
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
 import { drawStickman, muzzlePoint } from './stickman.js';
-import { getTheme } from './theme.js';
+import { getTheme, getStage } from './theme.js';
+import { drawScenery } from './scenery.js';
 import { createShatter } from './shatter.js';
 import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
@@ -48,6 +49,7 @@ function drawFloorBand(g, T, world, f, cam) {
   rect(g, 0, yC, W, yF - yC, f % 2 ? T.wallA : T.wallB);
   rect(g, 0, yF - 70, W, 70, T.trim);
   neon(g, T, T.trimLine); rect(g, 0, yF - 72, W, 3, T.trimLine); noNeon(g);
+  drawScenery(g, T, getStage(), b, world.doors || b.doors, f, yC, yF, cam.y, ANCHOR);
   const shaftsHere = b.shafts.filter((s) => f >= s.minFloor && f <= s.maxFloor);
   for (const s of shaftsHere) {                     // open shaft behind the corridor (only where it runs)
     rect(g, colX(s.col) + 2, yC, COL_PX - 4, yF - yC, T.shaft);
