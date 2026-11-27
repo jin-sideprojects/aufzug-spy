@@ -220,3 +220,12 @@ APK는 휴대폰에 설치되어 있다. 사용자에게 아래 항목의 피드
   - 자동으로 다음 층까지 내려가는 동안 아래 통로에 있는 적도 깔린다.
 - 옛 규칙을 검사하던 테스트들(층 사이 정지, 되돌아오기, 올라오는 차에 깔리는 적)은 새 규칙으로 고쳐 썼다.
 - 봇 클리어율은 큰 변화가 없다: 30/30/30/28/28/30/23/18/28/13
+
+## 히든방 미니게임 (2026-11-27, 커밋 b58e8e9)
+
+- 미니게임은 5종이다. 규칙·제한 시간·결과 배너는 CLAUDE.md에 정리했다.
+  - 시뮬레이션: `src/sim/minigame.js` (`startMinigame(world, kind?)`에서 kind를 생략하면 world.rng가 고른다)
+  - 그림: `src/render/minigame.js` (theme.mg 색을 쓴다)
+- 병렬 세션이 만든 시제품을 넘겨받았다. `world.js`·`docs.js`·`bot.js`·`view.js`·`sfx.js`의 연결 코드도 이 커밋에 함께 들어갔다.
+- 테스트: `tests/sim/minigame.test.js`(규칙), `tests/render/minigame-view.test.js`(그림)
+- 스틸 명령: `node tools/stills.mjs --mg` (5종 + 성공·실패 배너, dark/light)

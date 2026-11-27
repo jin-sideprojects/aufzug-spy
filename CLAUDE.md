@@ -6,7 +6,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도 + 캠페인 10스테이지 + **3라운드**(설계 `docs/superpowers/specs/2026-11-27-round3-features-design.md`, 계획 `docs/superpowers/plans/2026-11-27-round3-features.md`).
-- 테스트 **595개 통과**(`npm test`, 같은 폴더의 미니게임 세션 작업 포함 기준). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **629개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -93,6 +93,12 @@ tools/          botrun, botrate, make-stages, record, stills, stopmeasure, make-
 - 엘리베이터: 도르래(통로 위), 케이블, 차 천장 불빛, 층 표시등(현재 층 숫자+정렬 램프), 호출 패널.
 - 졸라맨: 문 들어가기/나오기 페이드, 쓰러짐(rig의 fall 자세 → 회색 → 블록). 적 변종은 `e.variant`가 'fast'(보라 양복)·'shield'(방패)일 때 그려짐. 방패는 `shieldUp(e)`이면 앞, 조준·발사 중이면 등 뒤. 방패에 막힌 총알은 fx 불꽃.
 - 빨간 문 = 플로피 디스크 아이콘. 타이틀에 주인공+플로피, clear 화면에 주차장 탈출 차 장면(`drawScene(..., ms)`).
+
+## 히든방 미니게임(2026-11-27, `src/sim/minigame.js`·`src/render/minigame.js`)
+- 히든문에 들어가면 복도가 멈추고 미니게임 5종 중 하나(world.rng)가 시작된다. 상태는 `world.minigame`(해시 포함). 승리: +500, 30초 방탄 다시 채움, 방탄 아이템. 실패: 보상 없이 복도로.
+- SAFE CRACK(다이얼 3단계, 단계마다 방향 반전·가속·홈 축소, 빗나가면 다이얼이 튐, 2번 실수면 실패), CIRCUIT TAP(불꽃 7개·빨간 미끼 2개, 놓치거나 잘못 누르면 실수, 2번이면 실패), CODE SCAN(5자리를 한 키씩 보여 줌, 첫 실수는 다시 보여 주고 두 번째에 실패), LASER GRAB(고정 낮은 빔·머리 높이 빔·깜박이는 커튼·움직이는 낮은 빔, 첫 피격은 출발점으로, 두 번째 실패; 미니게임 전용 짧은 점프 30틱), LOCKPICK(핀 4개, 전단선에서 FIRE, 빗나가면 앞 핀이 떨어짐, 3번 실패).
+- 제한 10~12초, 실수 램프·카운트다운 링·성공/실패 번쩍임, 끝나면 50틱 결과 배너(ACCESS GRANTED / ALARM!) 뒤 복도로. 색은 theme.mg, 글자는 mg.* 키.
+- 원래 병렬 세션이 만든 4종 시제품(커밋 안 된 상태)을 사용자 요청으로 넘겨받아 다시 만들었다. 봇은 5종 모두 30/30(1.7~2.8초). 스틸: `node tools/stills.mjs --mg`.
 
 ## 그래픽 마감(2026-11-27, 렌더 전용 — `src/sim` 무변경)
 - `src/render/ui.js`: `fitFont`·`fitText`(글자가 박스를 넘으면 글꼴을 줄이고 fillText maxWidth도 줌, 최소 18px), `drawButton`(네온 패널 버튼, 모든 메뉴 버튼이 사용). 장면 배너 줄도 화면 폭에 맞춤.
