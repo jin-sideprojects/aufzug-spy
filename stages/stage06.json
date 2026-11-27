@@ -20,6 +20,7 @@
     { "floor": 5, "col": 0, "kind": "blue" },
     { "floor": 3, "col": 3, "kind": "red" },
     { "floor": 2, "col": 5, "kind": "blue" },
+    { "floor": 2, "col": 11, "kind": "hidden" },
     { "floor": 1, "col": 9, "kind": "red" },
     { "floor": 0, "col": 3, "kind": "blue" }
   ],
@@ -31,6 +32,10 @@
     { "floor": 6, "col": 11 },
     { "floor": 4, "col": 9 },
     { "floor": 2, "col": 3 }
+  ],
+  "items": [
+    { "floor": 16, "col": 9, "kind": "armor" },
+    { "floor": 5, "col": 5, "kind": "armor" }
   ],
   "spawn": { "floor": 17, "col": 0 },
   "exit": { "floor": 0, "col": 11 }

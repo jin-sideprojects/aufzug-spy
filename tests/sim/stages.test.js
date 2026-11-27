@@ -96,6 +96,29 @@ describe('캠페인 10스테이지', () => {
       const keys = things.map((d) => `${d.floor}:${d.col}`);
       expect(new Set(keys).size).toBe(keys.length);
     });
+    test('자동 엘리베이터 없이도(수동·화물만으로) 모든 층에 갈 수 있다', () => {
+      const r = reachableFloors({ ...def, shafts: def.shafts.filter((s) => s.kind !== 'auto') });
+      for (let f = 0; f < def.floors; f++) expect(r.has(f), `${name} floor ${f}`).toBe(true);
+    });
+    if (name !== 'stage01') {
+      test('히든문 1개, 그 층에 전등이 있고 문서 층·1층이 아니다', () => {
+        const hidden = def.doors.filter((d) => d.kind === 'hidden');
+        expect(hidden.length).toBe(1);
+        const h = hidden[0];
+        expect(def.lights.some((l) => l.floor === h.floor)).toBe(true);
+        expect(def.lights.some((l) => l.floor === h.floor && l.col === h.col)).toBe(false);
+        expect(def.doors.some((d) => d.kind === 'red' && d.floor === h.floor)).toBe(false);
+        expect(h.floor).toBeGreaterThan(0);
+      });
+      test('바닥 아이템 1~2개(방탄), 문 칸과 겹치지 않는다', () => {
+        expect(def.items.length).toBeGreaterThanOrEqual(1);
+        expect(def.items.length).toBeLessThanOrEqual(2);
+        for (const it of def.items) {
+          expect(it.kind).toBe('armor');
+          expect(def.doors.some((d) => d.floor === it.floor && d.col === it.col), JSON.stringify(it)).toBe(false);
+        }
+      });
+    }
     test('파란 문은 층마다 흩어져 있다(최소 5개, 4층 넘게 비는 구간 없음)', () => {
       const blue = [...new Set(def.doors.filter((d) => d.kind === 'blue').map((d) => d.floor))].sort((a, b) => a - b);
       expect(blue.length).toBeGreaterThanOrEqual(5);

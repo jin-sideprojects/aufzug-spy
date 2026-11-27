@@ -8,26 +8,28 @@ import { createRng } from '../src/sim/rng.js';
 const COLS = 12;
 const M = (id, col, kind, minFloor, maxFloor, startFloor = maxFloor) => ({ id, col, kind, minFloor, maxFloor, startFloor });
 
-// curve: floors 16→20, shafts 3→4, cargo from stage 3, more autos/cargo later, docs 5→7
+// curve: floors 16→20, shafts 3→4, cargo from stage 3, more autos/cargo later, docs 5→7.
+// Round 3: every floor is reachable with manual/cargo cars alone (autos are shortcuts, never the only
+// way: tools/autowait.mjs measured 25-38 s worst waits); one hidden door (on a lit floor) and 1-2 armor items.
 const STAGES = [
   { n: 2, floors: 16, theme: 'office', difficulty: 'easy', free: true, reds: 5,
-    shafts: [M('A', 2, 'manual', 9, 15), M('C', 6, 'auto', 4, 12, 8), M('B', 9, 'manual', 0, 8)] },
+    shafts: [M('A', 2, 'manual', 9, 15), M('C', 6, 'auto', 4, 12, 8), M('B', 9, 'manual', 0, 9, 8)] },
   { n: 3, floors: 16, theme: 'hotel', difficulty: 'normal', free: true, reds: 6,
-    shafts: [M('A', 2, 'manual', 10, 15), M('K', 6, 'cargo', 5, 11, 11), M('C', 9, 'auto', 0, 7, 4)] },
+    shafts: [M('A', 2, 'manual', 10, 15), M('K', 6, 'cargo', 0, 11, 11), M('C', 9, 'auto', 0, 7, 4)] },
   { n: 4, floors: 17, theme: 'hotel', difficulty: 'normal', reds: 6,
     shafts: [M('A', 1, 'manual', 11, 16), M('C', 5, 'auto', 6, 13, 10), M('K', 8, 'cargo', 0, 8, 8), M('B', 10, 'manual', 3, 11, 5)] },
   { n: 5, floors: 17, theme: 'broadcast', difficulty: 'standard', reds: 6,
-    shafts: [M('A', 2, 'auto', 10, 16, 13), M('B', 5, 'manual', 5, 12), M('K', 7, 'cargo', 0, 7), M('C', 10, 'auto', 2, 10, 6)] },
+    shafts: [M('A', 2, 'auto', 10, 16, 13), M('B', 5, 'manual', 5, 16), M('K', 7, 'cargo', 0, 7), M('C', 10, 'auto', 2, 10, 6)] },
   { n: 6, floors: 18, theme: 'broadcast', difficulty: 'standard', reds: 6,
     shafts: [M('A', 2, 'manual', 12, 17), M('C', 4, 'auto', 6, 13, 9), M('B', 7, 'manual', 0, 9), M('K', 10, 'cargo', 7, 15, 15)] },
   { n: 7, floors: 18, theme: 'bank', difficulty: 'hard', reds: 6,
-    shafts: [M('A', 1, 'auto', 11, 17, 14), M('B', 4, 'auto', 4, 13, 9), M('C', 7, 'manual', 0, 8), M('K', 10, 'cargo', 8, 16, 16)] },
+    shafts: [M('A', 1, 'auto', 11, 17, 14), M('B', 4, 'auto', 4, 13, 9), M('C', 7, 'manual', 0, 8), M('K', 10, 'cargo', 8, 17, 16)] },
   { n: 8, floors: 19, theme: 'bank', difficulty: 'hard', reds: 7,
-    shafts: [M('A', 2, 'manual', 13, 18), M('C', 5, 'auto', 7, 15, 11), M('K', 8, 'cargo', 2, 10, 10), M('B', 10, 'manual', 0, 6)] },
+    shafts: [M('A', 2, 'manual', 13, 18), M('C', 5, 'auto', 7, 15, 11), M('K', 8, 'cargo', 2, 13, 10), M('B', 10, 'manual', 0, 6)] },
   { n: 9, floors: 19, theme: 'lab', difficulty: 'elite', reds: 7,
     shafts: [M('A', 2, 'manual', 12, 18), M('B', 4, 'auto', 6, 14, 10), M('C', 7, 'manual', 0, 9), M('K', 10, 'cargo', 9, 17, 17)] },
   { n: 10, floors: 20, theme: 'hq', difficulty: 'elite', reds: 7,
-    shafts: [M('A', 1, 'manual', 14, 19), M('C', 4, 'auto', 8, 16, 12), M('K', 7, 'cargo', 3, 12, 12), M('B', 10, 'auto', 0, 7, 3)] },
+    shafts: [M('A', 1, 'manual', 14, 19), M('C', 4, 'auto', 8, 16, 12), M('K', 7, 'cargo', 0, 14, 12), M('B', 10, 'auto', 0, 7, 3)] },
 ];
 
 function build(s) {
@@ -68,10 +70,26 @@ function build(s) {
     for (let c = 0; c < COLS; c++) if (!shaftCols.has(c)) cols.push(c);
     lights.push({ floor: f, col: cols[rng.int(0, cols.length - 1)] });
   }
+  // hidden door: on a floor with a light, not a document floor nor the ground floor, not under the lamp
+  const hiddenFloors = lights.map((l) => l.floor).filter((f) => f > 0 && f < top && !redFloors.has(f));
+  const hf = hiddenFloors[rng.int(0, hiddenFloors.length - 1)];
+  const hcol = freeCol(hf, new Set(lights.filter((l) => l.floor === hf).map((l) => l.col)));
+  take(hf, hcol); doors.push({ floor: hf, col: hcol, kind: 'hidden' });
+  doors.sort((a, b) => b.floor - a.floor || a.col - b.col);
+  // armor items: 1 (stages 2-5) or 2 (6-10), one per half of the building; off shaft columns, out of
+  // manual/cargo call ranges (the neighbouring columns), not on a door
+  const items = [], halves = s.n >= 6 ? [[Math.ceil(top / 2), top - 1], [1, Math.floor(top / 2)]] : [[1, top - 1]];
+  for (const [a, b] of halves) {
+    const f = rng.int(a, b), avoid = new Set();
+    for (const x of s.shafts) if (f >= x.minFloor && f <= x.maxFloor && x.kind !== 'auto') { avoid.add(x.col - 1); avoid.add(x.col + 1); }
+    const col = freeCol(f, avoid);
+    if (col === undefined) continue;
+    take(f, col); items.push({ floor: f, col, kind: 'armor' });
+  }
   const id = `stage${String(s.n).padStart(2, '0')}`;
   const out = { id, floors: s.floors, difficulty: s.difficulty, theme: s.theme };
   if (s.free) out.free = true;
-  Object.assign(out, { shafts: s.shafts, doors, lights, spawn, exit });
+  Object.assign(out, { shafts: s.shafts, doors, lights, items, spawn, exit });
   return out;
 }
 
@@ -81,5 +99,5 @@ const fmt = (o) => JSON.stringify(o, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s+
 for (const s of STAGES) {
   const def = build(s);
   fs.writeFileSync(new URL(`../stages/${def.id}.json`, import.meta.url), `${fmt(def)}\n`);
-  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights`);
+  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights, hidden on ${def.doors.find((d) => d.kind === 'hidden').floor}, items ${def.items.map((i) => `${i.floor}:${i.col}`).join(' ')}`);
 }

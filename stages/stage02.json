@@ -7,12 +7,13 @@
   "shafts": [
     { "id": "A", "col": 2, "kind": "manual", "minFloor": 9, "maxFloor": 15, "startFloor": 15 },
     { "id": "C", "col": 6, "kind": "auto", "minFloor": 4, "maxFloor": 12, "startFloor": 8 },
-    { "id": "B", "col": 9, "kind": "manual", "minFloor": 0, "maxFloor": 8, "startFloor": 8 }
+    { "id": "B", "col": 9, "kind": "manual", "minFloor": 0, "maxFloor": 9, "startFloor": 8 }
   ],
   "doors": [
     { "floor": 13, "col": 5, "kind": "red" },
     { "floor": 12, "col": 11, "kind": "blue" },
     { "floor": 11, "col": 0, "kind": "blue" },
+    { "floor": 11, "col": 10, "kind": "hidden" },
     { "floor": 10, "col": 4, "kind": "red" },
     { "floor": 8, "col": 1, "kind": "blue" },
     { "floor": 7, "col": 7, "kind": "red" },
@@ -29,6 +30,9 @@
     { "floor": 7, "col": 5 },
     { "floor": 5, "col": 10 },
     { "floor": 3, "col": 4 }
+  ],
+  "items": [
+    { "floor": 5, "col": 5, "kind": "armor" }
   ],
   "spawn": { "floor": 15, "col": 0 },
   "exit": { "floor": 0, "col": 11 }

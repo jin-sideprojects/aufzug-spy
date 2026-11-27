@@ -6,14 +6,14 @@
   "shafts": [
     { "id": "A", "col": 2, "kind": "manual", "minFloor": 13, "maxFloor": 18, "startFloor": 18 },
     { "id": "C", "col": 5, "kind": "auto", "minFloor": 7, "maxFloor": 15, "startFloor": 11 },
-    { "id": "K", "col": 8, "kind": "cargo", "minFloor": 2, "maxFloor": 10, "startFloor": 10 },
+    { "id": "K", "col": 8, "kind": "cargo", "minFloor": 2, "maxFloor": 13, "startFloor": 10 },
     { "id": "B", "col": 10, "kind": "manual", "minFloor": 0, "maxFloor": 6, "startFloor": 6 }
   ],
   "doors": [
     { "floor": 17, "col": 7, "kind": "red" },
     { "floor": 16, "col": 9, "kind": "blue" },
     { "floor": 14, "col": 9, "kind": "red" },
-    { "floor": 13, "col": 9, "kind": "blue" },
+    { "floor": 13, "col": 11, "kind": "blue" },
     { "floor": 11, "col": 6, "kind": "red" },
     { "floor": 10, "col": 3, "kind": "blue" },
     { "floor": 8, "col": 4, "kind": "red" },
@@ -21,6 +21,7 @@
     { "floor": 6, "col": 3, "kind": "red" },
     { "floor": 5, "col": 1, "kind": "blue" },
     { "floor": 4, "col": 9, "kind": "red" },
+    { "floor": 3, "col": 7, "kind": "hidden" },
     { "floor": 2, "col": 3, "kind": "blue" },
     { "floor": 1, "col": 0, "kind": "red" }
   ],
@@ -32,6 +33,10 @@
     { "floor": 9, "col": 3 },
     { "floor": 6, "col": 3 },
     { "floor": 3, "col": 11 }
+  ],
+  "items": [
+    { "floor": 17, "col": 9, "kind": "armor" },
+    { "floor": 3, "col": 1, "kind": "armor" }
   ],
   "spawn": { "floor": 18, "col": 0 },
   "exit": { "floor": 0, "col": 11 }

@@ -5,11 +5,12 @@
   "theme": "broadcast",
   "shafts": [
     { "id": "A", "col": 2, "kind": "auto", "minFloor": 10, "maxFloor": 16, "startFloor": 13 },
-    { "id": "B", "col": 5, "kind": "manual", "minFloor": 5, "maxFloor": 12, "startFloor": 12 },
+    { "id": "B", "col": 5, "kind": "manual", "minFloor": 5, "maxFloor": 16, "startFloor": 16 },
     { "id": "K", "col": 7, "kind": "cargo", "minFloor": 0, "maxFloor": 7, "startFloor": 7 },
     { "id": "C", "col": 10, "kind": "auto", "minFloor": 2, "maxFloor": 10, "startFloor": 6 }
   ],
   "doors": [
+    { "floor": 15, "col": 4, "kind": "hidden" },
     { "floor": 14, "col": 8, "kind": "red" },
     { "floor": 13, "col": 11, "kind": "blue" },
     { "floor": 12, "col": 6, "kind": "red" },
@@ -31,6 +32,9 @@
     { "floor": 7, "col": 8 },
     { "floor": 5, "col": 0 },
     { "floor": 2, "col": 4 }
+  ],
+  "items": [
+    { "floor": 10, "col": 9, "kind": "armor" }
   ],
   "spawn": { "floor": 16, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
