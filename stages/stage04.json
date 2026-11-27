@@ -1,0 +1,38 @@
+{
+  "id": "stage04",
+  "floors": 17,
+  "difficulty": "normal",
+  "theme": "hotel",
+  "shafts": [
+    { "id": "A", "col": 1, "kind": "manual", "minFloor": 11, "maxFloor": 16, "startFloor": 16 },
+    { "id": "C", "col": 5, "kind": "auto", "minFloor": 6, "maxFloor": 13, "startFloor": 10 },
+    { "id": "K", "col": 8, "kind": "cargo", "minFloor": 0, "maxFloor": 8, "startFloor": 8 },
+    { "id": "B", "col": 10, "kind": "manual", "minFloor": 3, "maxFloor": 11, "startFloor": 5 }
+  ],
+  "doors": [
+    { "floor": 14, "col": 3, "kind": "red" },
+    { "floor": 13, "col": 3, "kind": "blue" },
+    { "floor": 12, "col": 9, "kind": "blue" },
+    { "floor": 11, "col": 7, "kind": "red" },
+    { "floor": 10, "col": 0, "kind": "blue" },
+    { "floor": 9, "col": 0, "kind": "red" },
+    { "floor": 7, "col": 7, "kind": "red" },
+    { "floor": 6, "col": 2, "kind": "blue" },
+    { "floor": 5, "col": 2, "kind": "blue" },
+    { "floor": 3, "col": 9, "kind": "red" },
+    { "floor": 2, "col": 4, "kind": "blue" },
+    { "floor": 1, "col": 11, "kind": "red" },
+    { "floor": 0, "col": 4, "kind": "blue" }
+  ],
+  "lights": [
+    { "floor": 15, "col": 11 },
+    { "floor": 12, "col": 7 },
+    { "floor": 10, "col": 9 },
+    { "floor": 8, "col": 0 },
+    { "floor": 5, "col": 0 },
+    { "floor": 3, "col": 2 },
+    { "floor": 1, "col": 3 }
+  ],
+  "spawn": { "floor": 16, "col": 0 },
+  "exit": { "floor": 0, "col": 11 }
+}

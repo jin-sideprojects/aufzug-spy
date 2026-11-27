@@ -8,9 +8,12 @@ export const DEFAULT_DIFFICULTY = {
   fireCooldown: ENEMY_FIRE_COOLDOWN, sightPx: ENEMY_SIGHT_PX, speed: ENEMY_SPEED,
 };
 
+// enemy variants belong to the preset that names them: they are never inherited from "standard"
+// (so easy stays variant-free and stage01 replays as tuned)
 export function resolveDifficulty(d, presets = {}) {
-  const base = { ...DEFAULT_DIFFICULTY, ...(presets.standard || {}) };
-  if (d === undefined || d === null) return base;
+  const { variants, ...standard } = presets.standard || {};
+  const base = { ...DEFAULT_DIFFICULTY, ...standard };
+  if (d === 'standard' || d === undefined || d === null) return variants ? { ...base, variants } : base;
   if (typeof d === 'string') {
     if (!presets[d]) throw new Error(`unknown difficulty preset "${d}"`);
     return { ...base, ...presets[d] };

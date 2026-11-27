@@ -47,5 +47,8 @@
   "settings.controlsLeft": "Left",
   "settings.controlsRight": "Right",
   "tune.tapTicks": "Tap = 1 floor (ticks)",
-  "tune.assistPresets": "Assist presets"
+  "tune.assistPresets": "Assist presets",
+  "hud.stage": "STAGE",
+  "clear.next": "Tap or press Space for the next stage",
+  "clear.final": "All buildings cleared!"
 }

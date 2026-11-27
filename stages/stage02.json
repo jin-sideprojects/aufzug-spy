@@ -1,0 +1,35 @@
+{
+  "id": "stage02",
+  "floors": 16,
+  "difficulty": "easy",
+  "theme": "office",
+  "free": true,
+  "shafts": [
+    { "id": "A", "col": 2, "kind": "manual", "minFloor": 9, "maxFloor": 15, "startFloor": 15 },
+    { "id": "C", "col": 6, "kind": "auto", "minFloor": 4, "maxFloor": 12, "startFloor": 8 },
+    { "id": "B", "col": 9, "kind": "manual", "minFloor": 0, "maxFloor": 8, "startFloor": 8 }
+  ],
+  "doors": [
+    { "floor": 13, "col": 5, "kind": "red" },
+    { "floor": 12, "col": 11, "kind": "blue" },
+    { "floor": 11, "col": 0, "kind": "blue" },
+    { "floor": 10, "col": 4, "kind": "red" },
+    { "floor": 8, "col": 1, "kind": "blue" },
+    { "floor": 7, "col": 7, "kind": "red" },
+    { "floor": 6, "col": 1, "kind": "blue" },
+    { "floor": 4, "col": 1, "kind": "blue" },
+    { "floor": 3, "col": 1, "kind": "red" },
+    { "floor": 2, "col": 3, "kind": "blue" },
+    { "floor": 1, "col": 0, "kind": "red" }
+  ],
+  "lights": [
+    { "floor": 14, "col": 8 },
+    { "floor": 11, "col": 5 },
+    { "floor": 9, "col": 1 },
+    { "floor": 7, "col": 5 },
+    { "floor": 5, "col": 10 },
+    { "floor": 3, "col": 4 }
+  ],
+  "spawn": { "floor": 15, "col": 0 },
+  "exit": { "floor": 0, "col": 11 }
+}

@@ -14,6 +14,10 @@ import { createShatter } from './shatter.js';
 import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
 import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
+import { nextStage } from '../game/stages.js';
+
+// 'stage03' -> 3 (null for proto / test stages)
+export const stageNumber = (id) => { const m = /^stage(\d+)$/.exec(id || ''); return m ? Number(m[1]) : null; };
 
 export const GAME_H = CONTROLS_TOP;        // 1440: game area height
 const W = COLS * COL_PX;                   // 1080
@@ -305,6 +309,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero' });
     drawFloppy(g, T, W / 2 + 120, GAME_H * 0.24, 46);
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
+    if (stageNumber(world.stageId)) line(`${t('hud.stage')} ${stageNumber(world.stageId)}`, GAME_H * 0.47, 54, T.hud.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
     button(g, T, SETTINGS_ENTRY, t('title.settings'));
     return;
@@ -326,7 +331,11 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   line(t(scene === 'clear' ? 'clear.title' : 'fail.title'), GAME_H * 0.34, 84, scene === 'clear' ? T.banner.text : T.call.refused);
   line(`${t('hud.score')} ${world.score}`, GAME_H * 0.48, 54, T.hud.text);
   if (scene === 'clear') line(`${t('result.timeLeft')} ${formatTime(world.timeLeft)}`, GAME_H * 0.56, 40, T.hud.text);
-  line(t('result.again'), GAME_H * 0.7, 36, T.hud.text);
+  const n = stageNumber(world.stageId);
+  if (n) line(`${t('hud.stage')} ${n}`, GAME_H * 0.27, 44, T.hud.text);
+  const more = scene === 'clear' && nextStage(world.stageId);
+  if (scene === 'clear' && n && !more) line(t('clear.final'), GAME_H * 0.63, 40, T.banner.text);
+  line(t(more ? 'clear.next' : 'result.again'), GAME_H * 0.7, 36, T.hud.text);
 }
 
 function icon(g, T, name, b) {

@@ -1,0 +1,40 @@
+{
+  "id": "stage10",
+  "floors": 20,
+  "difficulty": "elite",
+  "theme": "hq",
+  "shafts": [
+    { "id": "A", "col": 1, "kind": "manual", "minFloor": 14, "maxFloor": 19, "startFloor": 19 },
+    { "id": "C", "col": 4, "kind": "auto", "minFloor": 8, "maxFloor": 16, "startFloor": 12 },
+    { "id": "K", "col": 7, "kind": "cargo", "minFloor": 3, "maxFloor": 12, "startFloor": 12 },
+    { "id": "B", "col": 10, "kind": "auto", "minFloor": 0, "maxFloor": 7, "startFloor": 3 }
+  ],
+  "doors": [
+    { "floor": 17, "col": 9, "kind": "red" },
+    { "floor": 16, "col": 9, "kind": "blue" },
+    { "floor": 15, "col": 3, "kind": "red" },
+    { "floor": 14, "col": 6, "kind": "blue" },
+    { "floor": 12, "col": 0, "kind": "blue" },
+    { "floor": 11, "col": 3, "kind": "red" },
+    { "floor": 10, "col": 2, "kind": "blue" },
+    { "floor": 9, "col": 11, "kind": "red" },
+    { "floor": 7, "col": 6, "kind": "red" },
+    { "floor": 6, "col": 5, "kind": "blue" },
+    { "floor": 5, "col": 5, "kind": "blue" },
+    { "floor": 3, "col": 5, "kind": "red" },
+    { "floor": 2, "col": 3, "kind": "blue" },
+    { "floor": 1, "col": 8, "kind": "red" },
+    { "floor": 0, "col": 3, "kind": "blue" }
+  ],
+  "lights": [
+    { "floor": 18, "col": 0 },
+    { "floor": 16, "col": 2 },
+    { "floor": 13, "col": 11 },
+    { "floor": 10, "col": 8 },
+    { "floor": 7, "col": 9 },
+    { "floor": 5, "col": 11 },
+    { "floor": 3, "col": 0 }
+  ],
+  "spawn": { "floor": 19, "col": 0 },
+  "exit": { "floor": 0, "col": 11 }
+}

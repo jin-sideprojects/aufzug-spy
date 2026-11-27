@@ -1,0 +1,111 @@
+import { test, expect, describe } from 'vitest';
+import presets from '../../stages/difficulty.json';
+import { createWorld } from '../../src/sim/world.js';
+import { loadStage, stageNames, campaign, nextStage } from '../../src/game/stages.js';
+import { COLS } from '../../src/sim/constants.js';
+import { resolveDifficulty } from '../../src/sim/difficulty.js';
+
+const CAMPAIGN = ['stage01', 'stage02', 'stage03', 'stage04', 'stage05', 'stage06', 'stage07', 'stage08', 'stage09', 'stage10'];
+const THEMES = ['office', 'office', 'hotel', 'hotel', 'broadcast', 'broadcast', 'bank', 'bank', 'lab', 'hq'];
+const CURVE = ['easy', 'normal', 'standard', 'hard', 'elite'];
+
+function reachableFloors(def) {
+  const seen = new Set([def.spawn.floor]), queue = [def.spawn.floor];
+  while (queue.length) {
+    const f = queue.shift();
+    for (const s of def.shafts) if (f >= s.minFloor && f <= s.maxFloor) for (let g = s.minFloor; g <= s.maxFloor; g++) if (!seen.has(g)) { seen.add(g); queue.push(g); }
+  }
+  return seen;
+}
+
+describe('캠페인 10스테이지', () => {
+  test('순서: stage01~stage10, 다음 스테이지 이어가기', () => {
+    expect(campaign()).toEqual(CAMPAIGN);
+    for (const n of CAMPAIGN) expect(stageNames()).toContain(n);
+    expect(nextStage('stage01')).toBe('stage02');
+    expect(nextStage('stage09')).toBe('stage10');
+    expect(nextStage('stage10')).toBe(null);
+    expect(nextStage('proto')).toBe(null);
+  });
+
+  test('빌딩 테마 순서 사무실→호텔→방송국→은행→연구소→적 본부', () => {
+    expect(CAMPAIGN.map((n) => loadStage(n).theme)).toEqual(THEMES);
+  });
+
+  test('무료는 1~3스테이지', () => {
+    expect(CAMPAIGN.map((n) => !!loadStage(n).free)).toEqual([true, true, true, false, false, false, false, false, false, false]);
+  });
+
+  test('층수 15~20, 갈수록 줄지 않는다; 마지막은 20층', () => {
+    const fl = CAMPAIGN.map((n) => loadStage(n).floors);
+    for (const f of fl) { expect(f).toBeGreaterThanOrEqual(15); expect(f).toBeLessThanOrEqual(20); }
+    for (let i = 1; i < fl.length; i++) expect(fl[i]).toBeGreaterThanOrEqual(fl[i - 1]);
+    expect(fl[9]).toBe(20);
+  });
+
+  test('난이도 프리셋 곡선 easy→normal→standard→hard→elite, 스테이지 순서대로 내려가지 않는다', () => {
+    for (const p of CURVE) expect(presets[p], p).toBeTruthy();
+    const order = CAMPAIGN.map((n) => CURVE.indexOf(stageDiffName(n)));
+    for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThanOrEqual(order[i - 1]);
+    expect(order[0]).toBe(0); expect(order[9]).toBe(4);
+    const d = CURVE.map((p) => loadStageLike(p));
+    for (let i = 1; i < d.length; i++) {
+      expect(d[i].maxEnemies).toBeGreaterThanOrEqual(d[i - 1].maxEnemies);
+      expect(d[i].aimTicks).toBeLessThanOrEqual(d[i - 1].aimTicks);
+      expect(d[i].fireCooldown).toBeLessThanOrEqual(d[i - 1].fireCooldown);
+      expect(d[i].spawnTicks[0]).toBeLessThanOrEqual(d[i - 1].spawnTicks[0]);
+      const vv = (x) => (x.variants?.fast || 0) + (x.variants?.shield || 0);
+      expect(vv(d[i])).toBeGreaterThanOrEqual(vv(d[i - 1]));
+    }
+    expect(presets.easy.variants).toBeUndefined();          // stage01 stays as tuned (bot 80%)
+    expect(presets.elite.variants.shield).toBeGreaterThan(0);
+  });
+
+  test('엘리베이터가 갈수록 복잡해진다: 통로 수 3→4, 화물·자동 통로 등장', () => {
+    const shafts = CAMPAIGN.map((n) => loadStage(n).shafts);
+    for (let i = 1; i < shafts.length; i++) expect(shafts[i].length).toBeGreaterThanOrEqual(shafts[i - 1].length);
+    expect(shafts[9].length).toBe(4);
+    expect(shafts.slice(2).every((s) => s.some((x) => x.kind === 'cargo'))).toBe(true);
+    expect(shafts.every((s) => s.some((x) => x.kind === 'auto'))).toBe(true);
+  });
+
+  test('빨간 문(문서) 5~7개, 늘어나기만 한다', () => {
+    const reds = CAMPAIGN.map((n) => loadStage(n).doors.filter((d) => d.kind === 'red').length);
+    for (const r of reds) { expect(r).toBeGreaterThanOrEqual(5); expect(r).toBeLessThanOrEqual(7); }
+    for (let i = 1; i < reds.length; i++) expect(reds[i]).toBeGreaterThanOrEqual(reds[i - 1]);
+  });
+
+  describe.each(CAMPAIGN)('%s', (name) => {
+    const def = loadStage(name);
+    test('id·옥상 시작·1층 탈출, createWorld가 받아들인다', () => {
+      expect(def.id).toBe(name);
+      expect(def.spawn.floor).toBe(def.floors - 1);
+      expect(def.exit.floor).toBe(0);
+      expect(() => createWorld(def, 1)).not.toThrow();
+    });
+    test('모든 층·문서·탈출이 통로로 이어진다', () => {
+      const r = reachableFloors(def);
+      for (let f = 0; f < def.floors; f++) expect(r.has(f), `floor ${f}`).toBe(true);
+    });
+    test('통로 칸 위에 문·전등·출구·시작이 없고, 같은 층에서 겹치지 않는다; 통로끼리 칸이 다르다', () => {
+      const shaftCols = new Set(def.shafts.map((s) => s.col));
+      expect(shaftCols.size).toBe(def.shafts.length);
+      const things = [...def.doors, { ...def.exit, kind: 'exit' }, { ...def.spawn, kind: 'spawn' }];
+      for (const d of [...things, ...def.lights]) { expect(shaftCols.has(d.col), JSON.stringify(d)).toBe(false); expect(d.col).toBeLessThan(COLS); }
+      const keys = things.map((d) => `${d.floor}:${d.col}`);
+      expect(new Set(keys).size).toBe(keys.length);
+    });
+    test('파란 문은 층마다 흩어져 있다(최소 5개, 4층 넘게 비는 구간 없음)', () => {
+      const blue = [...new Set(def.doors.filter((d) => d.kind === 'blue').map((d) => d.floor))].sort((a, b) => a - b);
+      expect(blue.length).toBeGreaterThanOrEqual(5);
+      for (let i = 1; i < blue.length; i++) expect(blue[i] - blue[i - 1], `${name} blue gap`).toBeLessThanOrEqual(4);
+    });
+  });
+});
+
+function stageDiffName(n) {
+  // stage files name their preset; loadStage resolves it, so read the name back from the raw file through the catalogue
+  return loadStage(n).difficultyName;
+}
+function loadStageLike(preset) { return resolveDifficulty(preset, presets); }

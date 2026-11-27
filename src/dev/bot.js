@@ -5,6 +5,7 @@
 // Fights: shoots enemies on its floor, ducks high shots, jumps low ones.
 import { BTN } from '../sim/input.js';
 import { alignedFloor } from '../sim/elevator.js';
+import { shieldUp } from '../sim/enemy.js';
 import { COL_PX, DOORWAY_MARGIN_PX, ELEV_BRAKE } from '../sim/constants.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -32,6 +33,12 @@ export function route(shafts, a, b) {
   return hops;
 }
 
+// index of a car standing on `floor` between x1 and x2 (a wall for walking and for shots), or -1
+export function carWallBetween(w, floor, x1, x2) {
+  const lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+  return w.building.shafts.findIndex((s, i) => { const c = centre(s.col), el = w.elevators[i]; return c > lo && c < hi && Math.abs(el.y - floor) < 1; });
+}
+
 export function createBot() {
   let mode = 'go';
   const pressOnce = (w, bit) => ((w.prevCmd & bit) ? 0 : bit);
@@ -49,13 +56,16 @@ export function createBot() {
     if (!['idle', 'walk', 'duck', 'jump'].includes(p.state)) return null;
     const incoming = w.bullets.find((b) => b.owner === 'enemy' && b.floor === p.floor && Math.sign(p.x - b.x) === Math.sign(b.vx) && Math.abs(p.x - b.x) < 260);
     if (incoming) return incoming.high ? BTN.DOWN : pressOnce(w, BTN.JUMP);
-    const foes = w.enemies.filter((e) => e.state !== 'dead' && e.floor === p.floor && Math.abs(e.x - p.x) < 650);
+    // a shot that just passed is still close: do not walk (or board a car) after it
+    if (w.bullets.some((b) => b.owner === 'enemy' && b.floor === p.floor && Math.abs(p.x - b.x) < 200)) return p.state === 'duck' ? BTN.DOWN : 0;
+    const foes = w.enemies.filter((e) => e.state !== 'dead' && e.floor === p.floor && Math.abs(e.x - p.x) < 650 && carWallBetween(w, p.floor, p.x, e.x) < 0);
     if (!foes.length) return null;
     foes.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
     const e = foes[0], dir = toward(p.x, e.x), facingOk = (e.x > p.x ? 1 : -1) === p.facing;
     if (e.state === 'aim' && e.aimHigh) return BTN.DOWN | BTN.FIRE;
     if (e.state === 'aim' && !e.aimHigh && e.stateT >= 12) return pressOnce(w, BTN.JUMP) | BTN.FIRE;
     if (e.state === 'emerge') return facingOk ? 0 : dir;
+    if (shieldUp(e) && e.facing !== (e.x > p.x ? 1 : -1)) return facingOk ? 0 : dir;   // shield toward us: wait for it to aim
     return facingOk ? BTN.FIRE : dir;
   }
 
@@ -76,6 +86,9 @@ export function createBot() {
       let dest = g.floor;
       if (g.floor < shaft.minFloor || g.floor > shaft.maxFloor) dest = (hops.find((h) => h.shaft !== i) ? route(w.building.shafts, Math.round(el.y), g.floor).find((h) => h.shaft === i)?.floor : null) ?? (g.floor < el.y ? shaft.minFloor : shaft.maxFloor);
       const here = alignedFloor(el);
+      // auto car with open doors: duck under a high shot coming in (▼ only ducks in an auto car)
+      if (el.kind === 'auto' && here !== null && el.doors !== 'closed'
+        && w.bullets.some((b) => b.owner === 'enemy' && b.high && b.floor === here && Math.sign(p.x - b.x) === Math.sign(b.vx) && Math.abs(p.x - b.x) < 300)) return BTN.DOWN;
       // doors open on a floor with an enemy: shoot from the car if facing it, else step out toward it
       if (here !== null && el.doors === 'open') {
         const foe = w.enemies.find((e) => e.state !== 'dead' && e.state !== 'ride' && e.floor === here && Math.abs(e.x - p.x) < 650);
@@ -99,6 +112,13 @@ export function createBot() {
     if (p.state === 'jump') return 0;
     if (p.floor === g.floor) {
       if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
+      // a parked closed car is in the way: at its doorway, ▲ opens it; walking in boards, and the ride
+      // branch steps out on the far side toward the goal
+      const wi = carWallBetween(w, p.floor, p.x, g.x);
+      if (wi >= 0) {
+        const el = w.elevators[wi], c = centre(w.building.shafts[wi].col);
+        if (Math.abs(Math.abs(p.x - c) - HALF_ZONE) <= 4 && el.doors === 'closed' && alignedFloor(el) === p.floor && el.kind !== 'auto' && el.rider === null) return pressOnce(w, BTN.UP);
+      }
       return toward(p.x, g.x);
     }
     const hops = route(w.building.shafts, p.floor, g.floor);

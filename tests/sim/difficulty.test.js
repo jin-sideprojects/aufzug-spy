@@ -10,8 +10,10 @@ import { ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, ENEMY_AIM_TICKS, E
 
 describe('스테이지별 난이도 설정 (stages/difficulty.json)', () => {
   test('standard 프리셋 = 지금까지의 난이도 값(나중 스테이지용)', () => {
-    expect(presets.standard).toEqual({ maxEnemies: MAX_ENEMIES, spawnTicks: ENEMY_SPAWN_TICKS, aimTicks: ENEMY_AIM_TICKS, highShot: ENEMY_HIGH_SHOT, fireCooldown: ENEMY_FIRE_COOLDOWN, sightPx: ENEMY_SIGHT_PX, speed: ENEMY_SPEED });
-    expect(DEFAULT_DIFFICULTY).toEqual(presets.standard);
+    const { variants, ...standard } = presets.standard;
+    expect(variants).toEqual({ fast: 0.2, shield: 0.1 });       // standard stages (5-6) add some variants
+    expect(standard).toEqual({ maxEnemies: MAX_ENEMIES, spawnTicks: ENEMY_SPAWN_TICKS, aimTicks: ENEMY_AIM_TICKS, highShot: ENEMY_HIGH_SHOT, fireCooldown: ENEMY_FIRE_COOLDOWN, sightPx: ENEMY_SIGHT_PX, speed: ENEMY_SPEED });
+    expect(DEFAULT_DIFFICULTY).toEqual(standard);
   });
 
   test('easy 프리셋은 standard보다 쉽다(적 수 적고 조준이 길다), 적은 엘리베이터를 그대로 탄다', () => {
@@ -24,14 +26,16 @@ describe('스테이지별 난이도 설정 (stages/difficulty.json)', () => {
 
   test('resolveDifficulty: 이름 → 프리셋, 객체 → 기본값 위에 덮어쓰기, 없으면 standard, 모르는 이름은 오류', () => {
     expect(resolveDifficulty(undefined, presets)).toEqual(presets.standard);
-    expect(resolveDifficulty('easy', presets)).toEqual({ ...presets.standard, ...presets.easy });
-    expect(resolveDifficulty({ maxEnemies: 1 }, presets)).toEqual({ ...presets.standard, maxEnemies: 1 });
+    const { variants, ...standard } = presets.standard;
+    expect(resolveDifficulty('easy', presets)).toEqual({ ...standard, ...presets.easy });          // variants not inherited
+    expect(resolveDifficulty({ maxEnemies: 1 }, presets)).toEqual({ ...standard, maxEnemies: 1 });
     expect(() => resolveDifficulty('nightmare', presets)).toThrow();
   });
 
   test('loadStage는 난이도를 풀어서 월드에 넘긴다', () => {
     const w = createWorld(loadStage('stage01'), 1);
-    expect(w.difficulty).toEqual({ ...presets.standard, ...presets.easy });
+    const { variants, ...standard } = presets.standard;
+    expect(w.difficulty).toEqual({ ...standard, ...presets.easy });
   });
 
   test('createWorld는 이름이 안 풀린 난이도 문자열을 거부한다', () => {

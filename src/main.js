@@ -1,8 +1,8 @@
 // Entry point: canvas + letterbox, 60 Hz fixed-step loop, keyboard + touch → sim, scenes.
-// URL options: ?stage=stage01|proto  ?seed=N  ?theme=dark|light  ?play=1 (skip title)
+// URL options: ?stage=stage01..stage10|proto  ?seed=N  ?theme=dark|light  ?play=1 (skip title)
 //              ?preview=1 (rig preview)  ?tune=1 (elevator feel panel)
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
-import { loadStage, stageNames } from './game/stages.js';
+import { loadStage, stageNames, nextStage } from './game/stages.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
 import { createScenes } from './game/scenes.js';
@@ -25,7 +25,8 @@ import { createTilt } from './input/tilt.js';
 import { DEFAULT_SETTINGS, settingsHit, inEntry, applySettingsAction } from './game/settingsScreen.js';
 
 const params = new URLSearchParams(location.search);
-const stageDef = loadStage(stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01');
+let stageName = stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01';
+let stageDef = loadStage(stageName);
 const seed = Number(params.get('seed') || 1);
 setStage(params.get('stagetheme') || stageDef.theme || 'office');   // building look; ?stagetheme= previews another
 const canvas = document.getElementById('game');
@@ -92,7 +93,12 @@ function startGame() {
   // title → play, clear/fail → title
   const advance = () => {
     if (!scenes.canAdvance()) return;
-    if (scenes.current === 'title') scenes.go('play'); else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
+    if (scenes.current === 'title') scenes.go('play');
+    else if (scenes.current === 'clear' && nextStage(stageName)) {          // straight on to the next building
+      stageName = nextStage(stageName); stageDef = loadStage(stageName);
+      if (!params.get('stagetheme')) setStage(stageDef.theme || 'office');
+      scenes.go('play');
+    } else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
   };
   if (params.has('play') || params.has('record')) scenes.go('play');
   window.addEventListener('keydown', (e) => {

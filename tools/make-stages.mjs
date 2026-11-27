@@ -1,0 +1,85 @@
+// Authoring tool for stages 02-10: shaft layouts are written by hand below; door and light columns
+// are placed with a seeded rng (same output every run). Writes stages/stageNN.json.
+// Usage: node tools/make-stages.mjs            (stage01 is hand-made and never touched)
+// After running, check with `npm test` and `node tools/botrun.mjs stageNN 1,2,3,...`.
+import fs from 'node:fs';
+import { createRng } from '../src/sim/rng.js';
+
+const COLS = 12;
+const M = (id, col, kind, minFloor, maxFloor, startFloor = maxFloor) => ({ id, col, kind, minFloor, maxFloor, startFloor });
+
+// curve: floors 16→20, shafts 3→4, cargo from stage 3, more autos/cargo later, docs 5→7
+const STAGES = [
+  { n: 2, floors: 16, theme: 'office', difficulty: 'easy', free: true, reds: 5,
+    shafts: [M('A', 2, 'manual', 9, 15), M('C', 6, 'auto', 4, 12, 8), M('B', 9, 'manual', 0, 8)] },
+  { n: 3, floors: 16, theme: 'hotel', difficulty: 'normal', free: true, reds: 6,
+    shafts: [M('A', 2, 'manual', 10, 15), M('K', 6, 'cargo', 5, 11, 11), M('C', 9, 'auto', 0, 7, 4)] },
+  { n: 4, floors: 17, theme: 'hotel', difficulty: 'normal', reds: 6,
+    shafts: [M('A', 1, 'manual', 11, 16), M('C', 5, 'auto', 6, 13, 10), M('K', 8, 'cargo', 0, 8, 8), M('B', 10, 'manual', 3, 11, 5)] },
+  { n: 5, floors: 17, theme: 'broadcast', difficulty: 'standard', reds: 6,
+    shafts: [M('A', 2, 'auto', 10, 16, 13), M('B', 5, 'manual', 5, 12), M('K', 7, 'cargo', 0, 7), M('C', 10, 'auto', 2, 10, 6)] },
+  { n: 6, floors: 18, theme: 'broadcast', difficulty: 'standard', reds: 6,
+    shafts: [M('A', 2, 'manual', 12, 17), M('C', 4, 'auto', 6, 13, 9), M('B', 7, 'manual', 0, 9), M('K', 10, 'cargo', 7, 15, 15)] },
+  { n: 7, floors: 18, theme: 'bank', difficulty: 'hard', reds: 6,
+    shafts: [M('A', 1, 'auto', 11, 17, 14), M('B', 4, 'auto', 4, 13, 9), M('C', 7, 'manual', 0, 8), M('K', 10, 'cargo', 8, 16, 16)] },
+  { n: 8, floors: 19, theme: 'bank', difficulty: 'hard', reds: 7,
+    shafts: [M('A', 2, 'manual', 13, 18), M('C', 5, 'auto', 7, 15, 11), M('K', 8, 'cargo', 2, 10, 10), M('B', 10, 'manual', 0, 6)] },
+  { n: 9, floors: 19, theme: 'lab', difficulty: 'elite', reds: 7,
+    shafts: [M('A', 2, 'manual', 12, 18), M('B', 4, 'auto', 6, 14, 10), M('C', 7, 'manual', 0, 9), M('K', 10, 'cargo', 9, 17, 17)] },
+  { n: 10, floors: 20, theme: 'hq', difficulty: 'elite', reds: 7,
+    shafts: [M('A', 1, 'manual', 14, 19), M('C', 4, 'auto', 8, 16, 12), M('K', 7, 'cargo', 3, 12, 12), M('B', 10, 'auto', 0, 7, 3)] },
+];
+
+function build(s) {
+  const rng = createRng(1000 + s.n);
+  const top = s.floors - 1, shaftCols = new Set(s.shafts.map((x) => x.col));
+  const used = new Map();                         // floor -> Set(col)
+  const take = (floor, col) => { if (!used.has(floor)) used.set(floor, new Set()); used.get(floor).add(col); };
+  const spawn = { floor: top, col: 0 }, exit = { floor: 0, col: 11 };
+  take(spawn.floor, spawn.col); take(exit.floor, exit.col);
+  const freeCol = (floor, avoid = new Set()) => {
+    const cols = [];
+    for (let c = 0; c < COLS; c++) if (!shaftCols.has(c) && !used.get(floor)?.has(c) && !avoid.has(c)) cols.push(c);
+    return cols[rng.int(0, cols.length - 1)];
+  };
+  const doors = [];
+  // documents spread evenly between the roof and the ground floor
+  for (let k = 0; k < s.reds; k++) {
+    const floor = Math.max(1, Math.min(top - 1, Math.round(top - 1 - ((top - 2) * k) / (s.reds - 1)) + rng.int(-1, 0)));
+    const col = freeCol(floor); take(floor, col); doors.push({ floor, col, kind: 'red' });
+  }
+  // blue doors every 2-3 floors from just under the roof down to the ground, never on a document
+  // floor (bot soak runs: a blue door beside a document was where most deaths happened)
+  const redFloors = new Set(doors.map((d) => d.floor)), blueFloors = new Set();
+  for (let f = top - 2; f >= 0; f -= rng.int(2, 3)) {
+    let g = f;
+    for (const t of [f, f - 1, f + 1]) if (t >= 0 && t < top && !redFloors.has(t) && !blueFloors.has(t)) { g = t; break; }
+    if (redFloors.has(g) || blueFloors.has(g)) continue;
+    blueFloors.add(g);
+    // not beside a shaft that stops on this floor (where the player stands waiting for a car)
+    const avoid = new Set(g === 0 ? [10, 11] : []);
+    for (const x of s.shafts) if (g >= x.minFloor && g <= x.maxFloor) { avoid.add(x.col - 1); avoid.add(x.col + 1); }
+    const col = freeCol(g, avoid) ?? freeCol(g); take(g, col); doors.push({ floor: g, col, kind: 'blue' });
+  }
+  doors.sort((a, b) => b.floor - a.floor || a.col - b.col);
+  const lights = [];
+  for (let f = top - 1; f >= 1; f -= rng.int(2, 3)) {
+    const cols = [];
+    for (let c = 0; c < COLS; c++) if (!shaftCols.has(c)) cols.push(c);
+    lights.push({ floor: f, col: cols[rng.int(0, cols.length - 1)] });
+  }
+  const id = `stage${String(s.n).padStart(2, '0')}`;
+  const out = { id, floors: s.floors, difficulty: s.difficulty, theme: s.theme };
+  if (s.free) out.free = true;
+  Object.assign(out, { shafts: s.shafts, doors, lights, spawn, exit });
+  return out;
+}
+
+// one object per line inside arrays, like the hand-made stage01.json
+const fmt = (o) => JSON.stringify(o, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s+\}/g, (m, body) => `{ ${body.split(/,\n\s+/).join(', ')} }`);
+
+for (const s of STAGES) {
+  const def = build(s);
+  fs.writeFileSync(new URL(`../stages/${def.id}.json`, import.meta.url), `${fmt(def)}\n`);
+  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights`);
+}
