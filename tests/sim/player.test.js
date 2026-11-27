@@ -147,4 +147,28 @@ describe('타이밍 보너스', () => {
     expect(w.player.state).toBe('ride');
     expect(w.events.some((e) => e.type === 'lateBoard')).toBe(false);
   });
+  test('대기중인 엘리베이터를 점프로 뛰어넘으면 탑승하지 않고 통과한다', () => {
+    const w = createWorld(stage01, 1);
+    Object.assign(el(w), { y: 2, vy: 0, doors: 'open', rider: null });
+    w.player.x = 5 * COL_PX - 20;
+    step(w, BTN.RIGHT | BTN.JUMP);
+    repeat(w, BTN.RIGHT, JUMP_TICKS);
+    expect(w.player.state).not.toBe('ride');
+    expect(w.player.x).toBeGreaterThan(6 * COL_PX);
+
+    // 반대쪽에서 걸어서 되돌아오면 정상 탑승한다
+    until(w, BTN.LEFT, (world) => world.player.state === 'ride');
+    expect(w.player.state).toBe('ride');
+  });
+  test('점프 착지 지점이 열린 엘리베이터 문 안쪽이면 착지 후 걸을 때 탑승한다', () => {
+    const w = createWorld(stage01, 1);
+    Object.assign(el(w), { y: 2, vy: 0, doors: 'open', rider: null });
+    w.player.x = 5 * COL_PX - 130;
+    step(w, BTN.RIGHT | BTN.JUMP);
+    repeat(w, BTN.RIGHT, JUMP_TICKS - 2);
+    expect(w.player.state).toBe('jump');
+    step(w, BTN.RIGHT);
+    step(w, BTN.RIGHT);
+    expect(w.player.state).toBe('ride');
+  });
 });

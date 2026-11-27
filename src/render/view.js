@@ -169,7 +169,7 @@ function drawCallArrows(g, T, world, cam, lo, hi) {
       const { x } = callArrowSpot(world, s, f), y = screenY(cam, f) - ARROW_PLATE.top;
       rect(g, x, y, ARROW_PLATE.w, ARROW_PLATE.h, T.call.plate);
       const refused = el.refuseT > 0 && el.refuseFloor === f;
-      const pressed = el.press && el.press.floor === f && el.press.t > 0 ? el.press.btn : null;
+      const pressed = el.callPress && el.callPress.floor === f && el.callPress.t > 0 ? el.callPress.btn : null;
       const held = el.call && !el.call.enemy && el.call.floor === f ? el.call.btn : null;
       for (const btn of ['up', 'down']) {
         const color = refused && pressed === btn ? T.call.refused : held === btn || pressed === btn ? T.call.arrowLit : T.call.arrowDim;
@@ -458,6 +458,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     button(g, T, L.calibrate, t('settings.calibrate'), 34);
     button(g, T, L.theme, `${t('settings.theme')}: ${t(`theme.${settings.theme === 'light' ? 'light' : 'dark'}`)}`);
     button(g, T, L.controlsSide, `${t('settings.controls')}: ${t(settings.controlsSide === 'right' ? 'settings.controlsRight' : 'settings.controlsLeft')}`);
+    button(g, T, L.muteToggle, `${t('settings.sound')}: ${t(settings.muted ? 'settings.off' : 'settings.on')}`);
     button(g, T, L.back, t('settings.back'));
     return;
   }

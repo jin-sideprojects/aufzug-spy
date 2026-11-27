@@ -51,5 +51,6 @@
   "hud.stage": "STAGE",
   "clear.next": "Tap or press Space for the next stage",
   "clear.final": "All buildings cleared!",
-  "hud.armor": "ARMOR"
+  "hud.armor": "ARMOR",
+  "settings.sound": "Sound"
 }

@@ -1,7 +1,7 @@
-// Arrows = directions, Space = JUMP, X = FIRE, Shift = RUN. Losing focus releases everything.
+// Arrows = directions, Space = JUMP, F / X = FIRE, Shift = RUN. Losing focus releases everything.
 import { BTN } from '../sim/input.js';
 
-const KEYS = { ArrowLeft: BTN.LEFT, ArrowRight: BTN.RIGHT, ArrowUp: BTN.UP, ArrowDown: BTN.DOWN, Space: BTN.JUMP, KeyX: BTN.FIRE, ShiftLeft: BTN.RUN, ShiftRight: BTN.RUN };
+const KEYS = { ArrowLeft: BTN.LEFT, ArrowRight: BTN.RIGHT, ArrowUp: BTN.UP, ArrowDown: BTN.DOWN, Space: BTN.JUMP, KeyF: BTN.FIRE, KeyX: BTN.FIRE, ShiftLeft: BTN.RUN, ShiftRight: BTN.RUN };
 
 export function createKeyboard(target) {
   const held = new Set();

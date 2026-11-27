@@ -45,7 +45,7 @@ const shots3 = (theme) => [
     Object.assign(w.doors.find((d) => d.kind === 'hidden'), { revealed: true, used: true }); w.player.armorT = 281; w.player.armorItem = true; w.score = 1000; }); r.press(0, 1); }`],
   // floor 12 blue door open, floor 11 blue door sealed; call arrows: A lit (▲ accepted on 10), dim elsewhere
   ['doors_arrows', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.floor = 10; w.player.x = 330; w.doors.find((d) => d.kind === 'blue' && d.floor === 11).sealed = true;
-    Object.assign(w.elevators[0], { y: 14, vy: 0, doors: 'closed', parked: true, call: { floor: 10, btn: 'up' }, press: { floor: 10, btn: 'up', t: 20 } }); }); r.press(0, 1); }`],
+    Object.assign(w.elevators[0], { y: 14, vy: 0, doors: 'closed', parked: true, call: { floor: 10, btn: 'up' }, callPress: { floor: 10, btn: 'up', t: 20 } }); }); r.press(0, 1); }`],
   // a refused call: red ▼ on floor 10 (car A carrying an enemy)
   ['arrow_refused', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.floor = 10; w.player.x = 290; w.player.facing = -1; Object.assign(w.elevators[0], { y: 13, vy: 0, doors: 'closed', parked: true, rider: 'enemy' }); });
     r.press(8, 1); r.press(0, 3); }`],

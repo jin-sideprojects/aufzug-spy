@@ -18,14 +18,14 @@ describe('호출 버튼 기록(화살표 표시용, 호출 규칙은 그대로)'
     const w = setup();
     step(w, BTN.UP);
     expect(w.elevators[0].call).toMatchObject({ floor: 2, btn: 'up' });
-    expect(w.elevators[0].press).toEqual({ floor: 2, btn: 'up', t: CALL_PRESS_TICKS });
+    expect(w.elevators[0].callPress).toEqual({ floor: 2, btn: 'up', t: CALL_PRESS_TICKS });
   });
 
   test('▼로 부르면 down', () => {
     const w = setup();
     step(w, BTN.DOWN);
     expect(w.elevators[0].call).toMatchObject({ floor: 2, btn: 'down' });
-    expect(w.elevators[0].press.btn).toBe('down');
+    expect(w.elevators[0].callPress.btn).toBe('down');
   });
 
   test('거절돼도 누른 버튼이 남는다(빨간 표시용), 호출은 생기지 않는다', () => {
@@ -33,20 +33,32 @@ describe('호출 버튼 기록(화살표 표시용, 호출 규칙은 그대로)'
     step(w, BTN.UP);
     expect(w.elevators[0].call).toBe(null);
     expect(w.elevators[0].refuseT).toBeGreaterThan(0);
-    expect(w.elevators[0].press).toMatchObject({ floor: 2, btn: 'up' });
+    expect(w.elevators[0].callPress).toMatchObject({ floor: 2, btn: 'up' });
   });
 
   test('누른 표시는 CALL_PRESS_TICKS 뒤 꺼진다', () => {
     const w = setup(2);                   // car already here: the press just opens it
     step(w, BTN.UP);
     for (let i = 0; i < CALL_PRESS_TICKS + 2; i++) step(w, 0);
-    expect(w.elevators[0].press.t).toBe(0);
+    expect(w.elevators[0].callPress.t).toBe(0);
   });
 
   test('도착 시간은 버튼 기록 전과 같다(▲·▼ 같은 호출)', () => {
     const arrive = (cmd) => { const w = setup(); step(w, cmd); for (let n = 1; n < 2000; n++) { if (w.elevators[0].y === 2 && w.elevators[0].doors === 'opening') return n; step(w, 0); } return -1; };
     expect(arrive(BTN.UP)).toBe(arrive(BTN.DOWN));
     expect(arrive(BTN.UP)).toBeGreaterThan(0);
+  });
+
+  test('화살표 기록(callPress)과 탑승자의 탭 기록은 서로 섞이지 않는다', () => {
+    const w = setup(2);                                   // car here: ▲ opens it
+    step(w, BTN.UP); expect(w.elevators[0].callPress.btn).toBe('up');
+    for (let i = 0; i < 40 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+    expect(w.player.state).toBe('ride');
+    for (let i = 0; i < 40; i++) step(w, 0);              // doors stay open with the rider; let go of ▶
+    for (let i = 0; i < 3; i++) step(w, BTN.DOWN);         // a short tap: exactly one floor down
+    for (let i = 0; i < 200 && !(w.elevators[0].y === 1 && w.elevators[0].vy === 0); i++) step(w, 0);
+    expect(w.elevators[0].y).toBe(1);
+    expect(w.elevators[0].callPress).toMatchObject({ floor: 2, btn: 'up' });
   });
 
   test('누른 버튼은 월드 해시에 들어간다', () => {

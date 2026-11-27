@@ -16,6 +16,7 @@ import { TUNING } from './sim/constants.js';
 import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera } from './render/view.js';
 import { startPreview } from './dev/preview.js';
 import { createFx } from './render/fx.js';
+import { createSfx } from './render/sfx.js';
 import { createDemoPolicy } from './dev/demo.js';
 import { createBot } from './dev/bot.js';
 import { getTheme, setTheme, otherTheme, resolveThemeName, setStage } from './render/theme.js';
@@ -53,11 +54,13 @@ function startGame() {
   const g = canvas.getContext('2d');
   let world, cam, touch = null, inputCmd = null;
   const fx = createFx();
-  const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); fx.items = []; fx.shake = 0; };
+  const sfx = createSfx();
+  sfx.setMuted(!!settings.muted);
+  const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset(); };
   newRun();
   // every scene change releases held buttons; a new run starts with the currently held buttons as
   // 'already pressed' so the Space/A that started the game does not also jump
-  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
+  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); sfx.setMoveLoop(false); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
   let vp, dpr;
   const fit = () => {
     dpr = window.devicePixelRatio || 1;
@@ -87,6 +90,7 @@ function startGame() {
     }
     settings = applySettingsAction(settings, action);
     tilt.enabled = settings.tilt; tilt.setSensitivity(settings.tiltSensitivity);
+    sfx.setMuted(settings.muted);
     if (action === 'controlsSide') touch.setLayout(buttonLayout(settings.controlsSide));
     if (action === 'theme') chooseTheme(settings.theme); else save(settings);
   };
@@ -102,20 +106,24 @@ function startGame() {
   };
   if (params.has('play') || params.has('record')) scenes.go('play');
   window.addEventListener('keydown', (e) => {
+    sfx.unlock();
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
-    if (e.code === 'KeyS' && scenes.current === 'title') scenes.go('settings');
-    else if (e.code === 'Escape' && scenes.current === 'settings') scenes.go('title');
-    else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) advance();
+    if (e.code === 'KeyS' && scenes.current === 'title') { sfx.play('ui_tap'); scenes.go('settings'); }
+    else if (e.code === 'Escape' && scenes.current === 'settings') { sfx.play('ui_tap'); scenes.go('title'); }
+    else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) { sfx.play('ui_tap'); advance(); }
   });
 
   const menuTap = (x, y) => {
-    if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) settingsAction(a); return; }
-    if (scenes.current === 'title' && inEntry(x, y)) { scenes.go('settings'); return; }
+    sfx.unlock();
+    if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) { sfx.play('ui_tap'); settingsAction(a); } return; }
+    if (scenes.current === 'title' && inEntry(x, y)) { sfx.play('ui_tap'); scenes.go('settings'); return; }
+    if (scenes.canAdvance()) sfx.play('ui_tap');
     advance();
   };
   const route = createPointerRouter({ scenes, touch, onMenuDown: menuTap });
   const toPad = (type) => (e) => {
     e.preventDefault();
+    if (type === 'down') sfx.unlock();
     if (type === 'down' && scenes.current === 'play') canvas.setPointerCapture?.(e.pointerId);
     const l = vp.toLogical(e.clientX, e.clientY);
     route(type, e.pointerId, l.x, l.y);
@@ -150,7 +158,7 @@ function startGame() {
 
   let lastDraw = null, lastPad = 0;
   const loop = createLoop({
-    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); },
+    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
     onDraw: () => {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
@@ -163,6 +171,7 @@ function startGame() {
   });
 
   document.addEventListener('visibilitychange', () => {
+    sfx.onVisibilityChange(document.hidden);
     if (document.hidden) { loop.pause(); touch.reset(); keyboard.reset(); }
     else { loop.resume(); lastDraw = null; }
   });

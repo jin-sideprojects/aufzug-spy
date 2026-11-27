@@ -68,9 +68,16 @@ function walkTo(world, p, nx) {
   for (let i = 0; i < shafts.length; i++) {
     const shaft = shafts[i], el = world.elevators[i], c = shaftCenter(shaft);
     const inside = (x) => Math.abs(x - c) < HALF_ZONE;
-    if (inside(p.x) || !inside(nx) && Math.sign(nx - c) === Math.sign(p.x - c)) continue; // not entering
+    const entering = !inside(p.x) && (inside(nx) || Math.sign(nx - c) !== Math.sign(p.x - c));
+    if (p.state !== 'jump' && inside(p.x) && alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) {
+      board(world, p, el, shaft); return;
+    }
+    if (!entering) continue; // not entering
     if (Math.abs(el.y - p.floor) >= 1) continue;                                          // no car on this floor
-    if (alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) { board(world, p, el, shaft); return; }
+    if (alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) {
+      if (p.state === 'jump') continue;                                                   // jumping past a waiting car: do not board
+      board(world, p, el, shaft); return;
+    }
     nx = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;                                          // blocked by the car
   }
   p.x = Math.min(X_MAX, Math.max(X_MIN, nx));
@@ -122,7 +129,7 @@ function stepPlayerMove(world, p, cmd) {
     const el = world.elevators[callIdx], btn = pressedUpDown & BTN.UP ? 'up' : 'down';
     const r = inColumn ? refuseCall(el, p.floor) : requestCall(el, p.floor, shaft);
     // which arrow was pressed (display only; ▲ and ▼ make the same call)
-    if (r !== 'ignored') el.press = { floor: p.floor, btn, t: CALL_PRESS_TICKS };
+    if (r !== 'ignored') el.callPress = { floor: p.floor, btn, t: CALL_PRESS_TICKS };
     if (r === 'accepted') el.call.btn = btn;
     if (r === 'accepted' || r === 'opened') world.events.push({ type: 'call', shaftId: shaft.id, floor: p.floor });
     if (r === 'refused') world.events.push({ type: 'callRefused', shaftId: shaft.id, floor: p.floor });

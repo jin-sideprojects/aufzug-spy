@@ -11,7 +11,7 @@ export function useTuning(t) { TUNING = t || DEFAULT_TUNING; }
 
 export function createElevator(shaft) {
   return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
-    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null, press: null };
+    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null, press: null, callPress: null };
 }
 
 const nearest = (y) => Math.round(y);
@@ -142,7 +142,7 @@ function trackPress(el, drive, shaft) {
 
 export function stepElevator(el, drive, shaft) {
   if (el.refuseT > 0) el.refuseT -= 1;
-  if (el.press && el.press.t > 0) el.press.t -= 1;
+  if (el.callPress && el.callPress.t > 0) el.callPress.t -= 1;   // call-arrow display (el.press is the rider's tap)
   if (el.kind !== 'auto' && el.rider === 'player') trackPress(el, drive, shaft);
   if (el.kind === 'auto' && el.doors !== 'closed') el.waitT += 1;
   if (stepDoors(el, drive)) return;
