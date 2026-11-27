@@ -93,7 +93,7 @@ describe('점프킥', () => {
     const e = createEnemy(w, { floor: 1, x: 420, facing: -1 });
     e.state = 'walk'; e.cooldown = 999;
     step(w, BTN.JUMP | BTN.RIGHT);
-    let down = null;
+    let down = w.events.find((ev) => ev.type === 'enemyDown');   // the parabola reaches kick height on the first jump tick
     for (let i = 0; i < 20 && !down; i++) { step(w, BTN.RIGHT); down = w.events.find((ev) => ev.type === 'enemyDown'); }
     expect(down).toMatchObject({ id: e.id, cause: 'kick' });
     expect(w.player.state).not.toBe('dead');

@@ -61,7 +61,7 @@ describe('설정 저장', () => {
 });
 
 test('그리기 코드에는 색 값을 직접 쓰지 않는다(모두 theme.js)', () => {
-  for (const f of ['src/render/view.js', 'src/render/stickman.js', 'src/dev/preview.js', 'src/dev/tune.js', 'src/main.js']) {
+  for (const f of ['src/render/view.js', 'src/render/stickman.js', 'src/dev/preview.js', 'src/dev/tune.js', 'src/render/shatter.js', 'src/main.js']) {
     const src = readFileSync(f, 'utf8');
     expect(src.match(/['"`]#[0-9a-fA-F]{3,8}['"`]|rgba?\(/g), f).toBe(null);
   }

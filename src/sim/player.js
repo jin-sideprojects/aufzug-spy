@@ -16,7 +16,8 @@ export function createPlayer(spawn) {
   return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false };
 }
 
-export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
+// parabola instead of sin: plain arithmetic is bit-identical on every JS engine (ghosts, replays)
+export const jumpHeight = (p) => { if (p.state !== 'jump') return 0; const t = p.jumpT / JUMP_TICKS; return 4 * JUMP_HEIGHT_PX * t * (1 - t); };
 
 function advanceAnim(p) {
   if (p.state === 'jump') { p.animPhase = p.jumpT / JUMP_TICKS; return; }

@@ -12,6 +12,7 @@ import { createTouchPad } from './input/touch.js';
 import { createViewport, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
 import { BUTTON_LAYOUT } from './input/layout.js';
 import { BTN } from './sim/input.js';
+import { TUNING } from './sim/constants.js';
 import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera } from './render/view.js';
 import { startPreview } from './dev/preview.js';
 import { createDemoPolicy } from './dev/demo.js';
@@ -108,7 +109,7 @@ function startGame() {
   canvas.addEventListener('lostpointercapture', toPad('up'));
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const tune = params.has('tune') ? import('./dev/tune.js').then((m) => m.createTunePanel(newRun, chooseTheme)) : null;
+  const tune = params.has('tune') ? import('./dev/tune.js').then((m) => m.createTunePanel(newRun, chooseTheme, () => { world.tuning = JSON.parse(JSON.stringify(TUNING)); })) : null;
   let panel = null; tune?.then((p) => { panel = p; });
 
   const paint = (pressed, extra) => {

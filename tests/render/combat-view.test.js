@@ -30,7 +30,7 @@ for (const theme of ['dark', 'light']) {
     const grey = styles(scene((w) => { Object.assign(w.player, { state: 'dead', deadT: 5 }); }));
     expect(grey.has(THEMES[theme].dead.tint)).toBe(true);
     const blocks = scene((w) => { Object.assign(w.player, { state: 'dead', deadT: 20 }); });
-    expect([...styles(blocks)].some((c) => /^rgb\((\d+),\1,\1\)$/.test(c))).toBe(true);
+    expect([...styles(blocks)].some((c) => THEMES[theme].dead.blocks.includes(c))).toBe(true);
     expect(styles(blocks).has(THEMES[theme].dead.tint)).toBe(false);
   });
 }

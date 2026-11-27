@@ -1,8 +1,13 @@
 // Elevators: y in floors (0.0 = floor 0), vy in floors/s, 60 Hz steps.
 // doors: closed → opening(DOOR_TICKS) → open → closing(DOOR_TICKS) → closed. Never moves while doors are not closed.
-import { TICK_HZ, TUNING, DOOR_TICKS, AUTO_WAIT_TICKS, CALL_HOLD_TICKS, CALL_REFUSE_TICKS } from './constants.js';
+import { TICK_HZ, TUNING as DEFAULT_TUNING, DOOR_TICKS, AUTO_WAIT_TICKS, CALL_HOLD_TICKS, CALL_REFUSE_TICKS } from './constants.js';
 
 const DT = 1 / TICK_HZ;
+
+// The feel numbers in use. world.step() selects the world's frozen copy (world.tuning) every tick,
+// so a replay always runs with the values it was recorded with.
+let TUNING = DEFAULT_TUNING;
+export function useTuning(t) { TUNING = t || DEFAULT_TUNING; }
 
 export function createElevator(shaft) {
   return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,

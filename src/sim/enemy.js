@@ -4,7 +4,7 @@
 // player's floor; when the doors open on the player's floor they step out already aiming.
 // Any other car (closed, moving, occupied) is a wall to them.
 import { COL_PX, COLS, TICK_HZ, ENEMY_SPEED, ENEMY_EMERGE_TICKS, ENEMY_AIM_TICKS, ENEMY_SIGHT_PX, ENEMY_KEEP_PX, ENEMY_HIGH_SHOT,
-  ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED, TUNING } from './constants.js';
+  ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED } from './constants.js';
 import { alignedFloor } from './elevator.js';
 import { fireBullet } from './combat.js';
 
@@ -89,7 +89,7 @@ function stepRide(world, e) {
     }
   }
   if (el.kind !== 'auto' && !el.call && f !== e.dest && el.vy === 0 && (el.doors === 'open' || el.doors === 'closed')) {
-    el.call = { floor: e.dest, speed: TUNING.ELEV_SPEED[el.kind] * ENEMY_RIDE_SPEED, enemy: true };
+    el.call = { floor: e.dest, speed: world.tuning.ELEV_SPEED[el.kind] * ENEMY_RIDE_SPEED, enemy: true };
   }
 }
 

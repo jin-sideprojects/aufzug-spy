@@ -14,7 +14,7 @@ const SLIDERS = [
   ['tune.tolerance', () => TUNING.STOP_TOLERANCE, (v) => { TUNING.STOP_TOLERANCE = v; }, 0.01, 0.2, 0.01],
 ];
 
-export function createTunePanel(onRestart, onTheme) {
+export function createTunePanel(onRestart, onTheme, onTune) {
   const box = document.createElement('div');
   box.style.cssText = `position:fixed;top:8px;right:8px;z-index:10;background:${getTheme().panel.bg};color:${getTheme().panel.text};font:13px system-ui,sans-serif;padding:10px 12px;border-radius:10px;width:250px;touch-action:auto`;
   const h = document.createElement('div'); h.textContent = t('tune.title'); h.style.cssText = 'font-weight:800;margin-bottom:6px'; box.append(h);
@@ -23,7 +23,7 @@ export function createTunePanel(onRestart, onTheme) {
     const name = document.createElement('div'); const input = document.createElement('input');
     Object.assign(input, { type: 'range', min, max, step: stepV, value: get() }); input.style.width = '100%';
     const show = () => { name.textContent = `${t(key)}: ${(+get()).toFixed(2)}`; };
-    input.addEventListener('input', () => { set(+input.value); show(); });
+    input.addEventListener('input', () => { set(+input.value); onTune?.(); show(); });   // dev: re-freeze into the running world
     show(); row.append(name, input); box.append(row);
   }
   const themeRow = document.createElement('label'); themeRow.style.cssText = 'display:block;margin:6px 0';

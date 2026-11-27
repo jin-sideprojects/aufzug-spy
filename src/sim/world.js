@@ -2,12 +2,12 @@
 import { createRng } from './rng.js';
 import { createBuilding } from './building.js';
 import { dirY } from './input.js';
-import { createElevator, stepElevator } from './elevator.js';
+import { createElevator, stepElevator, useTuning } from './elevator.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { createDocs, checkEscape } from './docs.js';
 import { stepEnemy, stepSpawner } from './enemy.js';
 import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes, stepLights } from './combat.js';
-import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX } from './constants.js';
+import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX, TUNING } from './constants.js';
 import { stepScore } from './score.js';
 import { worldDifficulty } from './difficulty.js';
 
@@ -21,6 +21,7 @@ export function createWorld(def, seed) {
     status: 'playing',
     rng,
     difficulty,
+    tuning: JSON.parse(JSON.stringify(TUNING)),   // frozen elevator feel values (hashed)
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
@@ -44,6 +45,7 @@ export function createWorld(def, seed) {
 
 export function step(world, cmd) {
   if (world.status !== 'playing') return;
+  useTuning(world.tuning);
   world.tick += 1;
   world.events = [];
   stepFlashes(world);
