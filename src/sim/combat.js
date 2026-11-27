@@ -4,6 +4,7 @@ import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KIC
   CAR_H_FLOORS, DEATH_TICKS, ENEMY_SPAWN_TICKS, DOORWAY_MARGIN_PX, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
 import { jumpHeight } from './player.js';
 import { shieldUp } from './enemy.js';
+import { rearmBombs } from './bombs.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
 
@@ -174,6 +175,7 @@ function loseLife(world) {
   const cp = world.checkpoint, p = world.player;
   Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false, armorT: 0, armorItem: false });
   world.enemies = []; world.bullets = []; world.flashes = [];
+  rearmBombs(world);                              // the bombs are planted again
   for (const el of world.elevators) {            // cars the removed enemies were riding/driving are free again
     if (el.rider === 'enemy') el.rider = null;
     if (el.call?.enemy) el.call = null;

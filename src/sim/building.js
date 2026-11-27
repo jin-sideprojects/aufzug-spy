@@ -50,7 +50,23 @@ export function createBuilding(def) {
     }
     return { floor: it.floor, col: it.col, kind: it.kind };
   });
+  // bombs: off shaft columns and the columns beside a shaft serving that floor (where you step out of a
+  // car or respawn), off doors, exit, spawn and items, one per spot
+  const seenBomb = new Set();
+  const bombs = (def.bombs || []).map((bm) => {
+    const bad = (why) => fail(`bad bomb ${JSON.stringify(bm)}: ${why}`);
+    if (!inFloor(bm.floor) || !inCol(bm.col)) bad('out of range');
+    const key = `${bm.floor}:${bm.col}`;
+    if (seenBomb.has(key)) bad('duplicate');
+    seenBomb.add(key);
+    for (const s of shafts) if (bm.floor >= s.minFloor && bm.floor <= s.maxFloor && Math.abs(bm.col - s.col) <= 1) bad(`at shaft ${s.id}`);
+    if (doors.some((d) => d.floor === bm.floor && d.col === bm.col)) bad('on a door');
+    if (items.some((i) => i.floor === bm.floor && i.col === bm.col)) bad('on an item');
+    if (def.exit && def.exit.floor === bm.floor && def.exit.col === bm.col) bad('on the exit');
+    if (def.spawn && def.spawn.floor === bm.floor && def.spawn.col === bm.col) bad('on the spawn');
+    return { floor: bm.floor, col: bm.col };
+  });
   if (!def.spawn || !inFloor(def.spawn.floor) || !inCol(def.spawn.col)) fail('bad spawn');
   if (!def.exit || def.exit.floor !== 0 || !inCol(def.exit.col)) fail('exit must be on floor 0');
-  return { id: def.id, floors, shafts, doors, lights, items, spawn: { ...def.spawn }, exit: { ...def.exit } };
+  return { id: def.id, floors, shafts, doors, lights, items, bombs, spawn: { ...def.spawn }, exit: { ...def.exit } };
 }

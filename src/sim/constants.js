@@ -87,6 +87,8 @@ export const LIVES = 3;
 export const STAGE_SECONDS = 300;       // clock for the time bonus (no fail when it runs out)
 // armor: a timed one (hidden door) blocks every shot for ARMOR_TICKS; a floor item blocks one shot
 export const ARMOR_TICKS = 1800;       // 30 s at 60 Hz
+export const BOMB_HALF_W = 26;          // a corridor bomb sets off when the player is this close (and not jumping over it)
+export const BOMB_CLEAR_PX = 40;        // jump at least this high above the floor to pass over a bomb
 export const ITEM_REACH_PX = 40;        // duck within this of a floor item's centre to pick it up
 export const SCORE = { doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10, hidden: 1000, seal: 200 };
 export const RESPAWN_OFFSET_PX = 5;     // respawn just outside the doorway of the last boarded shaft

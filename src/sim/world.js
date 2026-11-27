@@ -10,6 +10,7 @@ import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes, stepLights 
 import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX, TUNING } from './constants.js';
 import { stepScore } from './score.js';
 import { createItems, stepItems } from './items.js';
+import { createBombs, stepBombs } from './bombs.js';
 import { worldDifficulty } from './difficulty.js';
 
 export function createWorld(def, seed) {
@@ -30,6 +31,7 @@ export function createWorld(def, seed) {
     lastSpawnDoor: -1,
     docs: createDocs(building),
     items: createItems(building),
+    bombs: createBombs(building),
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
     flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
@@ -56,6 +58,7 @@ export function step(world, cmd) {
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   stepPlayer(world, cmd);
   stepItems(world);
+  stepBombs(world);
   stepSpawner(world);
   for (const e of world.enemies) stepEnemy(world, e);
   stepBullets(world);
