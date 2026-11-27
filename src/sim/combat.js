@@ -1,13 +1,14 @@
 // Bullets, hits, jump kicks, elevator crushing, deaths. All deterministic, fixed order:
 // player first, then enemies in creation order.
 import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KICK_MIN_HEIGHT_PX, JUMP_CLEAR_PX, BODY_H, BULLET_H,
-  CAR_H_FLOORS, DEATH_TICKS, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS } from './constants.js';
+  CAR_H_FLOORS, DEATH_TICKS, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
 import { jumpHeight } from './player.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
 
-export function fireBullet(world, { owner, floor, x, facing, high }) {
-  world.bullets.push({ floor, x: x + facing * 40, vx: facing * BULLET_SPEED, owner, high });
+// up: fired mid-jump — such a bullet can hit a hanging ceiling light on its floor
+export function fireBullet(world, { owner, floor, x, facing, high, up = false }) {
+  world.bullets.push({ floor, x: x + facing * 40, vx: facing * BULLET_SPEED, owner, high, up });
   world.flashes.push({ floor, x, facing, low: !high, ticks: FLASH_TICKS });
   world.events.push({ type: 'shot', owner, floor, x });
 }
@@ -51,6 +52,10 @@ export function stepBullets(world) {
   for (const b of world.bullets) {
     b.x += b.vx / TICK_HZ;
     if (b.x < 0 || b.x > COLS * COL_PX || carBlocks(world, b)) continue;
+    if (b.owner === 'player' && b.up) {
+      const l = world.lights.find((l) => l.state === 'hanging' && l.floor === b.floor && Math.abs(b.x - centre(l.col)) < LIGHT_HIT_PX);
+      if (l) { l.state = 'falling'; l.fallT = 0; world.events.push({ type: 'lightShot', floor: l.floor, col: l.col }); continue; }
+    }
     if (b.owner === 'player') {
       const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && Math.abs(b.x - e.x) < HIT_HALF_W);
       if (e) { killEnemy(world, e, 'shot'); continue; }
@@ -93,4 +98,19 @@ export function stepDeaths(world) {
 export function stepFlashes(world) {
   for (const f of world.flashes) f.ticks -= 1;
   world.flashes = world.flashes.filter((f) => f.ticks > 0);
+}
+
+// floors relight over time; a falling light lands after LIGHT_FALL_TICKS, takes out enemies
+// under it and darkens its floor for DARK_TICKS
+export function stepLights(world) {
+  for (const f of world.floors) if (f.darkTicks > 0) f.darkTicks -= 1;
+  for (const l of world.lights) {
+    if (l.state !== 'falling') continue;
+    l.fallT += 1;
+    if (l.fallT < LIGHT_FALL_TICKS) continue;
+    l.state = 'broken';
+    world.floors[l.floor].darkTicks = DARK_TICKS;
+    world.events.push({ type: 'lightDown', floor: l.floor, col: l.col });
+    for (const e of world.enemies) if (e.state !== 'dead' && e.floor === l.floor && Math.abs(e.x - centre(l.col)) < LIGHT_CRUSH_PX) killEnemy(world, e, 'light');
+  }
 }

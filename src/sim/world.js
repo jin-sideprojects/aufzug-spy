@@ -6,7 +6,7 @@ import { createElevator, stepElevator } from './elevator.js';
 import { createPlayer, stepPlayer } from './player.js';
 import { createDocs, checkEscape } from './docs.js';
 import { stepEnemy, stepSpawner } from './enemy.js';
-import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes } from './combat.js';
+import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes, stepLights } from './combat.js';
 import { ENEMY_SPAWN_TICKS } from './constants.js';
 
 export function createWorld(def, seed) {
@@ -22,6 +22,7 @@ export function createWorld(def, seed) {
     player: createPlayer(building.spawn),
     doors: building.doors.map((d) => ({ ...d, used: false })),
     docs: createDocs(building),
+    lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
     flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
     enemies: [],
@@ -38,6 +39,7 @@ export function step(world, cmd) {
   world.tick += 1;
   world.events = [];
   stepFlashes(world);
+  stepLights(world);
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   stepPlayer(world, cmd);
   stepSpawner(world);

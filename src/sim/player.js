@@ -74,7 +74,7 @@ function stepFire(world, p, cmd) {
     if (el.doors !== 'open' || alignedFloor(el) === null) return;
     fireBullet(world, { owner: 'player', floor: alignedFloor(el), x: p.x + p.facing * 20, facing: p.facing, high: true });
   } else if (['idle', 'walk', 'duck', 'jump'].includes(p.state)) {
-    fireBullet(world, { owner: 'player', floor: p.floor, x: p.x, facing: p.facing, high: p.state !== 'duck' });
+    fireBullet(world, { owner: 'player', floor: p.floor, x: p.x, facing: p.facing, high: p.state !== 'duck', up: p.state === 'jump' });
   } else return;
   p.fireCd = PLAYER_FIRE_COOLDOWN; p.shootT = SHOOT_POSE_TICKS;
 }

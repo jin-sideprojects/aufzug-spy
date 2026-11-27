@@ -61,3 +61,9 @@ export const DEATH_TICKS = 48;          // 0.2 s grey + shatter, then status 'lo
 export const ENEMY_REMOVE_TICKS = 60;
 export const FLASH_TICKS = 3;
 export const SHOOT_POSE_TICKS = 10;
+
+// ---- ceiling lights (Task 8) ----
+export const LIGHT_FALL_TICKS = 20;
+export const DARK_TICKS = 180;          // a floor stays dark this long after its light comes down
+export const LIGHT_HIT_PX = 30;         // a jump-shot passing within this of a hanging light hits it
+export const LIGHT_CRUSH_PX = 50;       // enemies within this of the light when it lands are out

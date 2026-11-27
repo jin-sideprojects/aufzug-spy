@@ -3,7 +3,7 @@
 // Every colour comes from the active theme (src/render/theme.js).
 // Unlit floors (world.floors[f].darkTicks > 0): dark theme → black band, only silhouettes
 // and muzzle flashes; light theme → the floor is dimmed with an overlay.
-import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS } from '../sim/constants.js';
+import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS } from '../sim/constants.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
 import { drawStickman, muzzlePoint } from './stickman.js';
@@ -69,17 +69,27 @@ function drawFloorBand(g, T, world, f, cam) {
     g.fillStyle = exitC; g.font = `900 26px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(t('hud.exit'), x, yF - 232);
   }
-  for (const l of b.lights.filter((l) => l.floor === f)) {
-    const x = colX(l.col) + COL_PX / 2;
-    rect(g, x - 2, yC, 4, 34, T.lamp.cord);
-    g.fillStyle = T.lamp.shade; g.beginPath(); g.moveTo(x - 30, yC + 58); g.lineTo(x + 30, yC + 58); g.lineTo(x + 14, yC + 32); g.lineTo(x - 14, yC + 32); g.closePath(); g.fill();
-    g.fillStyle = T.lamp.cone; g.beginPath(); g.moveTo(x - 30, yC + 58); g.lineTo(x + 30, yC + 58); g.lineTo(x + 120, yF); g.lineTo(x - 120, yF); g.closePath(); g.fill();
-  }
+  for (const l of (world.lights || b.lights).filter((l) => l.floor === f)) drawLight(g, T, l, yC, yF);
   rect(g, 0, yF, W, SLAB, T.slab);
   neon(g, T, T.slabTop); rect(g, 0, yF, W, 4, T.slabTop); noNeon(g);
   for (const s of b.shafts) rect(g, colX(s.col) + 2, yF + 8, COL_PX - 4, SLAB - 12, T.shaft); // grated threshold over the shaft
   g.fillStyle = T.floorNum; g.font = `900 34px ${T.font}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.fillText(String(f), 12, yF - 14);
+}
+
+// hanging: lamp + light cone; falling: drops (accelerating), dark; broken: shards on the floor
+function drawLight(g, T, l, yC, yF) {
+  const x = colX(l.col) + COL_PX / 2;
+  const shade = (dy) => { g.fillStyle = T.lamp.shade; g.beginPath(); g.moveTo(x - 30, yC + 58 + dy); g.lineTo(x + 30, yC + 58 + dy); g.lineTo(x + 14, yC + 32 + dy); g.lineTo(x - 14, yC + 32 + dy); g.closePath(); g.fill(); };
+  if (l.state === 'broken') {
+    for (const [dx, w] of [[-34, 16], [-6, 22], [24, 14]]) { g.fillStyle = T.lamp.shade; g.beginPath(); g.moveTo(x + dx, yF); g.lineTo(x + dx + w, yF); g.lineTo(x + dx + w * 0.4, yF - 9); g.closePath(); g.fill(); }
+    rect(g, x - 2, yC, 4, 14, T.lamp.cord);
+    return;
+  }
+  if (l.state === 'falling') { const k = Math.min(1, (l.fallT ?? 0) / LIGHT_FALL_TICKS); shade(k * k * (yF - yC - 58)); rect(g, x - 2, yC, 4, 14, T.lamp.cord); return; }
+  rect(g, x - 2, yC, 4, 34, T.lamp.cord);
+  shade(0);
+  g.fillStyle = T.lamp.cone; g.beginPath(); g.moveTo(x - 30, yC + 58); g.lineTo(x + 30, yC + 58); g.lineTo(x + 120, yF); g.lineTo(x - 120, yF); g.closePath(); g.fill();
 }
 
 function carBox(el, shaft, cam) {
