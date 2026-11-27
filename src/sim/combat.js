@@ -26,9 +26,14 @@ export function killPlayer(world, cause) {
 
 export function killEnemy(world, e, cause) {
   if (e.state === 'dead') return;
-  if (e.state === 'ride') {                       // the car is free again (an enemy-driven call still finishes its trip)
+  if (e.state === 'ride') {                       // the car is free again and stops driving the dead enemy's trip
     const i = world.building.shafts.findIndex((s) => s.id === e.ridingShaft);
-    if (i >= 0) world.elevators[i].rider = null;
+    if (i >= 0) {
+      const el = world.elevators[i];
+      el.rider = null;
+      if (el.call?.enemy) el.call = null;          // moving: the stop assist brings it to the nearest floor and opens
+      if (el.doors === 'open') el.holdT = 0;       // standing open: stays open for the player
+    }
     e.ridingShaft = null;
   }
   e.state = 'dead'; e.deadT = 0;

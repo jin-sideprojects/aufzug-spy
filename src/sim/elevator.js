@@ -67,7 +67,8 @@ function chooseAssist(el, shaft) {
   const stopAt = el.y + Math.sign(el.vy) * (el.vy * el.vy) / (2 * TUNING.ELEV_BRAKE);
   const f = Math.round(stopAt);
   if (f < shaft.minFloor || f > shaft.maxFloor) return null;
-  return Math.abs(stopAt - f) <= TUNING.STOP_ASSIST ? f : null;
+  const reach = el.rider === 'player' ? TUNING.STOP_ASSIST : Infinity;   // nobody driving: always finish at a floor
+  return Math.abs(stopAt - f) <= reach ? f : null;
 }
 const SNAP_BACK_SPEED = 0.8;   // floors/s: gliding back to a floor the car slid past
 
