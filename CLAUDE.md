@@ -1,5 +1,7 @@
 # Stickman Elevator Spy — Claude 인수인계 (2026-11-27 기준)
 
+**다음 담당 에이전트는 `docs/HANDOVER.md`(업무 인수인계서, 2026-11-27)부터 읽는다.**
+
 졸라맨 비밀요원이 엘리베이터를 직접 운전하며 문서를 모아 탈출하는 9:16 Android용 액션 게임(웹 기술 + 나중에 Capacitor). 사용자는 **한국어**로 소통한다. 기획서(진실의 원천): `docs/superpowers/specs/2026-11-27-stickman-elevator-spy-design.md`. 1차 구현 계획: `docs/superpowers/plans/2026-11-27-stickman-elevator-core.md`.
 
 ## 현재 상태
