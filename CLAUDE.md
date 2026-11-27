@@ -72,7 +72,8 @@ tools/          botrun, record, stills
 - 빌드: `powershell -File tools/android-build.ps1`(이 셸에만 JAVA_HOME/ANDROID_HOME 설정) → `android/app/build/outputs/apk/debug/app-debug.apk`(약 4.2MB, 디버그 서명). 웹 코드를 바꾸면 `npm run build && npx cap sync android` 후 다시 빌드.
 - 기기 연결용 adb: `C:Usershissh.bubblewrapandroid_sdkplatform-toolsadb.exe`(무선 디버깅). Bubblewrap SDK는 platforms 36 / build-tools 35.0.0·36.1.0도 있음.
 - Android Studio는 설치돼 있지만 그 설정의 SDK 경로(`%LOCALAPPDATA%AndroidSdk`)는 비어 있음 → Studio에서 열 때 Settings > Android SDK 위치를 `D:AndroidSdk`로 지정.
-- 아직 안 한 것: 태블릿 설치·실행(연결 대기), 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
+- 2026-11-27: 디버그 APK를 Redmi Note 9S 휴대폰(adb 38cb7631, 무선 디버깅)에 설치·실행 확인 — 타이틀 화면 정상, 앱 프로세스 logcat에 E/F 없음(MIUI 자체 System.err 경고만). 태블릿은 아직.
+- 아직 안 한 것: 태블릿 설치·실행, 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
 
 ## 다음 할 일: 2차 계획 — Capacitor Android 포장 + 태블릿 실기 테스트
 1. 태블릿을 무선 디버깅으로 연결(`adb devices`에 `device`) → `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` → 실행·`adb logcat` 확인.
