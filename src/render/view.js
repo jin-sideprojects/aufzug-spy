@@ -150,15 +150,16 @@ function drawSealedDoor(g, T, x, yF) {
   rect(g, x + 24, yF - 108, 28, 24, S.lock);
 }
 
-// Glowing ▲▼ plate on the wall beside a manual/cargo doorway, on every floor the car stops at, at
-// hand height under the call panel. Side: right of the shaft unless a door/exit/shaft is there.
+// Glowing ▲▼ plate on the doorway frame (just inside the shaft column, where a player standing at the
+// doorway never covers it), on every floor a manual/cargo car stops at, at hand height under the call
+// panel. Side: the frame facing the corridor side without a door/exit/shaft.
 // Dim normally, the pressed arrow lit (while its call is alive or for CALL_PRESS_TICKS), red while refused.
-export const ARROW_PLATE = { w: 28, h: 66, top: 150 };
+export const ARROW_PLATE = { w: 24, h: 66, top: 150 };
 export function callArrowSpot(world, shaft, f) {
   const taken = (c) => c < 0 || c >= COLS || world.building.shafts.some((s) => s.col === c)
     || (world.doors || world.building.doors).some((d) => d.floor === f && d.col === c) || (world.building.exit.floor === f && world.building.exit.col === c);
   const right = !taken(shaft.col + 1) || taken(shaft.col - 1);
-  return { x: right ? colX(shaft.col) + COL_PX + 6 : colX(shaft.col) - 6 - ARROW_PLATE.w, side: right ? 1 : -1 };
+  return { x: right ? colX(shaft.col) + COL_PX - 2 - ARROW_PLATE.w : colX(shaft.col) + 2, side: right ? 1 : -1 };
 }
 function drawCallArrows(g, T, world, cam, lo, hi) {
   world.building.shafts.forEach((s, i) => {
@@ -174,7 +175,7 @@ function drawCallArrows(g, T, world, cam, lo, hi) {
         const color = refused && pressed === btn ? T.call.refused : held === btn || pressed === btn ? T.call.arrowLit : T.call.arrowDim;
         const cx = x + ARROW_PLATE.w / 2, cy = y + (btn === 'up' ? 18 : 48), d = btn === 'up' ? -1 : 1;
         g.save(); if (color !== T.call.arrowDim) neon(g, T, color);
-        g.fillStyle = color; g.beginPath(); g.moveTo(cx, cy + d * 9); g.lineTo(cx - 10, cy - d * 7); g.lineTo(cx + 10, cy - d * 7); g.closePath(); g.fill(); g.restore();
+        g.fillStyle = color; g.beginPath(); g.moveTo(cx, cy + d * 9); g.lineTo(cx - 9, cy - d * 7); g.lineTo(cx + 9, cy - d * 7); g.closePath(); g.fill(); g.restore();
       }
     }
   });
@@ -342,7 +343,6 @@ export function drawWorld(g, world, cam) {
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
   drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
   drawItems(g, T, world, cam, lo, hi);
-  drawCallArrows(g, T, world, cam, lo, hi);
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
   if (ground < GAME_H) { rect(g, 0, ground, W, GAME_H - ground, T.ground.fill); for (let x = 30; x < W; x += 160) rect(g, x, ground + 60, 90, 10, T.ground.stripe); }
@@ -356,6 +356,7 @@ export function drawWorld(g, world, cam) {
     if (rider) drawStickman(g, { action: 'idle', phase: 0, facing: rider.facing }, { x: box.x + box.w / 2, y: box.bottom - 6, scale: FIG_SCALE, role: 'enemy', silhouette: dark });
     drawCarFront(g, T, el, box, riding || !!rider, dark);
   });
+  drawCallArrows(g, T, world, cam, lo, hi);        // on the shaft frame, over the cars, never behind the player
   for (const e of world.enemies || []) if (e.state !== 'ride') drawEnemy(g, T, world, cam, e);
   if (p.state === 'door') {                        // slipping into the doorway and back out
     const k = Math.min(p.doorT, DOOR_ENTER_TICKS - p.doorT) / 8;

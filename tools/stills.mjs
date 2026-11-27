@@ -32,11 +32,27 @@ const SHOTS = {
 const LIST = [['dark', 'combat'], ['light', 'combat'], ['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
 const browser = await chromium.launch();
 // --round3: shots of the round-3 features (each names its stage and theme). Usage: --round3 [--only name]
-const ROUND3 = [
-  // jump-shot at lamp height: player on floor 13 of stage01, light at col 8
-  ['jumpshot', 'stage01', 'dark', `(r) => { r.stage((w) => { w.spawnT = 1e9; Object.assign(w.player, { floor: 13, x: 420, facing: 1, state: 'idle' }); w.prevCmd = 0; });
-    r.press(32, 1); r.press(0, 9); r.press(16, 1); r.press(0, 5); }`],
+// stage02: floor 11 has the hidden door (col 10), its lamp (col 5) and a blue door (col 0); item on floor 5 col 5
+const S11 = `w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 11, x: 300, facing: 1, state: 'idle' }); w.prevCmd = 0;`;
+const shots3 = (theme) => [
+  // jump-shot at lamp height toward the floor-11 lamp; the hidden door is still invisible
+  ['jumpshot', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} }); r.press(32, 1); r.press(0, 9); r.press(16, 1); r.press(0, 6); }`],
+  // the lamp came down: floor 11 is dark and the hidden door shows (gold frame + star)
+  ['hidden_dark', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.x = 700; w.player.facing = 1; const l = w.lights.find((l) => l.floor === 11); l.state = 'broken'; w.floors[11].darkTicks = 150;
+    w.doors.find((d) => d.kind === 'hidden').revealed = true; }); r.press(0, 1); }`],
+  // lights back on, revealed door stays; the player went in: 30 s armor (blinking, under 5 s) + carried item
+  ['armor', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.x = 860; w.player.facing = -1; w.lights.find((l) => l.floor === 11).state = 'broken';
+    Object.assign(w.doors.find((d) => d.kind === 'hidden'), { revealed: true, used: true }); w.player.armorT = 281; w.player.armorItem = true; w.score = 1000; }); r.press(0, 1); }`],
+  // floor 12 blue door open, floor 11 blue door sealed; call arrows: A lit (▲ accepted on 10), dim elsewhere
+  ['doors_arrows', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.floor = 10; w.player.x = 330; w.doors.find((d) => d.kind === 'blue' && d.floor === 11).sealed = true;
+    Object.assign(w.elevators[0], { y: 14, vy: 0, doors: 'closed', parked: true, call: { floor: 10, btn: 'up' }, press: { floor: 10, btn: 'up', t: 20 } }); }); r.press(0, 1); }`],
+  // a refused call: red ▼ on floor 10 (car A carrying an enemy)
+  ['arrow_refused', 'stage02', theme, `(r) => { r.stage((w) => { ${S11} w.player.floor = 10; w.player.x = 290; w.player.facing = -1; Object.assign(w.elevators[0], { y: 13, vy: 0, doors: 'closed', parked: true, rider: 'enemy' }); });
+    r.press(8, 1); r.press(0, 3); }`],
+  // armor item on the floor (floor 5), the player walking to it
+  ['item', 'stage02', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 5, x: 200, facing: 1, state: 'idle' }); }); r.press(2, 10); }`],
 ];
+const ROUND3 = [...shots3('dark'), ...shots3('light')];
 if (process.argv.includes('--round3')) {
   const only = arg('--only', null);
   for (const [name, stage, theme, fn] of ROUND3) {
