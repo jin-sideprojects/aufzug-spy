@@ -59,7 +59,9 @@ export const KICK_RANGE_PX = 44;
 export const KICK_MIN_HEIGHT_PX = 10;
 export const JUMP_CLEAR_PX = 60;        // jump at least this high to clear a low bullet
 export const BODY_H = { stand: 0.62, duck: 0.4 }; // floors, for crushing
-export const BULLET_H = { high: 0.44, low: 0.29 }; // floors above the floor line (car blocking)
+// floors above the floor line. up = a shot fired mid-jump: it flies at the hanging lights' height
+// (lamp shade ~250 px up), over a standing body (BODY_H.stand), so it can hit lights but not enemies
+export const BULLET_H = { high: 0.44, low: 0.29, up: 0.78 };
 export const CAR_H_FLOORS = 0.86;
 export const DEATH_TICKS = 48;          // 0.2 s grey + shatter, then status 'lost'
 export const ENEMY_REMOVE_TICKS = 60;

@@ -2,7 +2,7 @@
 // document sparkle, score popups, a light screen shake. Never touches the sim; positions are kept
 // in world units (floor, x) and projected with the camera when drawn. Colours: theme T.fx.
 import { SCORE } from '../sim/constants.js';
-import { floorY } from './view.js';
+import { floorY, UP_SHOT_PX } from './view.js';
 import { getTheme } from './theme.js';
 
 const LIFE = { tracer: 0.12, spark: 0.5, dust: 0.6, sparkle: 0.7, popup: 0.9 };
@@ -19,7 +19,7 @@ export function createFx() {
       for (const e of world.events) {
         if (e.type === 'shot') {
           const b = [...world.bullets].reverse().find((b) => b.owner === e.owner && b.floor === e.floor);
-          if (b) fx.add('tracer', { floor: b.floor, x0: e.x, x1: b.x + Math.sign(b.vx) * 120, h: b.high ? 141 : 92, owner: e.owner });
+          if (b) fx.add('tracer', { floor: b.floor, x0: e.x, x1: b.x + Math.sign(b.vx) * 120, h: b.up ? UP_SHOT_PX : b.high ? 141 : 92, owner: e.owner });
         } else if (e.type === 'docCollected') {
           const x = e.col * 90 + 45;
           fx.add('sparkle', { floor: e.floor, x, h: 120 });

@@ -3,7 +3,7 @@ import mini from '../fixtures/mini.json';
 import { createWorld, step } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
 import { createEnemy } from '../../src/sim/enemy.js';
-import { LIGHT_FALL_TICKS, DARK_TICKS, ENEMY_FIRE_COOLDOWN } from '../../src/sim/constants.js';
+import { LIGHT_FALL_TICKS, DARK_TICKS, ENEMY_FIRE_COOLDOWN, BULLET_H, BODY_H } from '../../src/sim/constants.js';
 import { randomCmds, run } from './helpers.js';
 
 // mini: light on floor 1 col 8 (x 765); shaft col 5 (450..540)
@@ -81,4 +81,22 @@ test('부서진 전등은 다시 맞지 않는다', () => {
 test('결정론 유지', () => {
   const cmds = randomCmds(900, 21);
   expect(run(mini, 4, cmds)).toBe(run(mini, 4, cmds));
+});
+
+test('점프 중 쏜 총알은 전등 높이(BULLET_H.up)로 날아가 서 있는 적의 머리 위를 지나간다', () => {
+  expect(BULLET_H.up).toBeGreaterThan(BODY_H.stand);       // over a standing body
+  const w = world();
+  w.lights[0].state = 'broken';                             // no light in the way
+  const e = createEnemy(w, { floor: 1, x: 700, facing: -1 }); Object.assign(e, { state: 'walk', stateT: 0, cooldown: 999 });
+  jumpShot(w);
+  expect(w.bullets[0].up).toBe(true);
+  repeat(w, 0, 30);
+  expect(e.state).not.toBe('dead');
+});
+
+test('서서 쏜 총알은 지금처럼 적을 맞힌다', () => {
+  const w = world();
+  const e = createEnemy(w, { floor: 1, x: 700, facing: -1 }); Object.assign(e, { state: 'walk', stateT: 0, cooldown: 999 });
+  step(w, BTN.FIRE); repeat(w, 0, 20);
+  expect(e.state).toBe('dead');
 });

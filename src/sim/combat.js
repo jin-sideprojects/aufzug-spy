@@ -45,7 +45,7 @@ export function killEnemy(world, e, cause) {
 
 // a car body standing in (or passing through) this floor at the bullet's height?
 function carBlocks(world, b) {
-  const h = b.floor + (b.high ? BULLET_H.high : BULLET_H.low);
+  const h = b.floor + (b.up ? BULLET_H.up : b.high ? BULLET_H.high : BULLET_H.low);
   return world.building.shafts.some((s, i) => {
     const el = world.elevators[i];
     return el.doors !== 'open' && Math.abs(b.x - centre(s.col)) < COL_PX / 2 && el.y <= h && h <= el.y + CAR_H_FLOORS; // open doors let shots into the car
@@ -77,7 +77,7 @@ export function stepBullets(world) {
       const l = world.lights.find((l) => l.state === 'hanging' && l.floor === b.floor && Math.abs(b.x - centre(l.col)) < LIGHT_HIT_PX);
       if (l) { l.state = 'falling'; l.fallT = 0; world.events.push({ type: 'lightShot', floor: l.floor, col: l.col }); continue; }
     }
-    if (b.owner === 'player') {
+    if (b.owner === 'player' && !b.up) {                      // a jump-shot flies over the enemies' heads
       const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && under(b, e.x));
       if (e && shieldUp(e) && Math.sign(b.vx) === -e.facing) { world.events.push({ type: 'shieldBlock', id: e.id, floor: b.floor, x: b.x }); continue; }
       if (e) { killEnemy(world, e, 'shot'); continue; }

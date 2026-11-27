@@ -3,7 +3,7 @@
 // Every colour comes from the active theme (src/render/theme.js).
 // Unlit floors (world.floors[f].darkTicks > 0): dark theme → black band, only silhouettes
 // and muzzle flashes; light theme → the floor is dimmed with an overlay.
-import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS, DOOR_ENTER_TICKS } from '../sim/constants.js';
+import { BULLET_H, FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS, DOOR_ENTER_TICKS } from '../sim/constants.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
 import { shieldUp } from '../sim/enemy.js';
@@ -23,6 +23,7 @@ export const GAME_H = CONTROLS_TOP;        // 1440: game area height
 const W = COLS * COL_PX;                   // 1080
 const ANCHOR = GAME_H * 0.44;              // player's floor line sits here (more floors visible below: we go down)
 const SLAB = 26;
+export const UP_SHOT_PX = Math.round(BULLET_H.up * FLOOR_PX);   // jump-shot height = lamp shade height
 const CAR_H = FLOOR_PX * 0.86;
 const FIG_SCALE = 0.82;
 
@@ -188,7 +189,7 @@ function drawEnemy(g, T, world, cam, e) {
 
 function drawBullet(g, T, world, cam, b) {
   if (silhouetteMode(T) && isFloorDark(world, b.floor)) return;   // in the dark only the muzzle flash shows
-  const y = screenY(cam, b.floor) - (b.high ? 141 : 92);
+  const y = screenY(cam, b.floor) - (b.up ? UP_SHOT_PX : b.high ? 141 : 92);
   g.fillStyle = b.owner === 'player' ? T.bullet.player : T.bullet.enemy;
   neon(g, T, g.fillStyle); g.fillRect(b.x - 13, y - 2.5, 26, 5); noNeon(g);
 }

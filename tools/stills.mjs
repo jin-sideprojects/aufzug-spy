@@ -31,6 +31,26 @@ const SHOTS = {
 };
 const LIST = [['dark', 'combat'], ['light', 'combat'], ['dark', 'call'], ['dark', 'refused'], ['dark', 'darkfloor'], ['light', 'call'], ['light', 'darkfloor']];
 const browser = await chromium.launch();
+// --round3: shots of the round-3 features (each names its stage and theme). Usage: --round3 [--only name]
+const ROUND3 = [
+  // jump-shot at lamp height: player on floor 13 of stage01, light at col 8
+  ['jumpshot', 'stage01', 'dark', `(r) => { r.stage((w) => { w.spawnT = 1e9; Object.assign(w.player, { floor: 13, x: 420, facing: 1, state: 'idle' }); w.prevCmd = 0; });
+    r.press(32, 1); r.press(0, 9); r.press(16, 1); r.press(0, 5); }`],
+];
+if (process.argv.includes('--round3')) {
+  const only = arg('--only', null);
+  for (const [name, stage, theme, fn] of ROUND3) {
+    if (only && !only.split(',').includes(name)) continue;
+    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+    await page.goto(`${URL_}/?record=1&stage=${stage}&theme=${theme}`);
+    await page.waitForFunction(() => window.__rec);
+    await page.evaluate(`(${fn})(window.__rec); window.__rec.settle(); window.__rec.draw();`);
+    const file = path.join(OUT, `r3_${name}_${theme}.png`);
+    await page.locator('#game').screenshot({ path: file });
+    await page.close(); console.log(file);
+  }
+  await browser.close(); process.exit(0);
+}
 // --themes: one still per stage theme (stage01 played by the bot to a fixed tick)
 if (process.argv.includes('--themes')) {
   for (const st of ['office', 'hotel', 'broadcast', 'bank', 'lab', 'hq']) {
