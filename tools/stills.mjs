@@ -59,7 +59,17 @@ const bombShots = (theme) => [
   ['bomb_hit', 'stage01', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 330, facing: 1, state: 'idle' }); w.prevCmd = 0; });
     r.press(2, 12); r.press(0, 10); }`],
 ];
-const ROUND3 = [...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light')];
+// round 4: mission chips (stage 08: seal 2 + time; one seal done) and the stage-06 transfer puzzle
+// (express B passes floors 4-5 — bars; cargo spur K serves 3-5; the player waits at transfer floor 3)
+const r4Shots = (theme) => [
+  ['missions', 'stage08', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 300, facing: 1, state: 'idle' });
+    const b = w.doors.find((d) => d.kind === 'blue'); b.sealed = true; }); r.press(0, 2); }`],
+  ['spur', 'stage06', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 4, x: 860, facing: -1, state: 'idle' });
+    Object.assign(w.elevators[2], { y: 6, vy: 0, doors: 'closed', parked: true }); Object.assign(w.elevators[3], { y: 3, vy: 0, doors: 'closed', parked: true });
+    w.player.floor = 3; w.player.x = 1000; }); r.press(0, 2); r.stage((w) => { w.player.floor = 4; }); }`],
+  ['exit_locked', 'stage02', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; w.docs.collected = w.docs.total; Object.assign(w.player, { floor: 0, x: 700, facing: 1, state: 'idle' }); }); r.press(0, 2); }`],
+];
+const ROUND3 = [...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light'), ...r4Shots('dark'), ...r4Shots('light')];
 if (process.argv.includes('--round3')) {
   const only = arg('--only', null);
   for (const [name, stage, theme, fn] of ROUND3) {
