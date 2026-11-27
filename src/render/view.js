@@ -15,6 +15,7 @@ import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
 import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
+import { exitOpen } from '../sim/missions.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
 // HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
@@ -28,6 +29,27 @@ function drawArmorHud(g, T, p) {
   let x = W / 2 - (tw + iw + gap) / 2;
   if (item) { drawShieldIcon(g, x + 20, 76, 15, T.armor.item, T.armor.mark); x += iw + gap; }
   if (timed && (p.armorT > ARMOR_BLINK_TICKS || Math.floor(p.armorT / 10) % 2 === 0)) { g.fillStyle = T.armor.hud; g.textAlign = 'left'; g.fillText(label, x, 80); }
+}
+
+// mission chips under the HUD bar: pending white, done green with ✓, failed red
+export function missionLabel(m) {
+  if (m.type === 'seal') return `${t('mission.seal')} ${m.progress}/${m.target ?? m.count}`;
+  if (m.type === 'hidden') return t('mission.hidden');
+  if (m.type === 'noHit') return m.allow === 0 ? t('mission.noHit') : `${t('mission.hits')} ${m.progress}/${m.allow}`;
+  return `${t('mission.time')} ${formatTime(m.seconds)}`;
+}
+function drawMissionChips(g, T, world) {
+  const ms = world.missions || [];
+  if (!ms.length) return;
+  rect(g, 0, 112, W, 46, T.mission.bar);
+  g.font = `900 30px ${T.font}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+  const labels = ms.map((m) => (m.state === 'done' ? `✓ ${missionLabel(m)}` : missionLabel(m)));
+  const widths = labels.map((l) => g.measureText(l).width), gap = 36, total = widths.reduce((a, b) => a + b, 0) + gap * (ms.length - 1);
+  let x = Math.max(16, (W - total) / 2);
+  ms.forEach((m, i) => {
+    g.fillStyle = m.state === 'done' ? T.mission.done : m.state === 'failed' ? T.mission.failed : T.mission.pending;
+    g.fillText(labels[i], x, 135); x += widths[i] + gap;
+  });
 }
 
 export const stageNumber = (id) => { const m = /^stage(\d+)$/.exec(id || ''); return m ? Number(m[1]) : null; };
@@ -90,7 +112,7 @@ function drawFloorBand(g, T, world, f, cam) {
     if (d.kind === 'red') drawFloppy(g, T, x + 38, yF - 150, 34);           // secret documents inside
   }
   if (b.exit.floor === f) {
-    const x = colX(b.exit.col) + COL_PX / 2, open = !world.docs || world.docs.collected >= world.docs.total;
+    const x = colX(b.exit.col) + COL_PX / 2, open = !world.docs || exitOpen(world);   // documents and missions
     const exitC = open ? T.exit.fill : T.exit.locked;
     neon(g, T, exitC); rect(g, x - 42, yF - 210, 84, 210, exitC); noNeon(g);
     g.fillStyle = exitC; g.font = `900 26px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -400,6 +422,7 @@ export function drawWorld(g, world, cam) {
   if (world.lives !== undefined) { g.textAlign = 'left'; g.fillText(`${t('hud.lives')} ${world.lives}`, 28, 80); }
   if (world.timeLeft !== undefined) { g.textAlign = 'right'; g.fillText(formatTime(world.timeLeft), W - 28, 80); }
   drawArmorHud(g, T, p);
+  drawMissionChips(g, T, world);
   g.restore();
 }
 
@@ -464,6 +487,8 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   }
   if (scene === 'clear') drawEscape(g, T, ms);
   line(t(scene === 'clear' ? 'clear.title' : 'fail.title'), GAME_H * 0.34, 84, scene === 'clear' ? T.banner.text : T.call.refused);
+  const failedM = scene === 'fail' && (world.missions || []).find((m) => m.state === 'failed');
+  if (failedM) line(`${t('mission.failed')} ${missionLabel(failedM)}`, GAME_H * 0.41, 40, T.call.refused);
   line(`${t('hud.score')} ${world.score}`, GAME_H * 0.48, 54, T.hud.text);
   if (scene === 'clear') line(`${t('result.timeLeft')} ${formatTime(world.timeLeft)}`, GAME_H * 0.56, 40, T.hud.text);
   const n = stageNumber(world.stageId);

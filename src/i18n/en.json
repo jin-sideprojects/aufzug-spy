@@ -52,5 +52,11 @@
   "clear.next": "Tap or press Space for the next stage",
   "clear.final": "All buildings cleared!",
   "hud.armor": "ARMOR",
-  "settings.sound": "Sound"
+  "settings.sound": "Sound",
+  "mission.seal": "SEAL",
+  "mission.hidden": "HIDDEN DOOR",
+  "mission.noHit": "NO HIT",
+  "mission.hits": "HITS",
+  "mission.time": "EXIT BY",
+  "mission.failed": "Objective failed:"
 }
