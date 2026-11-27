@@ -123,7 +123,7 @@ function drawMedalBadge(g, x, y, r, color) { g.fillStyle = color; g.beginPath();
 
 export function drawStageSelect(g, T, model) {
   const U = T.ui, L = STAGE_SELECT_LAYOUT;
-  g.fillStyle = T.banner.bg; g.fillRect(0, 0, 1080, 1920);
+  g.fillStyle = U.screen; g.fillRect(0, 0, 1080, 1920);                // opaque: covers the pad area too
   fitText(g, T, t('select.title'), 540, 140, 1000, 72, U.text);
   model.stages.forEach((s, i) => {
     const r = L.cards[i], sel = model.selected === s.n;
@@ -132,7 +132,7 @@ export function drawStageSelect(g, T, model) {
     g.strokeStyle = sel ? U.btnOnEdge : U.btnEdge; g.lineWidth = sel ? 6 : 3; g.stroke(); g.restore();
     g.fillStyle = stageAccent(s.theme); g.fillRect(r.x + 18, r.y + 26, 10, r.h - 52);          // building theme point colour
     fitText(g, T, String(s.n), r.x + 98, r.y + r.h / 2 - 10, 120, 110, s.locked ? U.dim : U.text);
-    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 170, r.y + 70, r.w - 200, 40, U.dim, 'left');
+    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 170, r.y + 70, r.w - 200 - (s.locked ? 110 : 0), 40, U.dim, 'left');   // stop before the padlock
     if (s.free) fitText(g, T, t('select.free'), r.x + 170, r.y + 122, r.w - 200, 30, U.edge, 'left');
     if (s.locked) {
       g.fillStyle = U.scrim; g.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);

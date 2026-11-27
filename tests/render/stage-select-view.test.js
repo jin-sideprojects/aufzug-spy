@@ -54,5 +54,11 @@ for (const theme of ['dark', 'light']) {
     expect(fills.filter((s) => s === T.ui.badgeOff).length).toBe(2 * 2);         // stages 2-3 (open, not cleared); locked ones show no badges
     expect(calls.filter((c) => c.op === 'stroke' && c.style === T.ui.btnOnEdge).length).toBe(1);
     for (const c of calls.filter((x) => x.op === 'fillText')) expect(c.args[3]).toBeLessThanOrEqual(1000);
+    // an opaque screen under everything (the pad area must not show through), and on locked cards the
+    // theme name stops before the padlock
+    expect(calls.find((c) => c.op === 'fillRect' && c.style === T.ui.screen).args).toEqual([0, 0, 1080, 1920]);
+    const { cards } = STAGE_SELECT_LAYOUT;
+    const hq = calls.find((c) => c.op === 'fillText' && c.args[0] === t('stagetheme.hq'));
+    expect(hq.args[1] + hq.args[3]).toBeLessThanOrEqual(cards[9].x + cards[9].w - 80 - 30);
   });
 }

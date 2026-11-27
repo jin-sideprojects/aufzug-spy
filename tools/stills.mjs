@@ -72,6 +72,35 @@ const r4Shots = (theme) => [
 // stage01 first-run hints: floor 13, standing at shaft A's doorway (call ▲▼, lamp jump-shot, bomb jump)
 const hintShots = (theme) => [['hints', 'stage01', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 290, facing: 1, state: 'idle' }); }); r.press(0, 2); }`]];
 const ROUND3 = [...hintShots('dark'), ...hintShots('light'), ...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light'), ...r4Shots('dark'), ...r4Shots('light')];
+// --ui: menu/overlay screens drawn from view models over a stage01 frame (pause button + overlay,
+// stage select, leaderboard, a ghost beside the hero). The page's own modules are imported, so these
+// are the real drawing functions; the canvas keeps the logical 1080×1920 transform after __rec.draw().
+if (process.argv.includes('--ui')) {
+  const SHOTS_UI = {
+    pause: `async () => { const ui = await import('/src/render/ui.js'), th = await import('/src/render/theme.js'), g = document.getElementById('game').getContext('2d');
+      ui.drawPauseButton(g, th.getTheme(), true); ui.drawPauseOverlay(g, th.getTheme(), { stage: 1, selected: 'resume' }); }`,
+    pausebtn: `async () => { const ui = await import('/src/render/ui.js'), th = await import('/src/render/theme.js'), g = document.getElementById('game').getContext('2d');
+      ui.drawPauseButton(g, th.getTheme(), false); }`,
+    select: `async () => { const ui = await import('/src/render/ui.js'), th = await import('/src/render/theme.js'), g = document.getElementById('game').getContext('2d');
+      ui.drawStageSelect(g, th.getTheme(), ui.stageSelectModel({ cleared: [1, 2], missions: [1] }, { unlocked: false, selected: 3, daily: { date: '2026-11-27', best: 83 } })); }`,
+    board: `async () => { const ui = await import('/src/render/ui.js'), th = await import('/src/render/theme.js'), g = document.getElementById('game').getContext('2d');
+      const names = ['Nightjar', 'K. Okafor', 'Lumi', 'agent_47b', 'Ссср-Борис', 'Mia', 'Tanaka', 'Bundesgeheimdienst-Praktikant', 'Zed', 'Q'];
+      ui.drawLeaderboard(g, th.getTheme(), { date: '2026-11-27', rows: [...names.map((n, i) => ({ rank: i + 1, name: n, time: 58 + i * 4 })), { rank: 17, name: 'YOU-jin', time: 101, me: true }] }); }`,
+    ghost: `async () => { const sm = await import('/src/render/stickman.js'), g = document.getElementById('game').getContext('2d');
+      sm.drawStickman(g, { action: 'walk', phase: 0.35, facing: 1 }, { x: 200, y: 633, scale: 0.82, role: 'ghost' }); }`,
+  };
+  for (const theme of ['dark', 'light']) for (const [name, fn] of Object.entries(SHOTS_UI)) {
+    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+    await page.goto(`${URL_}/?record=1&stage=stage01&theme=${theme}`);
+    await page.waitForFunction(() => window.__rec);
+    await page.evaluate(() => { window.__rec.stage((w) => { w.spawnT = 1e9; w.player.x = 300; }); window.__rec.settle(); window.__rec.draw(); });
+    await page.evaluate(`(async () => { (await import('/src/render/theme.js')).setTheme('${theme}'); await (${fn})(); })()`);   // the page's theme module instance may differ
+    const file = path.join(OUT, `ui_${name}_${theme}.png`);
+    await page.locator('#game').screenshot({ path: file });
+    await page.close(); console.log(file);
+  }
+  await browser.close(); process.exit(0);
+}
 if (process.argv.includes('--round3')) {
   const only = arg('--only', null);
   for (const [name, stage, theme, fn] of ROUND3) {
