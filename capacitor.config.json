@@ -1,0 +1,6 @@
+{
+  "appId": "com.jinsideprojects.aufzugspy",
+  "appName": "Stickman Elevator Spy",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#03040a" }
+}

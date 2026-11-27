@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도.
-- 테스트 **246개 통과**(`npm test`, 30개 파일). 마지막 기능 커밋 `ac871a2`(이 파일을 추가한 커밋이 그다음).
+- 테스트 **261개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -65,8 +65,17 @@ tools/          botrun, record, stills
 - 실제 게임패드·기울기 센서 미검증(이 PC의 브라우저는 센서 권한 "denied", 설정 화면에 안내 표시).
 - 터치 RUN 버튼 없음(스펙상 달리기는 기울기로만). 틱 사이 보간 없음(120Hz 화면에서 약간 끊김 가능).
 
+## Android (2차 진행 중, 계획: docs/superpowers/plans/2026-11-27-android-packaging.md)
+- Capacitor 8.6.3, appId `com.jinsideprojects.aufzugspy`, webDir `dist`, `android/` 생성됨, 세로 고정.
+- **빌드용 SDK: `D:AndroidSdk`**(platforms 36·37.0, build-tools 35·36·37, cmdline-tools). `android/local.properties`(git 제외)는 `sdk.dir=D:/Android/Sdk` — 역슬래시 하나면 이스케이프돼서 빌드가 깨진다.
+- **JDK 21 필요**(Capacitor 8): `D:AndroidJdk	emurin-21jdk-21.0.12.1+1`. PATH의 Java 17로는 안 됨.
+- 빌드: `powershell -File tools/android-build.ps1`(이 셸에만 JAVA_HOME/ANDROID_HOME 설정) → `android/app/build/outputs/apk/debug/app-debug.apk`(약 4.2MB, 디버그 서명). 웹 코드를 바꾸면 `npm run build && npx cap sync android` 후 다시 빌드.
+- 기기 연결용 adb: `C:Usershissh.bubblewrapandroid_sdkplatform-toolsadb.exe`(무선 디버깅). Bubblewrap SDK는 platforms 36 / build-tools 35.0.0·36.1.0도 있음.
+- Android Studio는 설치돼 있지만 그 설정의 SDK 경로(`%LOCALAPPDATA%AndroidSdk`)는 비어 있음 → Studio에서 열 때 Settings > Android SDK 위치를 `D:AndroidSdk`로 지정.
+- 아직 안 한 것: 태블릿 설치·실행(연결 대기), 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
+
 ## 다음 할 일: 2차 계획 — Capacitor Android 포장 + 태블릿 실기 테스트
-1. `docs/superpowers/plans/`에 2차 계획 작성(superpowers:writing-plans). Capacitor 버전과 JDK 요구 확인(이 PC: OpenJDK 17 있음, JAVA_HOME 미설정).
-2. **Android SDK/adb가 이 PC에 없음** → 사용자가 Android Studio 설치. USB 디버깅 켠 태블릿 필요(사용자 준비).
+1. 태블릿을 무선 디버깅으로 연결(`adb devices`에 `device`) → `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` → 실행·`adb logcat` 확인.
+2. 실기 체크리스트(계획 Task 5) 결과를 반영.
 3. 실기에서 확인: 터치 지연·멀티터치, 60fps 유지, safe-area, 기울기 권한(WebView), 게임패드 인식, 백그라운드 복귀 시 일시정지.
 4. 이후: 3차(스테이지 2~10, 소리), 4차(고스트·데일리), 5차(다국어·결제·스토어) — 스펙 11장 순서.
