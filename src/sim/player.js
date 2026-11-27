@@ -3,7 +3,7 @@
 // doors not closed is boarded on entry; any other car blocks like a wall.
 import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW, CALL_RANGE_PX } from './constants.js';
 import { BTN, has, dirX, dirY } from './input.js';
-import { alignedFloor, requestCall } from './elevator.js';
+import { alignedFloor, requestCall, refuseCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
 import { fireBullet } from './combat.js';
 import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX, RUN_FACTOR } from './constants.js';
@@ -64,7 +64,8 @@ function walkTo(world, p, nx) {
 // index of a callable (non-auto) shaft whose doorway the player stands in front of, or -1
 function callableShaftAt(world, p) {
   if (!Number.isInteger(p.floor)) return -1;
-  return world.building.shafts.findIndex((s) => s.kind !== 'auto' && Math.abs(p.x - shaftCenter(s)) <= HALF_ZONE + CALL_RANGE_PX);
+  return world.building.shafts.findIndex((s) => s.kind !== 'auto' && p.floor >= s.minFloor && p.floor <= s.maxFloor
+    && Math.abs(p.x - shaftCenter(s)) <= HALF_ZONE + CALL_RANGE_PX);
 }
 
 // FIRE (held = auto-fire every PLAYER_FIRE_COOLDOWN). Low shot while ducking. From a car only with doors open.
@@ -101,7 +102,8 @@ function stepPlayerMove(world, p, cmd) {
   const pressedUpDown = (cmd & (BTN.UP | BTN.DOWN)) & ~world.prevCmd;
   if (callIdx >= 0 && pressedUpDown) {
     const shaft = world.building.shafts[callIdx];
-    const r = requestCall(world.elevators[callIdx], p.floor);
+    const inColumn = Math.abs(p.x - shaftCenter(shaft)) < HALF_ZONE;          // standing in the shaft: a call would crush you
+    const r = inColumn ? refuseCall(world.elevators[callIdx], p.floor) : requestCall(world.elevators[callIdx], p.floor, shaft);
     if (r === 'accepted' || r === 'opened') world.events.push({ type: 'call', shaftId: shaft.id, floor: p.floor });
     if (r === 'refused') world.events.push({ type: 'callRefused', shaftId: shaft.id, floor: p.floor });
   }

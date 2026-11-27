@@ -41,5 +41,6 @@
   "settings.sensitivity": "Tilt sensitivity",
   "settings.calibrate": "Hold the device level, tap to set",
   "settings.back": "Back",
-  "settings.tiltDenied": "Motion sensor not available or not allowed"
+  "settings.tiltDenied": "Motion sensor not available or not allowed",
+  "tune.stopAssist": "Stop assist (floors)"
 }

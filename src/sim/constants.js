@@ -33,6 +33,10 @@ export const CALL_REFUSE_TICKS = 45;    // red lamp blink when a call is refused
 export const CALL_RANGE_PX = 60;        // "just in front of the shaft": up to this far outside the doorway
 TUNING.CALL_SPEED = CALL_SPEED;
 
+// ---- stop assist (final review) ----
+export const STOP_ASSIST = 0.32;        // floors: releasing ▲/▼ this close before a floor brakes exactly onto it
+TUNING.STOP_ASSIST = STOP_ASSIST;
+
 // ---- documents & escape (Task 6) ----
 export const DOOR_ENTER_TICKS = 30;     // time spent inside a red door grabbing the documents
 export const DOOR_REACH_PX = 30;        // stand within this of a door's centre to enter it

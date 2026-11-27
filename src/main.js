@@ -7,6 +7,7 @@ import proto from '../stages/proto.json';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
 import { createScenes } from './game/scenes.js';
+import { createPointerRouter } from './game/pointerRouter.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createTouchPad } from './input/touch.js';
 import { createViewport, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
@@ -41,10 +42,12 @@ else startGame();
 
 function startGame() {
   const g = canvas.getContext('2d');
-  let world, cam;
+  let world, cam, touch = null, inputCmd = null;
   const newRun = () => { world = createWorld(stageDef, seed); cam = createCamera(world); };
   newRun();
-  const scenes = createScenes({ onEnter: (name) => { if (name === 'play') newRun(); } });
+  // every scene change releases held buttons; a new run starts with the currently held buttons as
+  // 'already pressed' so the Space/A that started the game does not also jump
+  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
   let vp, dpr;
   const fit = () => {
     dpr = window.devicePixelRatio || 1;
@@ -56,12 +59,12 @@ function startGame() {
   window.addEventListener('resize', fit);
 
   const keyboard = createKeyboard(window);
-  const touch = createTouchPad(BUTTON_LAYOUT);
+  touch = createTouchPad(BUTTON_LAYOUT);
   const gamepad = createGamepad(() => navigator.getGamepads?.() ?? []);
   const tilt = createTilt({ sensitivity: settings.tiltSensitivity, level: settings.tiltLevel ?? 0 });
   tilt.enabled = !!settings.tilt;
   window.addEventListener('deviceorientation', (e) => tilt.onOrientation(e.gamma));
-  const inputCmd = () => keyboard.cmd() | touch.cmd() | gamepad.cmd() | tilt.cmd();
+  inputCmd = () => keyboard.cmd() | touch.cmd() | gamepad.cmd() | tilt.cmd();
   const settingsAction = async (action) => {
     if (action === 'back') { scenes.go('title'); return; }
     if (action === 'calibrate') { tilt.calibrate(); settings = { ...settings, tiltLevel: tilt.level }; save(settings); return; }
@@ -76,7 +79,10 @@ function startGame() {
     if (action === 'theme') chooseTheme(settings.theme); else save(settings);
   };
   // title → play, clear/fail → title
-  const advance = () => { if (scenes.current === 'title') scenes.go('play'); else if (scenes.current !== 'play') scenes.go('title'); };
+  const advance = () => {
+    if (!scenes.canAdvance()) return;
+    if (scenes.current === 'title') scenes.go('play'); else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
+  };
   if (params.has('play') || params.has('record')) scenes.go('play');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
@@ -85,18 +91,17 @@ function startGame() {
     else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) advance();
   });
 
+  const menuTap = (x, y) => {
+    if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) settingsAction(a); return; }
+    if (scenes.current === 'title' && inEntry(x, y)) { scenes.go('settings'); return; }
+    advance();
+  };
+  const route = createPointerRouter({ scenes, touch, onMenuDown: menuTap });
   const toPad = (type) => (e) => {
     e.preventDefault();
-    if (scenes.current !== 'play') {                                          // menus
-      if (type !== 'down') return;
-      const l = vp.toLogical(e.clientX, e.clientY);
-      if (scenes.current === 'settings') { const a = settingsHit(l.x, l.y); if (a) settingsAction(a); return; }
-      if (scenes.current === 'title' && inEntry(l.x, l.y)) { scenes.go('settings'); return; }
-      advance(); return;
-    }
-    if (type === 'down') canvas.setPointerCapture?.(e.pointerId);
+    if (type === 'down' && scenes.current === 'play') canvas.setPointerCapture?.(e.pointerId);
     const l = vp.toLogical(e.clientX, e.clientY);
-    touch.onPointer(type, e.pointerId, l.x, l.y);
+    route(type, e.pointerId, l.x, l.y);
   };
   canvas.addEventListener('pointerdown', toPad('down'));
   canvas.addEventListener('pointermove', toPad('move'));

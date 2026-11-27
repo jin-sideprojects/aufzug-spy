@@ -48,7 +48,8 @@ function drawFloorBand(g, T, world, f, cam) {
   rect(g, 0, yC, W, yF - yC, f % 2 ? T.wallA : T.wallB);
   rect(g, 0, yF - 70, W, 70, T.trim);
   neon(g, T, T.trimLine); rect(g, 0, yF - 72, W, 3, T.trimLine); noNeon(g);
-  for (const s of b.shafts) {                       // open shaft behind the corridor
+  const shaftsHere = b.shafts.filter((s) => f >= s.minFloor && f <= s.maxFloor);
+  for (const s of shaftsHere) {                     // open shaft behind the corridor (only where it runs)
     rect(g, colX(s.col) + 2, yC, COL_PX - 4, yF - yC, T.shaft);
     rect(g, colX(s.col) + 22, yC, 3, yF - yC, T.cable); rect(g, colX(s.col) + COL_PX - 25, yC, 3, yF - yC, T.cable);
   }
@@ -73,7 +74,7 @@ function drawFloorBand(g, T, world, f, cam) {
   for (const l of (world.lights || b.lights).filter((l) => l.floor === f)) drawLight(g, T, l, yC, yF);
   rect(g, 0, yF, W, SLAB, T.slab);
   neon(g, T, T.slabTop); rect(g, 0, yF, W, 4, T.slabTop); noNeon(g);
-  for (const s of b.shafts) rect(g, colX(s.col) + 2, yF + 8, COL_PX - 4, SLAB - 12, T.shaft); // grated threshold over the shaft
+  for (const s of shaftsHere) rect(g, colX(s.col) + 2, yF + 8, COL_PX - 4, SLAB - 12, T.shaft); // grated threshold over the shaft
   g.fillStyle = T.floorNum; g.font = `900 34px ${T.font}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   g.fillText(String(f), 12, yF - 14);
 }

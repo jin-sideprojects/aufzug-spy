@@ -6,7 +6,7 @@ const DT = 1 / TICK_HZ;
 
 export function createElevator(shaft) {
   return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
-    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1 };
+    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null };
 }
 
 const nearest = (y) => Math.round(y);
@@ -55,14 +55,37 @@ function stepCalled(el) {
   if (dir === 0 || (target - el.y) * dir <= 1e-9) { el.y = target; arrive(el); el.call = null; el.holdT = 0; }
 }
 
+// Stop assist: on release, if a floor lies within STOP_ASSIST ahead of the car (and inside the shaft),
+// brake exactly onto it instead of stopping wherever the brake ends. Further away: plain braking.
+function chooseAssist(el, shaft) {
+  const dir = Math.sign(el.vy), y = el.y;
+  const ahead = dir > 0 ? Math.floor(y + 1e-9) + 1 : Math.ceil(y - 1e-9) - 1;
+  const near = Math.abs(y - Math.round(y)) <= 1e-9 ? null : ahead;
+  if (near === null || near < shaft.minFloor || near > shaft.maxFloor) return null;
+  return Math.abs(near - y) <= TUNING.STOP_ASSIST ? near : null;
+}
+
+function stepAssist(el) {
+  const dist = el.assist - el.y, dir = Math.sign(el.vy);
+  if (dir === 0 || Math.sign(dist) !== dir || Math.abs(dist) < 1e-6) { el.y = el.assist; el.assist = null; arrive(el); return; }
+  const a = (el.vy * el.vy) / (2 * Math.abs(dist));
+  const v = el.vy - dir * a * DT;
+  el.vy = Math.sign(v) === dir && Math.abs(v) > 1e-6 ? v : 0;   // float residue counts as stopped
+  el.y += el.vy * DT;
+  if (el.vy === 0 || (el.assist - el.y) * dir <= 1e-6) { el.y = el.assist; el.assist = null; arrive(el); }
+}
+
 function stepManual(el, drive, shaft) {
   if (el.call) { stepCalled(el); return; }
-  if (drive !== 0) el.parked = false;
+  if (drive !== 0) { el.parked = false; el.assist = null; }
+  if (drive === 0 && el.vy !== 0 && el.assist === null) el.assist = chooseAssist(el, shaft) ?? -1;
+  if (drive === 0 && el.assist !== null && el.assist >= 0) { stepAssist(el); return; }
   if (drive === 0 && el.vy === 0) { if (within(el.y) && !el.parked) arrive(el); return; }
   el.vy = approach(el.vy, drive * TUNING.ELEV_SPEED[el.kind]);
   el.y += el.vy * DT;
   if (el.y >= shaft.maxFloor) { el.y = shaft.maxFloor; el.vy = 0; }
   if (el.y <= shaft.minFloor) { el.y = shaft.minFloor; el.vy = 0; }
+  if (el.vy === 0) el.assist = null;
   if (drive === 0 && el.vy === 0 && within(el.y)) arrive(el);
 }
 
@@ -91,9 +114,12 @@ export function stepElevator(el, drive, shaft) {
 }
 
 // A player at the doorway on `floor` presses ▲/▼. Returns 'ignored' | 'refused' | 'already' | 'opened' | 'accepted'.
-export function requestCall(el, floor) {
+export function refuseCall(el, floor) { el.refuseT = CALL_REFUSE_TICKS; el.refuseFloor = floor; return 'refused'; }
+
+export function requestCall(el, floor, shaft) {
   if (el.kind === 'auto') return 'ignored';
-  const refuse = () => { el.refuseT = CALL_REFUSE_TICKS; el.refuseFloor = floor; return 'refused'; };
+  if (shaft && (floor < shaft.minFloor || floor > shaft.maxFloor)) return 'ignored';   // the shaft does not reach this floor
+  const refuse = () => refuseCall(el, floor);
   if (el.rider !== null) return refuse();
   if (el.call) return el.call.floor === floor ? 'already' : refuse();
   if (alignedFloor(el) === floor) {

@@ -1,9 +1,12 @@
 // Screen flow: title → play → clear | fail → title, title ⇄ settings. Win/lose is decided by the world only.
+// Result screens ignore "advance" for MENU_LOCK_MS so a tap or key held at the moment of
+// escape/death cannot skip the score.
 const NEXT = { title: ['play', 'settings'], settings: ['title'], play: [], clear: ['title'], fail: ['title'] };
+export const MENU_LOCK_MS = 600;
 
-export function createScenes({ onEnter } = {}) {
-  let current = 'title';
-  const enter = (name) => { current = name; onEnter?.(name); };
+export function createScenes({ onEnter, now = () => (typeof performance !== 'undefined' ? performance.now() : 0) } = {}) {
+  let current = 'title', enteredAt = now();
+  const enter = (name) => { current = name; enteredAt = now(); onEnter?.(name); };
   return {
     get current() { return current; },
     go(name) {
@@ -15,5 +18,6 @@ export function createScenes({ onEnter } = {}) {
       if (world.status === 'won') enter('clear');
       else if (world.status === 'lost') enter('fail');
     },
+    canAdvance() { return !(current === 'clear' || current === 'fail') || now() - enteredAt >= MENU_LOCK_MS; },
   };
 }
