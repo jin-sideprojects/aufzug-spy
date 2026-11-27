@@ -11,6 +11,7 @@ import { getTheme } from './theme.js';
 import { createShatter } from './shatter.js';
 import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
+import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 
 export const GAME_H = CONTROLS_TOP;        // 1440: game area height
 const W = COLS * COL_PX;                   // 1080
@@ -137,6 +138,7 @@ function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, 
 }
 
 function playerAction(p) {
+  if (p.state === 'walk' && p.running && !(p.shootT > 0)) return 'run';
   if (p.shootT > 0 && p.state !== 'jump' && p.state !== 'ride') return p.state === 'duck' ? 'shootLow' : 'shoot';
   return p.state;
 }
@@ -239,7 +241,14 @@ export function drawActor(g, world, cam, a) {
 export const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // title / clear / fail overlays on top of the game area (play draws nothing)
-export function drawScene(g, scene, world) {
+function button(g, T, r, label, size = 40) {
+  g.fillStyle = T.controls.fill; g.fillRect(r.x, r.y, r.w, r.h);
+  g.strokeStyle = T.controls.stroke; g.lineWidth = 4; g.strokeRect(r.x, r.y, r.w, r.h);
+  g.fillStyle = T.hud.text; g.font = `900 ${size}px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
+}
+
+export function drawScene(g, scene, world, settings = {}) {
   if (scene === 'play') return;
   const T = getTheme();
   rect(g, 0, 0, W, GAME_H, T.banner.bg);
@@ -247,6 +256,19 @@ export function drawScene(g, scene, world) {
   if (scene === 'title') {
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
+    button(g, T, SETTINGS_ENTRY, t('title.settings'));
+    return;
+  }
+  if (scene === 'settings') {
+    const L = SETTINGS_LAYOUT;
+    line(t('settings.title'), 230, 72, T.banner.text);
+    button(g, T, L.tiltToggle, `${t('settings.tilt')}: ${t(settings.tilt ? 'settings.on' : 'settings.off')}`);
+    if (settings.tiltDenied) line(t('settings.tiltDenied'), L.tiltToggle.y + L.tiltToggle.h + 30, 30, T.call.refused);
+    line(`${t('settings.sensitivity')} ×${settings.tiltSensitivity ?? 1}`, L.sensDown.y + L.sensDown.h / 2, 36, T.hud.text);
+    button(g, T, L.sensDown, '−', 64); button(g, T, L.sensUp, '+', 64);
+    button(g, T, L.calibrate, t('settings.calibrate'), 34);
+    button(g, T, L.theme, `${t('settings.theme')}: ${t(`theme.${settings.theme === 'light' ? 'light' : 'dark'}`)}`);
+    button(g, T, L.back, t('settings.back'));
     return;
   }
   line(t(scene === 'clear' ? 'clear.title' : 'fail.title'), GAME_H * 0.34, 84, scene === 'clear' ? T.banner.text : T.call.refused);

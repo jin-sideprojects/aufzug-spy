@@ -1,5 +1,5 @@
-// Screen flow: title → play → clear | fail → title. Win/lose is decided by the world only.
-const NEXT = { title: ['play'], play: [], clear: ['title'], fail: ['title'] };
+// Screen flow: title → play → clear | fail → title, title ⇄ settings. Win/lose is decided by the world only.
+const NEXT = { title: ['play', 'settings'], settings: ['title'], play: [], clear: ['title'], fail: ['title'] };
 
 export function createScenes({ onEnter } = {}) {
   let current = 'title';

@@ -20,7 +20,7 @@ export const LATE_BOARD_WINDOW = 0.25;  // last 25% of the closing doors = timin
 export const JUMP_TICKS = 36;
 export const JUMP_HEIGHT_PX = 110;
 export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
-export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, door: 1, dead: 1 }; // one rig loop
+export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, door: 1, dead: 1, run: 0.55 }; // one rig loop
 
 // Live-tunable copy of the elevator feel numbers. The sim reads ONLY this object.
 // Dev panel (?tune=1) edits it; changing it mid-run breaks replay determinism (dev only).
@@ -73,3 +73,6 @@ export const LIVES = 3;
 export const STAGE_SECONDS = 300;       // clock for the time bonus (no fail when it runs out)
 export const SCORE = { doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10 };
 export const RESPAWN_OFFSET_PX = 5;     // respawn just outside the doorway of the last boarded shaft
+
+// ---- running (Task 10) ----
+export const RUN_FACTOR = 1.6;          // BTN.RUN while walking: WALK_SPEED * RUN_FACTOR

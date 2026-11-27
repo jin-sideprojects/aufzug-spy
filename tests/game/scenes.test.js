@@ -30,3 +30,10 @@ test('scenes: 바뀔 때 onEnter가 불린다(새 판 시작 등)', () => {
   s.go('play'); s.update({ status: 'won' }); s.go('title');
   expect(seen).toEqual(['play', 'clear', 'title']);
 });
+
+test('scenes: title → settings → title', () => {
+  const s = createScenes();
+  s.go('settings'); expect(s.current).toBe('settings');
+  expect(() => s.go('play')).toThrow();
+  s.go('title'); expect(s.current).toBe('title');
+});

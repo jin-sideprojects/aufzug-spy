@@ -18,16 +18,21 @@ import { createDemoPolicy } from './dev/demo.js';
 import { createBot } from './dev/bot.js';
 import { getTheme, setTheme, otherTheme, resolveThemeName } from './render/theme.js';
 import { loadSettings, saveSettings } from './game/settings.js';
+import { createGamepad } from './input/gamepad.js';
+import { createTilt } from './input/tilt.js';
+import { DEFAULT_SETTINGS, settingsHit, inEntry, applySettingsAction } from './game/settingsScreen.js';
 
 const STAGES = { stage01, proto };
 const params = new URLSearchParams(location.search);
 const stageDef = STAGES[params.get('stage')] || stage01;
 const seed = Number(params.get('seed') || 1);
 const canvas = document.getElementById('game');
-const settings = loadSettings();
+let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
+// tiltDenied is screen state only, never stored
+const save = (s) => { const { tiltDenied, ...keep } = s; saveSettings(keep); };
 setTheme(resolveThemeName(location.search, settings));
-// Settings: T toggles the theme and remembers it (a settings screen comes with Task 10).
-export function chooseTheme(name) { setTheme(name); settings.theme = getTheme().name; saveSettings(settings); document.body.style.background = getTheme().letterbox; }
+// T toggles the theme and remembers it (also on the settings screen).
+export function chooseTheme(name) { setTheme(name); settings = { ...settings, theme: getTheme().name }; save(settings); document.body.style.background = getTheme().letterbox; }
 document.body.style.background = getTheme().letterbox;
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyT') chooseTheme(otherTheme()); });
 
@@ -52,17 +57,43 @@ function startGame() {
 
   const keyboard = createKeyboard(window);
   const touch = createTouchPad(BUTTON_LAYOUT);
+  const gamepad = createGamepad(() => navigator.getGamepads?.() ?? []);
+  const tilt = createTilt({ sensitivity: settings.tiltSensitivity, level: settings.tiltLevel ?? 0 });
+  tilt.enabled = !!settings.tilt;
+  window.addEventListener('deviceorientation', (e) => tilt.onOrientation(e.gamma));
+  const inputCmd = () => keyboard.cmd() | touch.cmd() | gamepad.cmd() | tilt.cmd();
+  const settingsAction = async (action) => {
+    if (action === 'back') { scenes.go('title'); return; }
+    if (action === 'calibrate') { tilt.calibrate(); settings = { ...settings, tiltLevel: tilt.level }; save(settings); return; }
+    if (action === 'tiltToggle' && !settings.tilt && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      let ok = false;
+      try { ok = (await DeviceOrientationEvent.requestPermission()) === 'granted'; } catch { ok = false; }   // newer Chrome / iOS ask first
+      if (!ok) { settings = { ...settings, tiltDenied: true }; return; }      // shown on the settings screen, not saved
+      settings = { ...settings, tiltDenied: false };
+    }
+    settings = applySettingsAction(settings, action);
+    tilt.enabled = settings.tilt; tilt.setSensitivity(settings.tiltSensitivity);
+    if (action === 'theme') chooseTheme(settings.theme); else save(settings);
+  };
   // title → play, clear/fail → title
   const advance = () => { if (scenes.current === 'title') scenes.go('play'); else if (scenes.current !== 'play') scenes.go('title'); };
   if (params.has('play') || params.has('record')) scenes.go('play');
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
-    if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && !e.repeat) advance();
+    if (e.code === 'KeyS' && scenes.current === 'title') scenes.go('settings');
+    else if (e.code === 'Escape' && scenes.current === 'settings') scenes.go('title');
+    else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) advance();
   });
 
   const toPad = (type) => (e) => {
     e.preventDefault();
-    if (scenes.current !== 'play') { if (type === 'down') advance(); return; }   // menus: any tap advances
+    if (scenes.current !== 'play') {                                          // menus
+      if (type !== 'down') return;
+      const l = vp.toLogical(e.clientX, e.clientY);
+      if (scenes.current === 'settings') { const a = settingsHit(l.x, l.y); if (a) settingsAction(a); return; }
+      if (scenes.current === 'title' && inEntry(l.x, l.y)) { scenes.go('settings'); return; }
+      advance(); return;
+    }
     if (type === 'down') canvas.setPointerCapture?.(e.pointerId);
     const l = vp.toLogical(e.clientX, e.clientY);
     touch.onPointer(type, e.pointerId, l.x, l.y);
@@ -85,19 +116,21 @@ function startGame() {
     drawWorld(g, world, cam);
     extra?.();
     drawControls(g, BUTTON_LAYOUT, pressed);
-    drawScene(g, scenes.current, world);
+    drawScene(g, scenes.current, world, settings);
     g.restore();
   };
 
   if (params.has('record')) { exposeRecorder(); return; }
 
-  let lastDraw = null;
+  let lastDraw = null, lastPad = 0;
   const loop = createLoop({
-    onTick: () => { if (scenes.current !== 'play') return; step(world, keyboard.cmd() | touch.cmd()); scenes.update(world); },
+    onTick: () => { if (scenes.current !== 'play') return; step(world, inputCmd()); scenes.update(world); },
     onDraw: () => {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
-      paint((name) => touch.pressed(name));
+      const pad = gamepad.cmd(), padPress = pad & ~lastPad & (BTN.JUMP | BTN.FIRE); lastPad = pad;   // gamepad A/B also confirms menus
+      if (padPress && scenes.current !== 'play' && scenes.current !== 'settings') advance();
+      paint((name) => touch.pressed(name) || (pad & BTN[name]) !== 0);
       panel?.readout(world);
     },
   });

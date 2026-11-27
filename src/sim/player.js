@@ -6,21 +6,22 @@ import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
 import { fireBullet } from './combat.js';
-import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX } from './constants.js';
+import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX, RUN_FACTOR } from './constants.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0 };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false };
 }
 
 export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
 
 function advanceAnim(p) {
   if (p.state === 'jump') { p.animPhase = p.jumpT / JUMP_TICKS; return; }
-  p.animPhase = (p.animPhase + 1 / (ANIM_SECONDS[p.state] * TICK_HZ)) % 1;
+  const sec = p.state === 'walk' && p.running ? ANIM_SECONDS.run : ANIM_SECONDS[p.state];
+  p.animPhase = (p.animPhase + 1 / (sec * TICK_HZ)) % 1;
 }
 
 function board(world, p, el, shaft) {
@@ -115,7 +116,8 @@ function stepPlayerMove(world, p, cmd) {
   } else {
     p.state = dx ? 'walk' : 'idle';
   }
-  p.vx = p.state === 'duck' ? 0 : dx * WALK_SPEED;
+  p.running = p.state === 'walk' && has(cmd, BTN.RUN);
+  p.vx = p.state === 'duck' ? 0 : dx * WALK_SPEED * (has(cmd, BTN.RUN) ? RUN_FACTOR : 1);
   if (p.vx) walkTo(world, p, p.x + p.vx / TICK_HZ);
   advanceAnim(p);
 }

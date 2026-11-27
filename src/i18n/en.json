@@ -32,5 +32,14 @@
   "clear.title": "MISSION COMPLETE",
   "fail.title": "MISSION FAILED",
   "result.timeLeft": "TIME LEFT",
-  "result.again": "Tap or press Space"
+  "result.again": "Tap or press Space",
+  "title.settings": "Settings",
+  "settings.title": "SETTINGS",
+  "settings.tilt": "Tilt to walk",
+  "settings.on": "ON",
+  "settings.off": "OFF",
+  "settings.sensitivity": "Tilt sensitivity",
+  "settings.calibrate": "Hold the device level, tap to set",
+  "settings.back": "Back",
+  "settings.tiltDenied": "Motion sensor not available or not allowed"
 }

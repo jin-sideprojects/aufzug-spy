@@ -9,7 +9,7 @@ import { randomCmds, run } from './helpers.js';
 
 test('상수', () => { expect([TICK_HZ, FLOOR_PX, COL_PX, VISIBLE_FLOORS]).toEqual([60, 320, 90, 4.5]); });
 
-test('BTN 비트', () => { expect(BTN).toEqual({ LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, FIRE: 16, JUMP: 32 }); });
+test('BTN 비트 (Task 10에서 RUN 추가)', () => { expect(BTN).toEqual({ LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, FIRE: 16, JUMP: 32, RUN: 64 }); });
 
 test('createWorld: 시작 상태', () => {
   const w = createWorld(stage01, 5);
