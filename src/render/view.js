@@ -17,7 +17,7 @@ import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
-import { fitFont, drawButton } from './ui.js';
+import { fitFont, drawButton, drawHintBubble, HINT_BUBBLE } from './ui.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
 // HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
@@ -52,6 +52,25 @@ function drawMissionChips(g, T, world) {
     g.fillStyle = m.state === 'done' ? T.mission.done : m.state === 'failed' ? T.mission.failed : T.mission.pending;
     g.fillText(labels[i], x, 135); x += widths[i] + gap;
   });
+}
+
+// stage01 hints for the first HINT_TICKS: where to show which icon bubble (floor + x + px above the floor)
+export const HINT_TICKS = 90 * 60;
+export function hintSpots(world) {
+  const p = world.player, out = [];
+  if (world.stageId !== 'stage01' || world.tick >= HINT_TICKS || ['dead', 'door'].includes(p.state)) return out;
+  const f = Math.round(p.floor), clampX = (x) => Math.min(W - HINT_BUBBLE.w / 2, Math.max(HINT_BUBBLE.w / 2, x));
+  if (p.state !== 'ride') {
+    const near = world.building.shafts.map((s, i) => ({ s, el: world.elevators[i], d: Math.abs(p.x - (colX(s.col) + COL_PX / 2)) }))
+      .filter(({ s, el, d }) => s.kind !== 'auto' && servesFloor(s, f) && d <= 300 && !(Math.round(el.y) === f && el.vy === 0 && el.doors === 'open'))
+      .sort((a, b) => a.d - b.d)[0];
+    if (near) out.push({ kind: 'call', floor: f, x: clampX(colX(near.s.col) + COL_PX / 2 - 12), up: 236 });   // under the ceiling, clear of the call panel
+  }
+  const lamp = (world.lights || []).find((l) => l.floor === f && l.state === 'hanging' && Math.abs(colX(l.col) + COL_PX / 2 - p.x) <= 520);
+  if (lamp) { const lx = colX(lamp.col) + COL_PX / 2; out.push({ kind: 'lamp', floor: f, x: clampX(lx + (p.x < lx ? -120 : 120)), up: 236 }); }
+  const bomb = (world.bombs || []).find((b) => b.armed && b.floor === f && Math.abs(colX(b.col) + COL_PX / 2 - p.x) <= 420);
+  if (bomb) out.push({ kind: 'bomb', floor: f, x: clampX(colX(bomb.col) + COL_PX / 2), up: 112 });
+  return out;
 }
 
 export const stageNumber = (id) => { const m = /^stage(\d+)$/.exec(id || ''); return m ? Number(m[1]) : null; };
@@ -417,6 +436,7 @@ export function drawWorld(g, world, cam) {
   for (const bl of world.bullets || []) drawBullet(g, T, world, cam, bl);
   world.elevators.forEach((el, i) => drawCallPanel(g, T, cam, el, b.shafts[i]));
   for (const fl of world.flashes || []) drawFlash(g, T, cam, fl);
+  for (const h of hintSpots(world)) drawHintBubble(g, T, h.x, screenY(cam, h.floor) - h.up, h.kind, world.tick);
   // HUD
   rect(g, 0, 0, W, 112, T.hud.bar);
   g.fillStyle = T.hud.text; g.font = `900 38px ${T.font}`; g.textBaseline = 'middle';

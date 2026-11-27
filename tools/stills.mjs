@@ -69,7 +69,9 @@ const r4Shots = (theme) => [
     w.player.floor = 3; w.player.x = 1000; }); r.press(0, 2); r.stage((w) => { w.player.floor = 4; }); }`],
   ['exit_locked', 'stage02', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; w.docs.collected = w.docs.total; Object.assign(w.player, { floor: 0, x: 700, facing: 1, state: 'idle' }); }); r.press(0, 2); }`],
 ];
-const ROUND3 = [...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light'), ...r4Shots('dark'), ...r4Shots('light')];
+// stage01 first-run hints: floor 13, standing at shaft A's doorway (call ▲▼, lamp jump-shot, bomb jump)
+const hintShots = (theme) => [['hints', 'stage01', theme, `(r) => { r.stage((w) => { w.spawnT = 1e9; w.enemies = []; Object.assign(w.player, { floor: 13, x: 290, facing: 1, state: 'idle' }); }); r.press(0, 2); }`]];
+const ROUND3 = [...hintShots('dark'), ...hintShots('light'), ...shots3('dark'), ...shots3('light'), ...bombShots('dark'), ...bombShots('light'), ...r4Shots('dark'), ...r4Shots('light')];
 if (process.argv.includes('--round3')) {
   const only = arg('--only', null);
   for (const [name, stage, theme, fn] of ROUND3) {

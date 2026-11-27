@@ -162,3 +162,30 @@ function drawCalendarIcon(g, T, x, y) {
   g.fillStyle = T.ui.edge; g.fillRect(x - 34, y - 30, 68, 16);
   g.fillRect(x - 20, y - 42, 6, 18); g.fillRect(x + 14, y - 42, 6, 18);
 }
+
+// ---- first-stage hints ---------------------------------------------------------------------------
+// tiny icon bubbles (no words): ▲▼ = call the car; chevron + sight = jump-shoot the lamp; arc over a
+// bomb = jump it. Pulse gently; positions come from view.hintSpots (render only).
+export const HINT_BUBBLE = { w: 120, h: 76 };
+export function drawHintBubble(g, T, x, y, kind, tick = 0) {
+  const H = T.hint, b = HINT_BUBBLE;
+  g.save();
+  g.globalAlpha *= 0.8 + 0.2 * Math.sin(tick / 12);
+  roundRect(g, x - b.w / 2, y - b.h / 2, b.w, b.h, 18); g.fillStyle = H.bubble; g.fill();
+  glow(g, T, H.edge); g.strokeStyle = H.edge; g.lineWidth = 3; g.stroke();
+  g.shadowBlur = 0;
+  g.fillStyle = H.icon; g.strokeStyle = H.icon; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
+  const tri = (pts) => { g.beginPath(); g.moveTo(pts[0], pts[1]); g.lineTo(pts[2], pts[3]); g.lineTo(pts[4], pts[5]); g.closePath(); g.fill(); };
+  if (kind === 'call') {
+    tri([x, y - 30, x - 16, y - 6, x + 16, y - 6]); tri([x, y + 30, x - 16, y + 6, x + 16, y + 6]);
+  } else if (kind === 'lamp') {
+    g.beginPath(); g.moveTo(x - 46, y + 18); g.lineTo(x - 30, y + 2); g.lineTo(x - 14, y + 18); g.stroke();      // jump
+    g.beginPath(); g.arc(x + 26, y, 18, 0, Math.PI * 2); g.stroke();                                              // sight
+    g.beginPath(); g.moveTo(x + 26, y - 26); g.lineTo(x + 26, y + 26); g.moveTo(x, y); g.lineTo(x + 52, y); g.stroke();
+  } else if (kind === 'bomb') {
+    g.beginPath(); g.arc(x, y + 16, 13, 0, Math.PI * 2); g.fill();                                                // bomb
+    g.beginPath(); g.moveTo(x - 46, y + 22); g.quadraticCurveTo(x, y - 52, x + 46, y + 22); g.stroke();          // jump arc
+    tri([x + 50, y + 28, x + 34, y + 18, x + 50, y + 10]);
+  }
+  g.restore();
+}
