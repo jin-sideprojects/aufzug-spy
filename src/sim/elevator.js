@@ -142,6 +142,7 @@ function trackPress(el, drive, shaft) {
 
 export function stepElevator(el, drive, shaft) {
   if (el.refuseT > 0) el.refuseT -= 1;
+  if (el.press && el.press.t > 0) el.press.t -= 1;
   if (el.kind !== 'auto' && el.rider === 'player') trackPress(el, drive, shaft);
   if (el.kind === 'auto' && el.doors !== 'closed') el.waitT += 1;
   if (stepDoors(el, drive)) return;

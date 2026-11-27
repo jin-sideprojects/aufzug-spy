@@ -41,7 +41,7 @@ describe('빈 엘리베이터 부르기', () => {
     const w = setup({ carFloor: 0 });
     step(w, BTN.DOWN);
     expect(w.player.state).not.toBe('duck');
-    expect(el(w).call).toEqual({ floor: 2 });
+    expect(el(w).call).toEqual({ floor: 2, btn: 'down' });   // btn: which arrow lights (display only)
   });
 
   test('호출이 접수되면 이벤트가 나온다', () => {

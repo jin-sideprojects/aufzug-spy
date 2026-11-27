@@ -6,7 +6,7 @@ import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall, refuseCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
 import { fireBullet } from './combat.js';
-import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX, RUN_FACTOR } from './constants.js';
+import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX, RUN_FACTOR, CALL_PRESS_TICKS } from './constants.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
@@ -119,7 +119,11 @@ function stepPlayerMove(world, p, cmd) {
   if (callIdx >= 0 && pressedUpDown) {
     const shaft = world.building.shafts[callIdx];
     const inColumn = Math.abs(p.x - shaftCenter(shaft)) < HALF_ZONE;          // standing in the shaft: a call would crush you
-    const r = inColumn ? refuseCall(world.elevators[callIdx], p.floor) : requestCall(world.elevators[callIdx], p.floor, shaft);
+    const el = world.elevators[callIdx], btn = pressedUpDown & BTN.UP ? 'up' : 'down';
+    const r = inColumn ? refuseCall(el, p.floor) : requestCall(el, p.floor, shaft);
+    // which arrow was pressed (display only; ▲ and ▼ make the same call)
+    if (r !== 'ignored') el.press = { floor: p.floor, btn, t: CALL_PRESS_TICKS };
+    if (r === 'accepted') el.call.btn = btn;
     if (r === 'accepted' || r === 'opened') world.events.push({ type: 'call', shaftId: shaft.id, floor: p.floor });
     if (r === 'refused') world.events.push({ type: 'callRefused', shaftId: shaft.id, floor: p.floor });
   }

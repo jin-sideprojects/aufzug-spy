@@ -30,6 +30,7 @@ export const TUNING = { ELEV_SPEED: { ...ELEV_SPEED }, ELEV_ACCEL, ELEV_BRAKE, S
 export const CALL_SPEED = 0.8;          // floors/s (cargo comes at half); clearly slower than driving
 export const CALL_HOLD_TICKS = 180;     // a called car waits this long with doors open, then closes and parks
 export const CALL_REFUSE_TICKS = 45;    // red lamp blink when a call is refused
+export const CALL_PRESS_TICKS = 30;     // a pressed call arrow stays lit this long (an accepted call keeps it lit until arrival)
 export const CALL_RANGE_PX = 60;        // "just in front of the shaft": up to this far outside the doorway
 TUNING.CALL_SPEED = CALL_SPEED;
 

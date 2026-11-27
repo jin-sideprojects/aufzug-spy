@@ -150,6 +150,36 @@ function drawSealedDoor(g, T, x, yF) {
   rect(g, x + 24, yF - 108, 28, 24, S.lock);
 }
 
+// Glowing ▲▼ plate on the wall beside a manual/cargo doorway, on every floor the car stops at, at
+// hand height under the call panel. Side: right of the shaft unless a door/exit/shaft is there.
+// Dim normally, the pressed arrow lit (while its call is alive or for CALL_PRESS_TICKS), red while refused.
+export const ARROW_PLATE = { w: 28, h: 66, top: 150 };
+export function callArrowSpot(world, shaft, f) {
+  const taken = (c) => c < 0 || c >= COLS || world.building.shafts.some((s) => s.col === c)
+    || (world.doors || world.building.doors).some((d) => d.floor === f && d.col === c) || (world.building.exit.floor === f && world.building.exit.col === c);
+  const right = !taken(shaft.col + 1) || taken(shaft.col - 1);
+  return { x: right ? colX(shaft.col) + COL_PX + 6 : colX(shaft.col) - 6 - ARROW_PLATE.w, side: right ? 1 : -1 };
+}
+function drawCallArrows(g, T, world, cam, lo, hi) {
+  world.building.shafts.forEach((s, i) => {
+    if (s.kind === 'auto') return;
+    const el = world.elevators[i];
+    for (let f = Math.max(lo, s.minFloor); f <= Math.min(hi, s.maxFloor); f++) {
+      const { x } = callArrowSpot(world, s, f), y = screenY(cam, f) - ARROW_PLATE.top;
+      rect(g, x, y, ARROW_PLATE.w, ARROW_PLATE.h, T.call.plate);
+      const refused = el.refuseT > 0 && el.refuseFloor === f;
+      const pressed = el.press && el.press.floor === f && el.press.t > 0 ? el.press.btn : null;
+      const held = el.call && !el.call.enemy && el.call.floor === f ? el.call.btn : null;
+      for (const btn of ['up', 'down']) {
+        const color = refused && pressed === btn ? T.call.refused : held === btn || pressed === btn ? T.call.arrowLit : T.call.arrowDim;
+        const cx = x + ARROW_PLATE.w / 2, cy = y + (btn === 'up' ? 18 : 48), d = btn === 'up' ? -1 : 1;
+        g.save(); if (color !== T.call.arrowDim) neon(g, T, color);
+        g.fillStyle = color; g.beginPath(); g.moveTo(cx, cy + d * 9); g.lineTo(cx - 10, cy - d * 7); g.lineTo(cx + 10, cy - d * 7); g.closePath(); g.fill(); g.restore();
+      }
+    }
+  });
+}
+
 function drawStar(g, x, y, r, color) {
   g.fillStyle = color; g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -312,6 +342,7 @@ export function drawWorld(g, world, cam) {
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
   drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
   drawItems(g, T, world, cam, lo, hi);
+  drawCallArrows(g, T, world, cam, lo, hi);
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
   if (ground < GAME_H) { rect(g, 0, ground, W, GAME_H - ground, T.ground.fill); for (let x = 30; x < W; x += 160) rect(g, x, ground + 60, 90, 10, T.ground.stripe); }
