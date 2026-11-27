@@ -9,7 +9,7 @@ import { createScenes } from './game/scenes.js';
 import { createPointerRouter } from './game/pointerRouter.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createTouchPad } from './input/touch.js';
-import { createViewport, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
+import { createViewport, readSafeInsets, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
 import { BUTTON_LAYOUT } from './input/layout.js';
 import { BTN } from './sim/input.js';
 import { TUNING } from './sim/constants.js';
@@ -50,7 +50,8 @@ function startGame() {
   let vp, dpr;
   const fit = () => {
     dpr = window.devicePixelRatio || 1;
-    vp = createViewport(window.innerWidth, window.innerHeight);
+    const probe = document.getElementById('safe-probe');
+    vp = createViewport(window.innerWidth, window.innerHeight, readSafeInsets(() => getComputedStyle(probe)));   // keep clear of notch / home bar
     canvas.style.width = `${window.innerWidth}px`; canvas.style.height = `${window.innerHeight}px`;
     canvas.width = Math.round(window.innerWidth * dpr); canvas.height = Math.round(window.innerHeight * dpr);
   };
