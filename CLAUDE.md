@@ -82,6 +82,8 @@ tools/          botrun, record, stills
 - Android Studio는 설치돼 있지만 그 설정의 SDK 경로(`%LOCALAPPDATA%AndroidSdk`)는 비어 있음 → Studio에서 열 때 Settings > Android SDK 위치를 `D:AndroidSdk`로 지정.
 - 2026-11-27: 탭 이동·멈춤 보조·조작 배치가 들어간 APK를 다시 설치(logcat 앱 오류 없음, `libmigui.so` 메시지는 MIUI 시스템 것).
 - 2026-11-27: 디버그 APK를 Redmi Note 9S 휴대폰(adb 38cb7631, 무선 디버깅)에 설치·실행 확인 — 타이틀 화면 정상, 앱 프로세스 logcat에 E/F 없음(MIUI 자체 System.err 경고만). 태블릿은 아직.
+- 전체 화면: `MainActivity`가 상태바·내비게이션 바를 숨김(가장자리 스와이프로 잠깐 표시). 앱 아이콘·시작 화면은 게임 리그로 그려 생성: `node tools/make-icons.mjs`(개발 서버 필요) → `android/app/src/main/res`의 mipmap·splash 교체.
+- 2026-11-27: 그래픽 완성판 APK를 휴대폰에 설치·실행(앱 로그 오류 없음). 실기 화면 확인은 사용자 몫.
 - 아직 안 한 것: 태블릿 설치·실행, 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
 
 ## 할 일 목록(아직 만들지 않음) — 로직 작업, 다른 에이전트 담당

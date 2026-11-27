@@ -38,7 +38,14 @@ export function chooseTheme(name) { setTheme(name); settings = { ...settings, th
 document.body.style.background = getTheme().letterbox;
 window.addEventListener('keydown', (e) => { if (e.code === 'KeyT') chooseTheme(otherTheme()); });
 
-if (params.has('preview')) startPreview(canvas);
+if (params.has('icon') || params.has('splash')) import('./dev/brand.js').then(({ drawIcon, drawSplash }) => {
+  const icon = params.has('icon'), w = icon ? 1024 : 1080, h = icon ? 1024 : 1920;
+  canvas.width = w; canvas.height = h; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  const g = canvas.getContext('2d');
+  if (icon) drawIcon(g, w); else drawSplash(g, w, h);
+  window.__brandReady = true;
+});
+else if (params.has('preview')) startPreview(canvas);
 else startGame();
 
 function startGame() {

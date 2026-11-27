@@ -8,7 +8,7 @@
 //   silhouette (unlit floor): hero = fedora shape + faint teal rim; enemy = sunglasses glint + faint red rim
 import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
 import { STYLES } from '../../vendor/growkaz/styles.js';
-import { POSES, walkPose, blendPose, drawFigure } from '../../vendor/growkaz/rig2d.js';
+import { POSES, walkPose, blendPose, drawFigure, bigFace } from '../../vendor/growkaz/rig2d.js';
 import { getTheme } from './theme.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
@@ -122,6 +122,13 @@ function drawGlint(ctx, p, x, y, s, f, color, alpha) {
   ctx.fillRect(p.head[0] + 3, p.head[1] - 8, 6, 2.5);
   ctx.fillRect(p.head[0] + 21, p.head[1] - 8, 6, 2.5);
   ctx.restore();
+}
+
+// big hero face (fedora) for the app icon
+export function drawHeroFace(g, cx, cy, r) {
+  const T = getTheme();
+  useStyle(T, false);
+  bigFace(g, cx, cy, r, { outfit: heroOutfit(T), expr: 'determined', rimColor: T.figure.rim });
 }
 
 // vertical extent helper for layout (base rig height ≈ 240 units)
