@@ -5,7 +5,7 @@ export const COL_PX = 90;
 export const COLS = 12;                 // building width = COLS * COL_PX = 1080
 export const VISIBLE_FLOORS = 4.5;
 
-export const WALK_SPEED = 300;          // px/s (Task 4 owns walking; used by the Task 2 placeholder step)
+export const WALK_SPEED = 300;          // px/s
 
 // ---- elevators (Task 3) ----
 export const ELEV_SPEED = { manual: 2.4, cargo: 1.2, auto: 1.6 }; // floors/s
@@ -15,3 +15,9 @@ export const STOP_TOLERANCE = 0.06;     // floors: stopped within this of a floo
 export const DOOR_TICKS = 12;
 export const AUTO_WAIT_TICKS = 90;      // auto: total stop time at a floor (doors open+close included)
 export const LATE_BOARD_WINDOW = 0.25;  // last 25% of the closing doors = timing bonus
+
+// ---- player (Task 4) ----
+export const JUMP_TICKS = 36;
+export const JUMP_HEIGHT_PX = 110;
+export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
+export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, dead: 1 }; // one rig loop

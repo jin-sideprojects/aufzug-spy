@@ -1,9 +1,9 @@
 // The whole game state advances only through step(world, cmd) at 60 Hz.
-import { COL_PX, COLS, TICK_HZ, WALK_SPEED } from './constants.js';
 import { createRng } from './rng.js';
 import { createBuilding } from './building.js';
-import { dirX, dirY } from './input.js';
+import { dirY } from './input.js';
 import { createElevator, stepElevator } from './elevator.js';
+import { createPlayer, stepPlayer } from './player.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
@@ -14,7 +14,8 @@ export function createWorld(def, seed) {
     rng: createRng(seed),
     building,
     elevators: building.shafts.map(createElevator),
-    player: { floor: building.spawn.floor, x: building.spawn.col * COL_PX + COL_PX / 2, vx: 0, facing: 1 },
+    player: createPlayer(building.spawn),
+    prevCmd: 0,
     events: [],
   };
 }
@@ -24,11 +25,8 @@ export function step(world, cmd) {
   world.tick += 1;
   world.events = [];
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
-  const p = world.player;
-  const dx = dirX(cmd);
-  p.vx = dx * WALK_SPEED;
-  if (dx) p.facing = dx;
-  p.x = Math.min(COLS * COL_PX - COL_PX / 2, Math.max(COL_PX / 2, p.x + p.vx / TICK_HZ));
+  stepPlayer(world, cmd);
+  world.prevCmd = cmd;
 }
 
 // ---- hashing: key-sorted JSON -> FNV-1a 32-bit, 8 hex chars ----

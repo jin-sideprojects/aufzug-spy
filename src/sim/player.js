@@ -1,0 +1,75 @@
+// Player state machine: idle / walk / jump / duck on a corridor, ride inside an elevator.
+// Shaft columns: walkable when no car overlaps this floor; a car that is aligned here with
+// doors not closed is boarded on entry; any other car blocks like a wall.
+import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW } from './constants.js';
+import { BTN, has, dirX, dirY } from './input.js';
+import { alignedFloor } from './elevator.js';
+
+const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
+const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
+const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
+
+export function createPlayer(spawn) {
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0 };
+}
+
+export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
+
+function advanceAnim(p) {
+  if (p.state === 'jump') { p.animPhase = p.jumpT / JUMP_TICKS; return; }
+  p.animPhase = (p.animPhase + 1 / (ANIM_SECONDS[p.state] * TICK_HZ)) % 1;
+}
+
+function board(world, p, el, shaft) {
+  p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
+  el.rider = 'player';
+  if (el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
+}
+
+function stepRide(world, p, cmd) {
+  const i = world.building.shafts.findIndex((s) => s.id === p.ridingShaft);
+  const el = world.elevators[i], shaft = world.building.shafts[i];
+  p.floor = el.y; p.x = shaftCenter(shaft);
+  const dx = dirX(cmd);
+  if (dx) p.facing = dx;
+  const f = alignedFloor(el);
+  if (dx && f !== null && el.doors === 'open') {      // step out
+    el.rider = null;
+    Object.assign(p, { state: 'walk', ridingShaft: null, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
+  }
+}
+
+// move along the corridor, resolving shaft columns crossed on the way
+function walkTo(world, p, nx) {
+  const { shafts } = world.building;
+  for (let i = 0; i < shafts.length; i++) {
+    const shaft = shafts[i], el = world.elevators[i], c = shaftCenter(shaft);
+    const inside = (x) => Math.abs(x - c) < HALF_ZONE;
+    if (inside(p.x) || !inside(nx) && Math.sign(nx - c) === Math.sign(p.x - c)) continue; // not entering
+    if (Math.abs(el.y - p.floor) >= 1) continue;                                          // no car on this floor
+    if (alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) { board(world, p, el, shaft); return; }
+    nx = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;                                          // blocked by the car
+  }
+  p.x = Math.min(X_MAX, Math.max(X_MIN, nx));
+}
+
+export function stepPlayer(world, cmd) {
+  const p = world.player;
+  if (p.state === 'dead') return;
+  if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
+  const dx = dirX(cmd), pressedJump = has(cmd, BTN.JUMP) && !has(world.prevCmd, BTN.JUMP);
+  if (dx) p.facing = dx;
+  if (p.state === 'jump') {
+    p.jumpT += 1;
+    if (p.jumpT >= JUMP_TICKS) { p.state = 'idle'; p.jumpT = 0; }
+  } else if (pressedJump) {
+    p.state = 'jump'; p.jumpT = 1;
+  } else if (dirY(cmd) < 0) {
+    p.state = 'duck';
+  } else {
+    p.state = dx ? 'walk' : 'idle';
+  }
+  p.vx = p.state === 'duck' ? 0 : dx * WALK_SPEED;
+  if (p.vx) walkTo(world, p, p.x + p.vx / TICK_HZ);
+  advanceAnim(p);
+}
