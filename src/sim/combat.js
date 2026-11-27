@@ -158,6 +158,10 @@ export function stepLights(world) {
     l.state = 'broken';
     world.floors[l.floor].darkTicks = DARK_TICKS;
     world.events.push({ type: 'lightDown', floor: l.floor, col: l.col });
+    for (const d of world.doors) if (d.kind === 'hidden' && d.floor === l.floor && !d.revealed) {   // the dark shows the hidden door, for good
+      d.revealed = true;
+      world.events.push({ type: 'hiddenReveal', floor: d.floor, col: d.col });
+    }
     for (const e of world.enemies) if (e.state !== 'dead' && e.floor === l.floor && Math.abs(e.x - centre(l.col)) < LIGHT_CRUSH_PX) killEnemy(world, e, 'light');
   }
 }

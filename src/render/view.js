@@ -75,7 +75,7 @@ function drawFloorBand(g, T, world, f, cam) {
     rect(g, colX(s.col) + 2, yC, COL_PX - 4, yF - yC, T.shaft);
     rect(g, colX(s.col) + 22, yC, 3, yF - yC, T.cable); rect(g, colX(s.col) + COL_PX - 25, yC, 3, yF - yC, T.cable);
   }
-  for (const d of (world.doors || b.doors).filter((d) => d.floor === f)) {
+  for (const d of (world.doors || b.doors).filter((d) => d.floor === f && d.kind !== 'hidden')) {   // hidden doors: drawHiddenDoors
     const x = colX(d.col) + COL_PX / 2 - 38, fill = d.kind === 'red' ? T.door.red : T.door.blue;
     rect(g, x - 6, yF - 202, 88, 202, T.door.frame);
     if (d.used) {                                   // emptied: door swung open, dark room behind
@@ -111,6 +111,27 @@ export function drawFloppy(g, T, x, y, s) {
 }
 
 // hanging: lamp + light cone; falling: drops (accelerating), dark; broken: shards on the floor
+// Hidden doors: nothing until the floor's light is shot down; then a gold-framed door with a star,
+// drawn above the darkness layer so it reads on a dark floor in both themes. Used: a faint outline.
+function drawHiddenDoors(g, T, world, cam, lo, hi, frameOnly) {
+  for (const d of world.doors || []) {
+    if (d.kind !== 'hidden' || !d.revealed || d.floor < lo || d.floor > hi) continue;
+    const yF = screenY(cam, d.floor), x = colX(d.col) + COL_PX / 2 - 38;
+    if (frameOnly && (d.used || !isFloorDark(world, d.floor))) continue;
+    if (d.used) { g.strokeStyle = T.hiddenDoor.used; g.lineWidth = 4; g.strokeRect(x - 4, yF - 200, 84, 200); continue; }
+    if (!frameOnly) rect(g, x, yF - 196, 76, 196, T.hiddenDoor.fill);
+    g.save(); neon(g, T, T.hiddenDoor.frame); g.strokeStyle = T.hiddenDoor.frame; g.lineWidth = 6; g.strokeRect(x - 4, yF - 200, 84, 200); g.restore();
+    drawStar(g, x + 38, yF - 130, 22, T.hiddenDoor.star);
+  }
+
+}
+
+function drawStar(g, x, y, r, color) {
+  g.fillStyle = color; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill();
+}
+
 function drawLight(g, T, l, yC, yF) {
   const x = colX(l.col) + COL_PX / 2;
   const shade = (dy) => { g.fillStyle = T.lamp.shade; g.beginPath(); g.moveTo(x - 30, yC + 58 + dy); g.lineTo(x + 30, yC + 58 + dy); g.lineTo(x + 14, yC + 32 + dy); g.lineTo(x - 14, yC + 32 + dy); g.closePath(); g.fill(); };
@@ -265,6 +286,7 @@ export function drawWorld(g, world, cam) {
   g.fillStyle = sky; g.fillRect(0, 0, W, GAME_H);
   const lo = Math.max(0, Math.floor(cam.y - ANCHOR / FLOOR_PX - 1)), hi = Math.min(b.floors - 1, Math.ceil(cam.y + (GAME_H - ANCHOR) / FLOOR_PX + 1));
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
+  drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
   if (ground < GAME_H) { rect(g, 0, ground, W, GAME_H - ground, T.ground.fill); for (let x = 30; x < W; x += 160) rect(g, x, ground + 60, 90, 10, T.ground.stripe); }
@@ -287,6 +309,7 @@ export function drawWorld(g, world, cam) {
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
   }
+  if (!silMode) drawHiddenDoors(g, T, world, cam, lo, hi, true);   // light theme: the glowing frame shows through the dim band
   for (const bl of world.bullets || []) drawBullet(g, T, world, cam, bl);
   world.elevators.forEach((el, i) => drawCallPanel(g, T, cam, el, b.shafts[i]));
   for (const fl of world.flashes || []) drawFlash(g, T, cam, fl);

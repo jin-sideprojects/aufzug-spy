@@ -25,7 +25,7 @@ export function createWorld(def, seed) {
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
-    doors: building.doors.map((d) => ({ ...d, used: false, spawnRest: 0 })),
+    doors: building.doors.map((d) => ({ ...d, used: false, spawnRest: 0, ...(d.kind === 'hidden' ? { revealed: false } : {}) })),
     lastSpawnDoor: -1,
     docs: createDocs(building),
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),

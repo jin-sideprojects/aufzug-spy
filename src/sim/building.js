@@ -21,7 +21,9 @@ export function createBuilding(def) {
     return { id: s.id, col: s.col, kind: s.kind, minFloor: s.minFloor, maxFloor: s.maxFloor, startFloor: s.startFloor };
   });
   const doors = (def.doors || []).map((d) => {
-    if (!inFloor(d.floor) || !inCol(d.col) || !['red', 'blue'].includes(d.kind)) fail(`bad door ${JSON.stringify(d)}`);
+    if (!inFloor(d.floor) || !inCol(d.col) || !['red', 'blue', 'hidden'].includes(d.kind)) fail(`bad door ${JSON.stringify(d)}`);
+    // a hidden door shows up when its floor's light is shot down, so that floor needs a light
+    if (d.kind === 'hidden' && !(def.lights || []).some((l) => l.floor === d.floor)) fail(`hidden door on floor ${d.floor} needs a light on that floor`);
     return { floor: d.floor, col: d.col, kind: d.kind };
   });
   const lights = (def.lights || []).map((l) => {
