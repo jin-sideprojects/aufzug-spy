@@ -7,19 +7,26 @@ export function createDocs(building) {
   return { total: building.doors.filter((d) => d.kind === 'red').length, collected: 0 };
 }
 
-const enterable = (d) => (d.kind === 'red' && !d.used) || (d.kind === 'hidden' && d.revealed && !d.used);
+// a blue door can be gone through (and sealed) unless it is sealed already or an enemy is just coming out of it
+const emergingAt = (world, d) => world.enemies.some((e) => e.state === 'emerge' && e.floor === d.floor && Math.abs(e.x - centre(d.col)) <= DOOR_REACH_PX);
+const enterable = (world, d) => (d.kind === 'red' && !d.used) || (d.kind === 'hidden' && d.revealed && !d.used)
+  || (d.kind === 'blue' && !d.sealed && !emergingAt(world, d));
 
 // Player pressed ▲ on a corridor: enter a door in reach. Red: a document. Revealed hidden door: bonus
-// and the timed armor. Returns true if entered.
+// and the timed armor. Blue: sealed for good, no more enemies from it. Returns true if entered.
 export function tryEnterDoor(world) {
   const p = world.player;
-  const d = world.doors.find((d) => enterable(d) && d.floor === p.floor && Math.abs(p.x - centre(d.col)) <= DOOR_REACH_PX);
+  const d = world.doors.find((d) => enterable(world, d) && d.floor === p.floor && Math.abs(p.x - centre(d.col)) <= DOOR_REACH_PX);
   if (!d) return false;
-  d.used = true;
-  if (d.kind === 'red') {
+  if (d.kind === 'blue') {
+    d.sealed = true;
+    world.events.push({ type: 'doorSealed', floor: d.floor, col: d.col });
+  } else if (d.kind === 'red') {
+    d.used = true;
     world.docs.collected += 1;
     world.events.push({ type: 'docCollected', floor: d.floor, col: d.col });
   } else {
+    d.used = true;
     p.armorT = ARMOR_TICKS;
     world.events.push({ type: 'hiddenDoor', floor: d.floor, col: d.col });
   }

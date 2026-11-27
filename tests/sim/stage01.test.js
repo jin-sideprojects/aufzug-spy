@@ -90,7 +90,7 @@ describe('목숨', () => {
 
 describe('점수', () => {
   test('문서 500, 적 100, lateBoard 200', () => {
-    expect(SCORE).toEqual({ doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10, hidden: 1000 });
+    expect(SCORE).toEqual({ doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10, hidden: 1000, seal: 200 });
     const w = createWorld(mini, 1); w.spawnT = 1e9;
     Object.assign(w.player, { floor: 1, x: 135 });
     step(w, BTN.UP);

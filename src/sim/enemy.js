@@ -50,7 +50,7 @@ export function stepSpawner(world) {
   const occupied = new Set(world.enemies.filter((e) => enemyAlive(e) && e.state !== 'ride').map((e) => e.floor));
   const usable = [], manyBlue = world.doors.filter((d) => d.kind === 'blue').length > 1;
   world.doors.forEach((d, i) => {
-    if (d.kind !== 'blue' || d.spawnRest > 0 || (i === world.lastSpawnDoor && manyBlue) || occupied.has(d.floor)) return;
+    if (d.kind !== 'blue' || d.sealed || d.spawnRest > 0 || (i === world.lastSpawnDoor && manyBlue) || occupied.has(d.floor)) return;
     if (d.floor === pf && Math.abs(centre(d.col) - p.x) < SPAWN_MIN_PX) return;
     usable.push(i);
   });

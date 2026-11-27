@@ -78,6 +78,7 @@ function drawFloorBand(g, T, world, f, cam) {
   for (const d of (world.doors || b.doors).filter((d) => d.floor === f && d.kind !== 'hidden')) {   // hidden doors: drawHiddenDoors
     const x = colX(d.col) + COL_PX / 2 - 38, fill = d.kind === 'red' ? T.door.red : T.door.blue;
     rect(g, x - 6, yF - 202, 88, 202, T.door.frame);
+    if (d.kind === 'blue' && d.sealed) { drawSealedDoor(g, T, x, yF); continue; }
     if (d.used) {                                   // emptied: door swung open, dark room behind
       rect(g, x, yF - 196, 76, 196, T.door.used);
       neon(g, T, fill); rect(g, x, yF - 196, 14, 196, fill); noNeon(g);
@@ -136,6 +137,17 @@ function drawItems(g, T, world, cam, lo, hi) {
     g.fillStyle = T.armor.itemGlow; g.beginPath(); g.ellipse(x, yF - 6, 34, 9, 0, 0, Math.PI * 2); g.fill();
     g.save(); neon(g, T, T.armor.item); ITEM_ICONS[it.kind](g, T, x, yF - 44 + bob); g.restore();
   }
+}
+
+// a blue door the player went through: grey-blue, two crossed steel plates and a padlock
+function drawSealedDoor(g, T, x, yF) {
+  const S = T.sealedDoor;
+  rect(g, x, yF - 196, 76, 196, S.fill);
+  g.strokeStyle = S.plate; g.lineWidth = 16; g.lineCap = 'butt';
+  g.beginPath(); g.moveTo(x + 6, yF - 186); g.lineTo(x + 70, yF - 10); g.moveTo(x + 70, yF - 186); g.lineTo(x + 6, yF - 10); g.stroke();
+  for (const [bx, by] of [[x + 12, yF - 176], [x + 64, yF - 176], [x + 12, yF - 20], [x + 64, yF - 20]]) { g.fillStyle = S.bolt; g.beginPath(); g.arc(bx, by, 4, 0, Math.PI * 2); g.fill(); }
+  g.strokeStyle = S.lock; g.lineWidth = 5; g.beginPath(); g.arc(x + 38, yF - 108, 11, Math.PI, 0); g.stroke();
+  rect(g, x + 24, yF - 108, 28, 24, S.lock);
 }
 
 function drawStar(g, x, y, r, color) {

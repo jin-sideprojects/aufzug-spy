@@ -8,6 +8,7 @@ export function stepScore(world) {
     else if (e.type === 'enemyDown') world.score += SCORE.enemy;
     else if (e.type === 'lateBoard') world.score += SCORE.lateBoard;
     else if (e.type === 'hiddenDoor') world.score += SCORE.hidden;
+    else if (e.type === 'doorSealed') world.score += SCORE.seal;
     else if (e.type === 'escape') world.score += world.timeLeft * SCORE.perSecondLeft;
   }
 }

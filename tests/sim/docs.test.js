@@ -56,10 +56,12 @@ describe('빨간 문과 문서', () => {
     expect(w.docs.collected).toBe(0);
   });
 
-  test('파란 문(적의 문)에는 들어가지 않는다', () => {
+  test('파란 문(적의 문)은 3라운드부터 들어가서 봉쇄한다 — 문서는 아니다', () => {
     const w = at(1, BLUE_X);
     step(w, BTN.UP);
-    expect(w.player.state).not.toBe('door');
+    expect(w.player.state).toBe('door');
+    expect(w.docs.collected).toBe(0);
+    expect(w.doors.find((d) => d.kind === 'blue').sealed).toBe(true);
   });
 
   test('▲를 누르고 있어도 한 번만(나온 뒤 다시 들어가지 않음)', () => {
