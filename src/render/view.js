@@ -498,28 +498,46 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   line(t(more ? 'clear.next' : 'result.again'), GAME_H * 0.7, 36, T.hud.text);
 }
 
-function icon(g, T, name, b) {
-  const s = b.r * 0.42;
-  g.fillStyle = T.controls.icon; g.strokeStyle = T.controls.icon; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
-  const tri = (ax, ay, bx, by, cx, cy) => { g.beginPath(); g.moveTo(b.x + ax, b.y + ay); g.lineTo(b.x + bx, b.y + by); g.lineTo(b.x + cx, b.y + cy); g.closePath(); g.fill(); };
-  if (name === 'LEFT') tri(-s, 0, s * 0.7, -s, s * 0.7, s);
-  if (name === 'RIGHT') tri(s, 0, -s * 0.7, -s, -s * 0.7, s);
-  if (name === 'UP') tri(0, -s, -s, s * 0.7, s, s * 0.7);
-  if (name === 'DOWN') tri(0, s, -s, -s * 0.7, s, -s * 0.7);
-  if (name === 'FIRE') { g.beginPath(); g.arc(b.x, b.y, s * 0.9, 0, Math.PI * 2); g.stroke(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(b.x + dx * s * 0.5, b.y + dy * s * 0.5); g.lineTo(b.x + dx * s * 1.3, b.y + dy * s * 1.3); g.stroke(); } }
-  if (name === 'JUMP') { for (const dy of [-s * 0.35, s * 0.45]) { g.beginPath(); g.moveTo(b.x - s, b.y + dy + s * 0.5); g.lineTo(b.x, b.y + dy - s * 0.5); g.lineTo(b.x + s, b.y + dy + s * 0.5); g.stroke(); } }
+// button icons, sized from the button radius and kept inside it: ◀▶▲▼ rounded arrows, FIRE a pistol in
+// a sight ring, JUMP a double chevron over a ground line
+function icon(g, T, name, b, on) {
+  const s = b.r * 0.42, col = on ? T.controls.iconOn : T.controls.icon;
+  g.fillStyle = col; g.strokeStyle = col; g.lineWidth = Math.max(6, b.r * 0.1); g.lineCap = 'round'; g.lineJoin = 'round';
+  const tri = (ax, ay, bx, by, cx, cy) => { g.beginPath(); g.moveTo(b.x + ax, b.y + ay); g.lineTo(b.x + bx, b.y + by); g.lineTo(b.x + cx, b.y + cy); g.closePath(); g.fill(); g.stroke(); };
+  if (name === 'LEFT') tri(-s, 0, s * 0.65, -s * 0.9, s * 0.65, s * 0.9);
+  if (name === 'RIGHT') tri(s, 0, -s * 0.65, -s * 0.9, -s * 0.65, s * 0.9);
+  if (name === 'UP') tri(0, -s, -s * 0.9, s * 0.65, s * 0.9, s * 0.65);
+  if (name === 'DOWN') tri(0, s, -s * 0.9, -s * 0.65, s * 0.9, -s * 0.65);
+  if (name === 'FIRE') {
+    g.lineWidth = Math.max(4, b.r * 0.05);
+    g.beginPath(); g.arc(b.x, b.y, s * 1.35, 0, Math.PI * 2); g.stroke();                       // sight ring
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.beginPath(); g.moveTo(b.x + dx * s * 1.15, b.y + dy * s * 1.15); g.lineTo(b.x + dx * s * 1.6, b.y + dy * s * 1.6); g.stroke(); }
+    rect(g, b.x - s * 0.85, b.y - s * 0.42, s * 1.7, s * 0.42, col);                             // barrel + slide
+    rect(g, b.x - s * 0.75, b.y - s * 0.05, s * 0.42, s * 0.8, col);                              // grip
+    rect(g, b.x - s * 0.33, b.y + s * 0.05, s * 0.3, s * 0.12, col);                              // trigger guard
+  }
+  if (name === 'JUMP') {
+    g.lineWidth = Math.max(7, b.r * 0.11);
+    for (const dy of [-s * 0.55, s * 0.15]) { g.beginPath(); g.moveTo(b.x - s * 0.85, b.y + dy + s * 0.45); g.lineTo(b.x, b.y + dy - s * 0.4); g.lineTo(b.x + s * 0.85, b.y + dy + s * 0.45); g.stroke(); }
+    g.lineWidth = Math.max(4, b.r * 0.05); g.beginPath(); g.moveTo(b.x - s, b.y + s * 0.95); g.lineTo(b.x + s, b.y + s * 0.95); g.stroke();
+  }
 }
 
 export function drawControls(g, layout, isPressed) {
   const T = getTheme();
   rect(g, 0, CONTROLS_TOP, W, 1920 - CONTROLS_TOP, T.controls.bg);
+  neon(g, T, T.controls.edge); rect(g, 0, CONTROLS_TOP, W, 3, T.controls.edge); noNeon(g);   // neon edge of the pad area
   for (const [name, b] of Object.entries(layout)) {
     const on = isPressed(name);
-    g.fillStyle = on ? T.controls.onFill : T.controls.fill;
-    g.strokeStyle = on ? T.controls.onStroke : T.controls.stroke; g.lineWidth = 5;
+    // outer ring (neon and thicker when held), disk pressed in a little, faint inner rim, icon
+    g.strokeStyle = on ? T.controls.onStroke : T.controls.stroke; g.lineWidth = on ? 7 : 4;
     if (on) neon(g, T, T.controls.onStroke);
-    g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.arc(b.x, b.y, b.r - 4, 0, Math.PI * 2); g.stroke();
     noNeon(g);
-    icon(g, T, name, b);
+    g.fillStyle = on ? T.controls.onFill : T.controls.fill;
+    g.beginPath(); g.arc(b.x, b.y, b.r - (on ? 16 : 10), 0, Math.PI * 2); g.fill();
+    g.strokeStyle = T.controls.inner; g.lineWidth = 2;
+    g.beginPath(); g.arc(b.x, b.y, b.r - 22, 0, Math.PI * 2); g.stroke();
+    icon(g, T, name, b, on);
   }
 }
