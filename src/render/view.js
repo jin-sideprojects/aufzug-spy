@@ -13,7 +13,7 @@ import { drawScenery } from './scenery.js';
 import { createShatter } from './shatter.js';
 import { CONTROLS_TOP } from '../input/layout.js';
 import { t } from '../i18n/index.js';
-import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
+import { SETTINGS_LAYOUT, SETTINGS_ENTRY, INTRO_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
@@ -491,6 +491,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     if (stageNumber(world.stageId)) line(`${t('hud.stage')} ${stageNumber(world.stageId)}`, GAME_H * 0.47, 54, T.hud.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
     button(g, T, SETTINGS_ENTRY, t('title.settings'));
+    button(g, T, INTRO_ENTRY, t('title.intro'), 34);
     return;
   }
   if (scene === 'settings') {

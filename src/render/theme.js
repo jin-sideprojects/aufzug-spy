@@ -43,6 +43,8 @@ const light = {
   sealedDoor: { fill: '#7f8ca6', plate: '#c9d0de', bolt: '#3a4058', lock: '#e8a317' },
   hiddenDoor: { frame: '#e8a317', fill: '#5a4a7a', star: '#ffe66d', used: 'rgba(232,163,23,.35)' },
   armor: { glow: 'rgba(40,160,255,.55)', hud: '#1a7fd0', item: '#2f8fff', mark: '#ffffff', itemGlow: 'rgba(47,143,255,.35)' },
+  // opening cutscene (render/intro.js): it is always night, light only softens it to dusk
+  intro: { skyTop: '#1a1f45', skyBottom: '#c86a6a', star: '#fff6dd', moon: '#fff4d0', moonGlow: 'rgba(255,244,208,.12)', far: '#4a4e78', near: '#33375c', lit: '#ffe9a8', tower: '#1e2240', towerEdge: '#e8474f', beacon: '#ff4a55', beaconGlow: 'rgba(255,74,85,.5)', roof: '#2a2f52', roofEdge: '#ffc23d', facade: '#262a4c', window: '#3a4070', windowLit: '#ffe6b0', mullion: '#1e2240', logoOff: '#4a4e78', logo: '#ff4fa8', logoGlow: 'rgba(255,79,168,.8)', logo2: '#38c9e0', logo2Glow: 'rgba(56,201,224,.8)', tap: '#ffffff', skip: 'rgba(255,255,255,.6)', scrim: 'rgba(20,22,48,.72)', fade: '#0b0d14' },
 };
 
 const dark = {
@@ -85,6 +87,7 @@ const dark = {
   sealedDoor: { fill: '#34405e', plate: '#8a96b4', bolt: '#05070f', lock: '#ffd23f' },
   hiddenDoor: { frame: '#ffd23f', fill: '#2a2140', star: '#ffe66d', used: 'rgba(255,210,63,.28)' },
   armor: { glow: 'rgba(92,255,240,.6)', hud: '#5cfff0', item: '#5cd6ff', mark: '#05070f', itemGlow: 'rgba(92,214,255,.35)' },
+  intro: { skyTop: '#010209', skyBottom: '#141c48', star: '#d6deff', moon: '#fff1c9', moonGlow: 'rgba(255,241,201,.07)', far: '#0a1030', near: '#10183a', lit: '#ffcf6a', tower: '#060816', towerEdge: '#ff2d55', beacon: '#ff2d55', beaconGlow: 'rgba(255,45,85,.6)', roof: '#0b1026', roofEdge: '#2de2e6', facade: '#090d22', window: '#151d44', windowLit: '#ffe2a0', mullion: '#05070f', logoOff: '#1c2248', logo: '#ff3df2', logoGlow: 'rgba(255,61,242,.85)', logo2: '#2de2e6', logo2Glow: 'rgba(45,226,230,.85)', tap: '#e8f0ff', skip: 'rgba(232,240,255,.55)', scrim: 'rgba(1,2,8,.8)', fade: '#000000' },
 };
 
 export const THEMES = { dark, light };

@@ -25,7 +25,9 @@ import { getTheme, setTheme, resolveThemeName, setStage } from './render/theme.j
 import { loadSettings, saveSettings } from './game/settings.js';
 import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
-import { DEFAULT_SETTINGS, settingsHit, inEntry, applySettingsAction } from './game/settingsScreen.js';
+import { DEFAULT_SETTINGS, settingsHit, inEntry, inIntroEntry, applySettingsAction } from './game/settingsScreen.js';
+import { createIntro, shouldAutoIntro, markIntroSeen } from './game/intro.js';
+import { drawIntro } from './render/intro.js';
 
 const params = new URLSearchParams(location.search);
 let stageName = stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01';
@@ -107,8 +109,18 @@ function startGame() {
     } else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
   };
   if (params.has('play') || params.has('record')) scenes.go('play');
+  // opening cutscene: by itself on the first run, or from the title's "Watch intro". Ends → title;
+  // TAP TO START (logo part) → stage play. Seen once = not shown automatically again.
+  let intro = null;
+  const startIntro = () => {
+    intro = createIntro({ onDone: (r) => { settings = markIntroSeen(settings); save(settings); scenes.go(r === 'start' ? 'play' : 'title'); } });
+    scenes.go('intro');
+  };
+  const tapIntro = () => { sfx.play('ui_tap'); intro.tap(); };
+  if (scenes.current === 'title' && shouldAutoIntro(settings, location.search)) startIntro();
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
+    if (scenes.current === 'intro') { if (['Space', 'Enter', 'Escape'].includes(e.code) && !e.repeat) tapIntro(); return; }
     if ((e.code === 'Escape' || e.code === 'KeyP') && scenes.current === 'play' && !e.repeat) { pause.key(e.code); return; }
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
     if (e.code === 'KeyS' && scenes.current === 'title') { sfx.play('ui_tap'); scenes.go('settings'); }
@@ -119,7 +131,9 @@ function startGame() {
   const menuTap = (x, y) => {
     sfx.unlock();
     if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) { sfx.play('ui_tap'); settingsAction(a); } return; }
+    if (scenes.current === 'intro') { tapIntro(); return; }
     if (scenes.current === 'title' && inEntry(x, y)) { sfx.play('ui_tap'); scenes.go('settings'); return; }
+    if (scenes.current === 'title' && inIntroEntry(x, y)) { sfx.play('ui_tap'); startIntro(); return; }
     if (scenes.canAdvance()) sfx.play('ui_tap');
     advance();
   };
@@ -148,11 +162,17 @@ function startGame() {
   const tune = params.has('tune') ? import('./dev/tune.js').then((m) => m.createTunePanel(newRun, chooseTheme, () => { world.tuning = JSON.parse(JSON.stringify(TUNING)); })) : null;
   let panel = null; tune?.then((p) => { panel = p; });
 
-  const paint = (pressed, extra) => {
+  const toLogical = () => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = getTheme().letterbox; g.fillRect(0, 0, vp.screenW, vp.screenH);
     g.setTransform(vp.scale * dpr, 0, 0, vp.scale * dpr, vp.offsetX * dpr, vp.offsetY * dpr);
     g.save(); g.beginPath(); g.rect(0, 0, LOGICAL_W, LOGICAL_H); g.clip();
+  };
+  // the cutscene owns the whole screen (no world, no pad)
+  const paintIntro = (tick) => { toLogical(); drawIntro(g, tick); g.restore(); };
+  const paint = (pressed, extra) => {
+    if (scenes.current === 'intro') { paintIntro(intro.tick); return; }
+    toLogical();
     const [sx, sy] = fx.shakeOffset();
     g.save(); g.translate(sx, sy);
     drawWorld(g, world, cam);
@@ -172,13 +192,14 @@ function startGame() {
 
   let lastDraw = null, lastPad = 0;
   const loop = createLoop({
-    onTick: () => { if (scenes.current !== 'play' || pause.paused) return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
+    onTick: () => { if (scenes.current === 'intro') { intro.update(); return; } if (scenes.current !== 'play' || pause.paused) return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
     onDraw: () => {
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
       fx.update(dt);
       const pad = gamepad.cmd(), padPress = pad & ~lastPad & (BTN.JUMP | BTN.FIRE); lastPad = pad;   // gamepad A/B also confirms menus
-      if (padPress && scenes.current !== 'play' && scenes.current !== 'settings') advance();
+      if (padPress && scenes.current === 'intro') tapIntro();
+      else if (padPress && scenes.current !== 'play' && scenes.current !== 'settings') advance();
       paint((name) => touch.pressed(name) || (pad & BTN[name]) !== 0);
       panel?.readout(world);
     },
@@ -208,6 +229,7 @@ function startGame() {
         return policy.phase ?? policy.mode;
       },
       draw,
+      drawIntro: (tick) => paintIntro(tick),          // tools/stills.mjs --intro
       info: () => ({ tick: world.tick, phase: policy.phase ?? policy.mode, status: world.status, score: world.score, lives: world.lives, docs: world.docs, events: world.events, player: world.player, cars: world.elevators }),
       cmds: () => cmds,
       world: () => world,

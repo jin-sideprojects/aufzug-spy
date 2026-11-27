@@ -75,6 +75,30 @@ const ROUND3 = [...hintShots('dark'), ...hintShots('light'), ...shots3('dark'), 
 // --ui: menu/overlay screens drawn from view models over a stage01 frame (pause button + overlay,
 // stage select, leaderboard, a ghost beside the hero). The page's own modules are imported, so these
 // are the real drawing functions; the canvas keeps the logical 1080×1920 transform after __rec.draw().
+// --intro: the opening cutscene at fixed ticks (one per part, plus the logo before/while lighting) and
+// the title screen with its "Watch intro" button. Usage: --intro [--mode dark|light]
+if (process.argv.includes('--intro')) {
+  const mode = arg('--mode', 'dark');
+  const SHOTS_INTRO = [['1_city_start', 20], ['1_city', 120], ['2_roof_floppy', 230], ['2_roof_shadow', 300], ['3_logo_warm', 372], ['3_logo', 480]];
+  for (const [name, tick] of SHOTS_INTRO) {
+    const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+    await page.goto(`${URL_}/?record=1&stage=stage01&theme=${mode}`);
+    await page.waitForFunction(() => window.__rec);
+    await page.evaluate((k) => window.__rec.drawIntro(k), tick);
+    const file = path.join(OUT, `intro_${name}_${mode}.png`);
+    await page.locator('#game').screenshot({ path: file });
+    await page.close(); console.log(file);
+  }
+  const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  await page.goto(`${URL_}/?record=1&stage=stage01&theme=${mode}`);
+  await page.waitForFunction(() => window.__rec);
+  await page.evaluate(async () => { window.__rec.stage((w) => { w.spawnT = 1e9; }); window.__rec.settle(); window.__rec.draw();
+    const v = await import('/src/render/view.js'), g = document.getElementById('game').getContext('2d'); v.drawScene(g, 'title', window.__rec.world()); });
+  const file = path.join(OUT, `intro_0_title_${mode}.png`);
+  await page.locator('#game').screenshot({ path: file });
+  await page.close(); console.log(file);
+  await browser.close(); process.exit(0);
+}
 // --mg: the hidden-room mini-games, each started in the real page and played to a telling moment
 // (bot = the scripted player; frames = sim ticks), plus win/lose result banners.
 if (process.argv.includes('--mg')) {
