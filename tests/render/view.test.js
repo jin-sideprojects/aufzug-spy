@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest';
-import stage01 from '../../stages/stage01.json';
+import { loadStage } from '../../src/game/stages.js';
+const stage01 = loadStage('stage01');
 import { recordCalls } from '../helpers/fakeCtx.js';
 import { createWorld, step } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';

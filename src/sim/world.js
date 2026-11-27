@@ -9,15 +9,18 @@ import { stepEnemy, stepSpawner } from './enemy.js';
 import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes, stepLights } from './combat.js';
 import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX } from './constants.js';
 import { stepScore } from './score.js';
+import { worldDifficulty } from './difficulty.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
   const rng = createRng(seed);
+  const difficulty = worldDifficulty(def.difficulty);
   return {
     stageId: def.id,
     tick: 0,
     status: 'playing',
     rng,
+    difficulty,
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
@@ -28,7 +31,7 @@ export function createWorld(def, seed) {
     flashes: [],                                                                 // muzzle flashes {floor, x, facing, low, ticks}
     enemies: [],
     nextEnemyId: 1,
-    spawnT: rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]),
+    spawnT: rng.int(difficulty.spawnTicks[0], difficulty.spawnTicks[1]),
     bullets: [],
     prevCmd: 0,
     lives: LIVES,

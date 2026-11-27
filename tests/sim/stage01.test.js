@@ -2,6 +2,7 @@ import { test, expect, describe } from 'vitest';
 import stage01 from '../../stages/stage01.json';
 import mini from '../fixtures/mini.json';
 import { createWorld, step } from '../../src/sim/world.js';
+import { loadStage } from '../../src/game/stages.js';
 import { BTN } from '../../src/sim/input.js';
 import { killPlayer } from '../../src/sim/combat.js';
 import { DEATH_TICKS, LIVES, STAGE_SECONDS, SCORE, TICK_HZ } from '../../src/sim/constants.js';
@@ -48,7 +49,7 @@ describe('stage01', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  test('stage01: createWorld가 받아들인다', () => { expect(() => createWorld(stage01, 1)).not.toThrow(); });
+  test('stage01: (난이도를 푼 뒤) createWorld가 받아들인다', () => { expect(() => createWorld(loadStage('stage01'), 1)).not.toThrow(); });
 });
 
 describe('목숨', () => {

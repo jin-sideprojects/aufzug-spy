@@ -2,8 +2,7 @@
 // URL options: ?stage=stage01|proto  ?seed=N  ?theme=dark|light  ?play=1 (skip title)
 //              ?preview=1 (rig preview)  ?tune=1 (elevator feel panel)
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
-import stage01 from '../stages/stage01.json';
-import proto from '../stages/proto.json';
+import { loadStage, stageNames } from './game/stages.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
 import { createScenes } from './game/scenes.js';
@@ -23,9 +22,8 @@ import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
 import { DEFAULT_SETTINGS, settingsHit, inEntry, applySettingsAction } from './game/settingsScreen.js';
 
-const STAGES = { stage01, proto };
 const params = new URLSearchParams(location.search);
-const stageDef = STAGES[params.get('stage')] || stage01;
+const stageDef = loadStage(stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01');
 const seed = Number(params.get('seed') || 1);
 const canvas = document.getElementById('game');
 let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };

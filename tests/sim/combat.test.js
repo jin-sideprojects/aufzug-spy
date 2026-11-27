@@ -1,6 +1,8 @@
 import { test, expect, describe } from 'vitest';
 import mini from '../fixtures/mini.json';
-import stage01 from '../../stages/stage01.json';
+import stage01raw from '../../stages/stage01.json';
+import { loadStage } from '../../src/game/stages.js';
+const stage01 = loadStage('stage01');
 import { createWorld, step, worldHash } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
 import { createEnemy } from '../../src/sim/enemy.js';
@@ -148,18 +150,19 @@ describe('깔림', () => {
 });
 
 describe('적 생성', () => {
-  test('적은 파란 문에서 나오고, 수는 MAX_ENEMIES를 넘지 않는다', () => {
+  test('적은 파란 문에서 나오고, 수는 스테이지 난이도의 maxEnemies를 넘지 않는다', () => {
     const w = createWorld(stage01, 3);
     w.player.state = 'door'; w.player.doorT = -1e9;          // keep the player out of reach so the run lasts
-    const blueXs = stage01.doors.filter((d) => d.kind === 'blue').map((d) => `${d.floor}:${d.col * COL_PX + COL_PX / 2}`);
+    const blueXs = stage01raw.doors.filter((d) => d.kind === 'blue').map((d) => `${d.floor}:${d.col * COL_PX + COL_PX / 2}`);
     let maxAlive = 0, spawned = 0;
     for (let i = 0; i < 8000; i++) {
       step(w, 0);
       for (const ev of w.events) if (ev.type === 'enemySpawn') { spawned++; expect(blueXs).toContain(`${ev.floor}:${ev.x}`); }
       maxAlive = Math.max(maxAlive, w.enemies.filter((e) => e.state !== 'dead').length);
     }
-    expect(spawned).toBeGreaterThanOrEqual(MAX_ENEMIES);
-    expect(maxAlive).toBeLessThanOrEqual(MAX_ENEMIES);
+    expect(spawned).toBeGreaterThanOrEqual(w.difficulty.maxEnemies);
+    expect(maxAlive).toBeLessThanOrEqual(w.difficulty.maxEnemies);
+    expect(maxAlive).toBeGreaterThan(0);
   });
 
   test('생성 간격은 world.rng로 정해져 시드마다 다르고 같은 시드면 같다', () => {
@@ -167,6 +170,7 @@ describe('적 생성', () => {
     expect(firstSpawn(1)).toBe(firstSpawn(1));
     const ticks = new Set([1, 2, 3, 4, 5].map(firstSpawn));
     expect(ticks.size).toBeGreaterThan(1);
-    for (const t of ticks) { expect(t).toBeGreaterThanOrEqual(ENEMY_SPAWN_TICKS[0]); expect(t).toBeLessThanOrEqual(ENEMY_SPAWN_TICKS[1] + 1); }
+    const [lo, hi] = stage01.difficulty.spawnTicks;
+    for (const t of ticks) { expect(t).toBeGreaterThanOrEqual(lo); expect(t).toBeLessThanOrEqual(hi + 1); }
   });
 });

@@ -1,6 +1,7 @@
 {
   "id": "stage01",
   "floors": 15,
+  "difficulty": "easy",
   "shafts": [
     { "id": "A", "col": 2, "kind": "manual", "minFloor": 8, "maxFloor": 14, "startFloor": 14 },
     { "id": "C", "col": 6, "kind": "auto", "minFloor": 3, "maxFloor": 11, "startFloor": 7 },

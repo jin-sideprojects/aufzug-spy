@@ -145,6 +145,6 @@ function loseLife(world) {
     if (el.rider === 'enemy') el.rider = null;
     if (el.call?.enemy) el.call = null;
   }
-  world.spawnT = world.rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]);
+  world.spawnT = world.rng.int(world.difficulty.spawnTicks[0], world.difficulty.spawnTicks[1]);
   world.events.push({ type: 'respawn', floor: cp.floor, x: cp.x });
 }

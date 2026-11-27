@@ -1,0 +1,4 @@
+{
+  "standard": { "maxEnemies": 4, "spawnTicks": [120, 240], "aimTicks": 20, "highShot": 0.7, "fireCooldown": 60, "sightPx": 700, "speed": 150 },
+  "easy": { "maxEnemies": 2, "spawnTicks": [180, 360], "aimTicks": 32, "highShot": 0.75, "fireCooldown": 90, "sightPx": 600, "speed": 130, "ridesElevators": true }
+}

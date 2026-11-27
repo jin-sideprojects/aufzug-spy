@@ -13,16 +13,16 @@ const centre = (col) => col * COL_PX + COL_PX / 2;
 export const enemyAlive = (e) => e.state !== 'dead';
 
 export function createEnemy(world, { floor, x, facing = 1 }) {
-  const e = { id: world.nextEnemyId++, floor, x, state: 'emerge', facing, cooldown: ENEMY_FIRE_COOLDOWN / 2, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
+  const e = { id: world.nextEnemyId++, floor, x, state: 'emerge', facing, cooldown: world.difficulty.fireCooldown / 2, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
   world.enemies.push(e);
   return e;
 }
 
 export function stepSpawner(world) {
   if (world.spawnT > 0) { world.spawnT -= 1; return; }
-  world.spawnT = world.rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]);
+  world.spawnT = world.rng.int(world.difficulty.spawnTicks[0], world.difficulty.spawnTicks[1]);
   const blue = world.doors.filter((d) => d.kind === 'blue');
-  if (!blue.length || world.enemies.filter(enemyAlive).length >= MAX_ENEMIES) return;
+  if (!blue.length || world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies) return;
   const near = blue.filter((d) => Math.abs(d.floor - Math.round(world.player.floor)) <= 2);
   const pool = near.length ? near : blue;
   const d = pool[world.rng.int(0, pool.length - 1)];
@@ -33,7 +33,7 @@ export function stepSpawner(world) {
 
 const playerVisibleTo = (world, e) => {
   const p = world.player;
-  return p.state !== 'dead' && p.state !== 'door' && p.floor === e.floor && Math.abs(p.x - e.x) <= ENEMY_SIGHT_PX;
+  return p.state !== 'dead' && p.state !== 'door' && p.floor === e.floor && Math.abs(p.x - e.x) <= world.difficulty.sightPx;
 };
 
 // would stepping to nx walk into a shaft column that has a car on this floor?
@@ -83,7 +83,7 @@ function stepRide(world, e) {
       if (x < X_MIN || x > X_MAX) { side = -side; x = c + side * (HALF_ZONE + 1); }
       Object.assign(e, { x, floor: f, facing: side, ridingShaft: null, dest: null, stateT: 0 });
       el.rider = null; el.holdT = 0;
-      if (playerHere && e.cooldown === 0) { e.state = 'aim'; e.aimHigh = world.rng.next() < ENEMY_HIGH_SHOT; } else e.state = 'walk';
+      if (playerHere && e.cooldown === 0) { e.state = 'aim'; e.aimHigh = world.rng.next() < world.difficulty.highShot; } else e.state = 'walk';
       world.events.push({ type: 'enemyExit', id: e.id, floor: f, faced: playerHere });
       return;
     }
@@ -94,8 +94,8 @@ function stepRide(world, e) {
 }
 
 function walk(world, e, dir, canBoard = false) {
-  const nx = e.x + (dir * ENEMY_SPEED) / TICK_HZ;
-  if (canBoard && tryBoard(world, e, nx)) return;
+  const nx = e.x + (dir * world.difficulty.speed) / TICK_HZ;
+  if (canBoard && world.difficulty.ridesElevators !== false && tryBoard(world, e, nx)) return;
   if (blocked(world, e, nx)) { e.facing = -dir; return; }
   e.x = nx; e.facing = dir;
   e.animPhase = (e.animPhase + 1 / (0.9 * TICK_HZ)) % 1;
@@ -113,7 +113,7 @@ export function stepEnemy(world, e) {
     case 'walk':
       if (sees) {
         e.facing = dx < 0 ? -1 : 1;
-        if (e.cooldown === 0) { e.state = 'aim'; e.stateT = 0; e.aimHigh = world.rng.next() < ENEMY_HIGH_SHOT; break; }
+        if (e.cooldown === 0) { e.state = 'aim'; e.stateT = 0; e.aimHigh = world.rng.next() < world.difficulty.highShot; break; }
         if (Math.abs(dx) > ENEMY_KEEP_PX) walk(world, e, e.facing);
       } else walk(world, e, e.facing, true);
       break;
@@ -122,9 +122,9 @@ export function stepEnemy(world, e) {
       break;
     case 'aim':
       if (sees) e.facing = dx < 0 ? -1 : 1;
-      if (e.stateT >= ENEMY_AIM_TICKS) {
+      if (e.stateT >= world.difficulty.aimTicks) {
         fireBullet(world, { owner: 'enemy', floor: e.floor, x: e.x, facing: e.facing, high: e.aimHigh });
-        e.cooldown = ENEMY_FIRE_COOLDOWN * (world.floors[e.floor]?.darkTicks > 0 ? 2 : 1);
+        e.cooldown = world.difficulty.fireCooldown * (world.floors[e.floor]?.darkTicks > 0 ? 2 : 1);
         e.state = 'shoot'; e.stateT = 0;
       }
       break;
