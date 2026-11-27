@@ -42,6 +42,9 @@
     { "floor": 9, "col": 7 },
     { "floor": 8, "col": 2 }
   ],
+  "missions": [
+    { "type": "seal", "count": 2 }
+  ],
   "spawn": { "floor": 16, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
 }

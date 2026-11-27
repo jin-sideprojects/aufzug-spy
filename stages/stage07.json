@@ -43,6 +43,9 @@
     { "floor": 9, "col": 6 },
     { "floor": 1, "col": 5 }
   ],
+  "missions": [
+    { "type": "noHit", "allow": 2 }
+  ],
   "spawn": { "floor": 17, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
 }

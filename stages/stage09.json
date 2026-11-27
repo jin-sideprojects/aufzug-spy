@@ -4,20 +4,39 @@
   "difficulty": "elite",
   "theme": "lab",
   "shafts": [
-    { "id": "A", "col": 2, "kind": "manual", "minFloor": 12, "maxFloor": 18, "startFloor": 18 },
-    { "id": "B", "col": 4, "kind": "auto", "minFloor": 6, "maxFloor": 14, "startFloor": 10 },
-    { "id": "C", "col": 7, "kind": "manual", "minFloor": 0, "maxFloor": 9, "startFloor": 9 },
-    { "id": "K", "col": 10, "kind": "cargo", "minFloor": 9, "maxFloor": 17, "startFloor": 17 }
+    {
+      "id": "A",
+      "col": 2,
+      "kind": "manual",
+      "minFloor": 8,
+      "maxFloor": 18,
+      "startFloor": 18,
+      "stops": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    { "id": "B", "col": 4, "kind": "auto", "minFloor": 3, "maxFloor": 10, "startFloor": 6 },
+    { "id": "C", "col": 7, "kind": "manual", "minFloor": 0, "maxFloor": 8, "startFloor": 8 },
+    { "id": "K", "col": 10, "kind": "cargo", "minFloor": 12, "maxFloor": 14, "startFloor": 12 }
   ],
   "doors": [
     { "floor": 17, "col": 8, "kind": "red" },
     { "floor": 16, "col": 0, "kind": "blue" },
-    { "floor": 14, "col": 6, "kind": "blue" },
-    { "floor": 13, "col": 5, "kind": "red" },
+    { "floor": 15, "col": 5, "kind": "red" },
+    { "floor": 14, "col": 5, "kind": "blue" },
+    { "floor": 13, "col": 1, "kind": "hidden" },
+    { "floor": 13, "col": 5, "kind": "blue" },
     { "floor": 12, "col": 3, "kind": "red" },
-    { "floor": 11, "col": 8, "kind": "blue" },
+    { "floor": 11, "col": 11, "kind": "blue" },
     { "floor": 9, "col": 3, "kind": "red" },
-    { "floor": 8, "col": 5, "kind": "hidden" },
     { "floor": 8, "col": 9, "kind": "blue" },
     { "floor": 6, "col": 9, "kind": "blue" },
     { "floor": 5, "col": 3, "kind": "red" },
@@ -27,23 +46,33 @@
     { "floor": 0, "col": 9, "kind": "blue" }
   ],
   "lights": [
-    { "floor": 17, "col": 6 },
-    { "floor": 14, "col": 3 },
-    { "floor": 11, "col": 3 },
+    { "floor": 17, "col": 8 },
+    { "floor": 15, "col": 9 },
+    { "floor": 13, "col": 8 },
+    { "floor": 10, "col": 0 },
     { "floor": 8, "col": 11 },
-    { "floor": 6, "col": 5 },
-    { "floor": 3, "col": 6 }
+    { "floor": 5, "col": 8 },
+    { "floor": 2, "col": 6 }
   ],
   "items": [
-    { "floor": 14, "col": 0, "kind": "armor" },
-    { "floor": 6, "col": 1, "kind": "armor" }
+    { "floor": 14, "col": 1, "kind": "armor" },
+    { "floor": 7, "col": 0, "kind": "armor" }
   ],
   "bombs": [
     { "floor": 17, "col": 6 },
-    { "floor": 13, "col": 6 },
-    { "floor": 12, "col": 8 },
-    { "floor": 5, "col": 5 },
-    { "floor": 4, "col": 3 }
+    { "floor": 16, "col": 11 },
+    { "floor": 12, "col": 6 },
+    { "floor": 5, "col": 1 },
+    { "floor": 1, "col": 5 }
+  ],
+  "missions": [
+    { "type": "hidden" },
+    {
+      "type": "seal",
+      "doors": [
+        { "floor": 14, "col": 5 }
+      ]
+    }
   ],
   "spawn": { "floor": 18, "col": 0 },
   "exit": { "floor": 0, "col": 11 }

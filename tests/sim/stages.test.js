@@ -77,6 +77,39 @@ describe('캠페인 10스테이지', () => {
     for (let i = 1; i < reds.length; i++) expect(reds[i]).toBeGreaterThanOrEqual(reds[i - 1]);
   });
 
+  test('스테이지 임무 배정(설계 4라운드)', () => {
+    const kinds = (n) => (loadStage(n).missions || []).map((m) => (m.type === 'seal' ? (m.doors ? 'sealDoors' : `seal${m.count}`) : m.type === 'noHit' ? `noHit${m.allow}` : m.type === 'time' ? `time${m.seconds}` : m.type));
+    expect(CAMPAIGN.map(kinds)).toEqual([[], ['seal1'], ['hidden'], ['seal2'], ['time150'], ['hidden', 'sealDoors'], ['noHit2'], ['seal2', 'time120'], ['hidden', 'sealDoors'], ['noHit1', 'seal2']]);
+  });
+
+  describe.each([['stage06', 3], ['stage09', 12]])('%s 단일 환승 퍼즐', (name, transfer) => {
+    const def = loadStage(name);
+    const hidden = def.doors.find((d) => d.kind === 'hidden');
+    const sealTargets = def.missions.find((m) => m.type === 'seal').doors;
+    const targets = [...new Set([hidden.floor, ...sealTargets.map((d) => d.floor)])];
+    test('목표 층(히든문·봉쇄 대상)에 서는 통로는 수동·화물 하나(Y)뿐', () => {
+      for (const f of targets) {
+        const here = def.shafts.filter((s) => servesFloor(s, f));
+        expect(here.length, `floor ${f}`).toBe(1);
+        expect(here[0].kind).not.toBe('auto');
+      }
+    });
+    test(`Y가 다른 통로와 만나는 층은 환승 층 ${transfer} 하나뿐이고, 시작층 통로로는 바로 못 간다`, () => {
+      const Y = def.shafts.find((s) => servesFloor(s, targets[0]));
+      const meets = shaftStops(Y).filter((f) => def.shafts.some((o) => o !== Y && servesFloor(o, f)));
+      expect(meets).toEqual([transfer]);
+      for (const s of def.shafts.filter((x) => servesFloor(x, def.spawn.floor))) for (const f of targets) expect(servesFloor(s, f)).toBe(false);
+    });
+    test('어느 정차 층에서 내려도 수동·화물만으로 시작층·출구·모든 빨간 문·목표 층에 갈 수 있다(복귀 경로)', () => {
+      const manual = def.shafts.filter((s) => s.kind !== 'auto');
+      const stopsAll = [...new Set(def.shafts.flatMap(shaftStops))];
+      for (const from of stopsAll) {
+        const r = reachableFloors({ ...def, shafts: manual, spawn: { floor: from, col: 0 } });
+        for (const f of [def.spawn.floor, def.exit.floor, ...targets, ...def.doors.filter((d) => d.kind === 'red').map((d) => d.floor)]) expect(r.has(f), `${from}→${f}`).toBe(true);
+      }
+    });
+  });
+
   describe.each(CAMPAIGN)('%s', (name) => {
     const def = loadStage(name);
     test('id·옥상 시작·1층 탈출, createWorld가 받아들인다', () => {
