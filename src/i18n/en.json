@@ -62,5 +62,18 @@
   "pause.resume": "Resume",
   "pause.restart": "Restart",
   "pause.settings": "Settings",
-  "pause.title": "Title screen"
+  "pause.title": "Title screen",
+  "select.title": "SELECT STAGE",
+  "select.free": "FREE",
+  "stagetheme.office": "OFFICE",
+  "stagetheme.hotel": "HOTEL",
+  "stagetheme.broadcast": "TV STATION",
+  "stagetheme.bank": "BANK",
+  "stagetheme.lab": "LAB",
+  "stagetheme.hq": "ENEMY HQ",
+  "daily.title": "DAILY CHALLENGE",
+  "daily.best": "BEST",
+  "daily.play": "Play today's run",
+  "board.title": "LEADERBOARD",
+  "board.you": "YOU"
 }

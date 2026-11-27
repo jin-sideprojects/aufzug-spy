@@ -2,6 +2,8 @@
 // pause overlay, stage select, daily challenge card and leaderboard, first-stage hints.
 // Render only: everything is drawn from plain view models; colours come from theme.ui, words from en.json.
 import { t } from '../i18n/index.js';
+import { stageAccent } from './theme.js';
+import { campaign, loadStage } from '../game/stages.js';
 
 // Shrink the font until `text` fits in maxW (never below min). Returns the size used; g.font is set.
 export function fitFont(g, T, text, maxW, size, min = 18, weight = 900) {
@@ -76,4 +78,87 @@ export function drawPauseOverlay(g, T, model = {}) {
 export function pauseHit(x, y) {
   for (const [k, r] of Object.entries(PAUSE_LAYOUT.buttons)) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return k;
   return null;
+}
+
+// ---- stage select --------------------------------------------------------------------------------
+// 2 × 5 cards for stages 1-10, the daily challenge card under them, Back at the bottom.
+const CARD = { w: 470, h: 236 }, GRID_X = (1080 - 2 * CARD.w - 30) / 2, GRID_Y = 240;
+export const STAGE_SELECT_LAYOUT = {
+  cards: Array.from({ length: 10 }, (_, i) => ({ x: GRID_X + (i % 2) * (CARD.w + 30), y: GRID_Y + Math.floor(i / 2) * (CARD.h + 24), ...CARD })),
+  daily: { x: GRID_X, y: 1550, w: 2 * CARD.w + 30, h: 170 },
+  back: { x: 340, y: 1770, w: 400, h: 106 },
+};
+
+// progress: { cleared: [n...], missions: [n...] }; opts: { unlocked, selected }
+export function stageSelectModel(progress = {}, opts = {}) {
+  const stages = campaign().map((name, i) => {
+    const def = loadStage(name), n = i + 1;
+    return { n, theme: def.theme, free: !!def.free, locked: !def.free && !opts.unlocked, cleared: (progress.cleared || []).includes(n), missions: (progress.missions || []).includes(n) };
+  });
+  return { stages, selected: opts.selected ?? null, daily: opts.daily ?? null };
+}
+
+export function stageSelectHit(x, y) {
+  const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  const i = STAGE_SELECT_LAYOUT.cards.findIndex(inR);
+  if (i >= 0) return i + 1;
+  if (inR(STAGE_SELECT_LAYOUT.daily)) return 'daily';
+  if (inR(STAGE_SELECT_LAYOUT.back)) return 'back';
+  return null;
+}
+
+function drawLock(g, T, x, y) {
+  g.strokeStyle = T.ui.lock; g.lineWidth = 7; g.beginPath(); g.arc(x, y - 10, 15, Math.PI, 0); g.stroke();
+  g.fillStyle = T.ui.lock; g.fillRect(x - 24, y - 12, 48, 38);
+  g.fillStyle = T.ui.lock; g.fillRect(x - 28, y + 22, 56, 6);
+  g.fillStyle = T.ui.panel; g.fillRect(x - 3, y, 6, 14);                     // keyhole
+}
+
+function drawStarBadge(g, x, y, r, color) {
+  g.fillStyle = color; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill();
+}
+function drawMedalBadge(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+
+export function drawStageSelect(g, T, model) {
+  const U = T.ui, L = STAGE_SELECT_LAYOUT;
+  g.fillStyle = T.banner.bg; g.fillRect(0, 0, 1080, 1920);
+  fitText(g, T, t('select.title'), 540, 140, 1000, 72, U.text);
+  model.stages.forEach((s, i) => {
+    const r = L.cards[i], sel = model.selected === s.n;
+    g.save(); roundRect(g, r.x, r.y, r.w, r.h, 26); g.fillStyle = U.panel; g.fill();
+    if (sel) glow(g, T, U.btnOnEdge);
+    g.strokeStyle = sel ? U.btnOnEdge : U.btnEdge; g.lineWidth = sel ? 6 : 3; g.stroke(); g.restore();
+    g.fillStyle = stageAccent(s.theme); g.fillRect(r.x + 18, r.y + 26, 10, r.h - 52);          // building theme point colour
+    fitText(g, T, String(s.n), r.x + 98, r.y + r.h / 2 - 10, 120, 110, s.locked ? U.dim : U.text);
+    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 170, r.y + 70, r.w - 200, 40, U.dim, 'left');
+    if (s.free) fitText(g, T, t('select.free'), r.x + 170, r.y + 122, r.w - 200, 30, U.edge, 'left');
+    if (s.locked) {
+      g.fillStyle = U.scrim; g.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
+      drawLock(g, T, r.x + r.w - 80, r.y + r.h / 2);
+    } else {
+      drawStarBadge(g, r.x + 200, r.y + r.h - 50, 24, s.cleared ? U.badge : U.badgeOff);   // cleared
+      drawMedalBadge(g, r.x + 262, r.y + r.h - 50, 20, s.missions ? U.badge : U.badgeOff);  // all missions done
+    }
+  });
+  drawDailyCard(g, T, L.daily, model.daily);
+  drawButton(g, T, L.back, t('settings.back'), { size: 40 });
+}
+
+// ---- daily challenge -----------------------------------------------------------------------------
+// daily: { date: 'YYYY-MM-DD', best: seconds|null } (data from the future Play Games integration)
+export function drawDailyCard(g, T, r, daily) {
+  const U = T.ui;
+  g.save(); roundRect(g, r.x, r.y, r.w, r.h, 28); g.fillStyle = U.btnPrimary; g.fill(); glow(g, T, U.edge); g.strokeStyle = U.edge; g.lineWidth = 4; g.stroke(); g.restore();
+  drawCalendarIcon(g, T, r.x + 80, r.y + r.h / 2);
+  fitText(g, T, t('daily.title'), r.x + 150, r.y + 52, r.w - 190, 46, U.text, 'left');
+  const sub = daily?.best != null ? `${daily.date ?? ''}  ${t('daily.best')} ${fmt(daily.best)}` : `${daily?.date ?? ''}  ${t('daily.play')}`;
+  fitText(g, T, sub.trim(), r.x + 150, r.y + 116, r.w - 190, 32, U.dim, 'left');
+}
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function drawCalendarIcon(g, T, x, y) {
+  g.strokeStyle = T.ui.edge; g.lineWidth = 5; g.strokeRect(x - 34, y - 30, 68, 62);
+  g.fillStyle = T.ui.edge; g.fillRect(x - 34, y - 30, 68, 16);
+  g.fillRect(x - 20, y - 42, 6, 18); g.fillRect(x + 14, y - 42, 6, 18);
 }

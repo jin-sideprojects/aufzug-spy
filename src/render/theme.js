@@ -125,6 +125,8 @@ export function getTheme() {
   return merged;
 }
 export function setTheme(name) { if (THEMES[name]) { current = THEMES[name]; merged = null; } return getTheme(); }
+// a building theme's point colour (its trim line) in the current day/night theme — stage select cards
+export const stageAccent = (name) => STAGE_PALETTES[name]?.[current.name]?.trimLine ?? current.trimLine;
 export const otherTheme = () => (current.name === 'dark' ? 'light' : 'dark');
 
 // search = location.search ('?theme=light'), settings = saved settings object
