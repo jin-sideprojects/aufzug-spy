@@ -4,7 +4,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도.
-- 테스트 **261개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **280개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -20,6 +20,7 @@ node tools/record.mjs                         # 6층 시제품 데모(stage=prot
 node tools/stills.mjs                         # 테마·호출·어두운 층·전투 스틸 → out/stills/
 ```
 - URL 옵션: `?stage=stage01|proto` `?seed=N` `?theme=dark|light` `?play=1`(타이틀 건너뜀) `?tune=1`(엘리베이터 손맛 조정 패널) `?preview=1`(졸라맨 동작 미리보기) `?record=1[&bot=1]`.
+- 조작 배치: 설정 > Move pad Left/Right(저장). Right면 이동 패드 오른쪽, 쏘기·점프 왼쪽(거울).
 - 키보드: 화살표, Space 점프, X 쏘기, Shift 달리기, T 테마 전환, S 설정(타이틀에서), R 다시 시작, Esc 뒤로.
 - 녹화·스틸 도구는 **스튜디오의 Playwright를 읽기 전용으로 import**하고 ffmpeg는 `C:\Users\hissh\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe`(환경변수 `FFMPEG`로 바꿀 수 있음). 개발 서버가 떠 있어야 한다. `out/`은 git 제외.
 - 앱의 브라우저 창이 숨겨져 있으면 requestAnimationFrame이 느려져서 실시간 확인이 어렵다 → 녹화·스틸 도구(결정론 재생)로 확인한다.
@@ -50,7 +51,7 @@ tools/          botrun, record, stills
 
 ## 주요 결정(이유는 커밋 메시지에)
 - 결정론(고스트 대비): 점프 높이는 포물선 산술(삼각함수 금지, 테스트가 검사). 엘리베이터 조정값은 `createWorld` 때 `world.tuning`으로 복사·고정되어 해시에 포함(?tune=1 슬라이더는 개발용으로 현재 월드에 다시 고정). 회색 블록 색은 `theme.dead.blocks`.
-- 엘리베이터: ▲▼ 누르는 만큼 운전, 떼면 제동(ELEV_BRAKE 30, ≤5틱). 층 0.32층 앞에서 떼면 정확히 그 층에 붙는 멈춤 보조(STOP_ASSIST). 허용 오차 0.06층 밖이면 층 사이에 서고 문이 안 열림. 조정값은 `TUNING`(?tune=1).
+- 엘리베이터: ▲▼ 누르는 만큼 운전, 떼면 제동(ELEV_BRAKE 30, ≤5틱). **짧게 탭(≤12틱=0.2초, TAP_TICKS)하면 정확히 한 층**(연속 탭은 층이 더해짐, 탭 이동 중 길게 누르면 손 운전). **멈춤 보조(STOP_ASSIST 0.35)**: 뗐을 때 자연 정지점에서 가장 가까운 층이 0.35층 안이면 그 층에 정확히 선다(지나쳤으면 제동 후 천천히 되돌아옴). 휴대폰 실기에서 '한 번에 맞추기 어렵다'는 피드백으로 바꿈 — 첫 시도 성공률(손 오차 ±0.35층): 이전 43~49% → 95~96%, 탭 100% (`node tools/stopmeasure.mjs`). 너무 쉬우면 ?tune=1의 보조 후보(0.2/0.35/0.5)로 비교. 허용 오차 0.06층 밖이면 층 사이에 서고 문이 안 열림. 조정값은 `TUNING`(?tune=1).
 - 자동 엘리베이터는 모든 층에 1.5초 정차, 끝에서 방향 전환. 그 안에서 ▼는 엎드리기.
 - 빈 일반/화물 엘리베이터 호출: 통로 앞에서 ▲▼, 0.8층/초(화물 절반), 운행 범위 밖·통로 안·적 탑승 중이면 거절(빨간 램프). 닫히는 중인 빈 차 문은 ▲로 다시 열림. 호출된 차는 3초 뒤 문 닫고 대기.
 - 탈 때 누른 ◀▶는 한 번 떼야 내림. lateBoard(닫히는 마지막 25%)는 같은 차·같은 층 재탑승이면 없음.
@@ -72,8 +73,12 @@ tools/          botrun, record, stills
 - 빌드: `powershell -File tools/android-build.ps1`(이 셸에만 JAVA_HOME/ANDROID_HOME 설정) → `android/app/build/outputs/apk/debug/app-debug.apk`(약 4.2MB, 디버그 서명). 웹 코드를 바꾸면 `npm run build && npx cap sync android` 후 다시 빌드.
 - 기기 연결용 adb: `C:Usershissh.bubblewrapandroid_sdkplatform-toolsadb.exe`(무선 디버깅). Bubblewrap SDK는 platforms 36 / build-tools 35.0.0·36.1.0도 있음.
 - Android Studio는 설치돼 있지만 그 설정의 SDK 경로(`%LOCALAPPDATA%AndroidSdk`)는 비어 있음 → Studio에서 열 때 Settings > Android SDK 위치를 `D:AndroidSdk`로 지정.
+- 2026-11-27: 탭 이동·멈춤 보조·조작 배치가 들어간 APK를 다시 설치(logcat 앱 오류 없음, `libmigui.so` 메시지는 MIUI 시스템 것).
 - 2026-11-27: 디버그 APK를 Redmi Note 9S 휴대폰(adb 38cb7631, 무선 디버깅)에 설치·실행 확인 — 타이틀 화면 정상, 앱 프로세스 logcat에 E/F 없음(MIUI 자체 System.err 경고만). 태블릿은 아직.
 - 아직 안 한 것: 태블릿 설치·실행, 상태바 숨김(전체 화면), 실기 체크리스트(계획 Task 5).
+
+## 할 일 목록(아직 만들지 않음)
+- **쉬운 모드(층 번호 탭 이동)**: 엘리베이터 안에서 층 번호를 탭하면 그 층으로 자동 이동. 사용자 요청으로 보류.
 
 ## 다음 할 일: 2차 계획 — Capacitor Android 포장 + 태블릿 실기 테스트
 1. 태블릿을 무선 디버깅으로 연결(`adb devices`에 `device`) → `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` → 실행·`adb logcat` 확인.

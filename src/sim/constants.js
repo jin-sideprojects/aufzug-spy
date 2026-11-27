@@ -34,7 +34,7 @@ export const CALL_RANGE_PX = 60;        // "just in front of the shaft": up to t
 TUNING.CALL_SPEED = CALL_SPEED;
 
 // ---- stop assist (final review) ----
-export const STOP_ASSIST = 0.32;        // floors: releasing ▲/▼ this close before a floor brakes exactly onto it
+export const STOP_ASSIST = 0.35;        // floors from the natural stop point to the nearest floor (was 0.32, ahead-only)        // floors: releasing ▲/▼ this close before a floor brakes exactly onto it
 TUNING.STOP_ASSIST = STOP_ASSIST;
 
 // ---- documents & escape (Task 6) ----
@@ -83,3 +83,7 @@ export const RUN_FACTOR = 1.6;          // BTN.RUN while walking: WALK_SPEED * R
 
 // ---- enemies ride elevators (round 2) ----
 export const ENEMY_RIDE_SPEED = 0.75;   // enemy-driven cars travel at this fraction of the car's own speed
+
+// ---- tap = one floor (phone feedback) ----
+export const TAP_TICKS = 12;            // ▲/▼ held this long or less = move exactly one floor
+TUNING.TAP_TICKS = TAP_TICKS;

@@ -9,3 +9,11 @@ export const BUTTON_LAYOUT = {
   FIRE: { x: 800, y: 1745, r: 112 },
   JUMP: { x: 970, y: 1575, r: 92 },
 };
+
+// 'left' = move pad on the left (default). 'right' = mirror: move pad right, fire/jump left.
+export function buttonLayout(side = 'left') {
+  if (side !== 'right') return BUTTON_LAYOUT;
+  const m = Object.fromEntries(Object.entries(BUTTON_LAYOUT).map(([k, b]) => [k, { ...b, x: 1080 - b.x }]));
+  [m.LEFT, m.RIGHT] = [m.RIGHT, m.LEFT];            // keep ◀ on the left of ▶
+  return m;
+}

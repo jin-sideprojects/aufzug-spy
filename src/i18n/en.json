@@ -42,5 +42,10 @@
   "settings.calibrate": "Hold the device level, tap to set",
   "settings.back": "Back",
   "settings.tiltDenied": "Motion sensor not available or not allowed",
-  "tune.stopAssist": "Stop assist (floors)"
+  "tune.stopAssist": "Stop assist (floors)",
+  "settings.controls": "Move pad",
+  "settings.controlsLeft": "Left",
+  "settings.controlsRight": "Right",
+  "tune.tapTicks": "Tap = 1 floor (ticks)",
+  "tune.assistPresets": "Assist presets"
 }

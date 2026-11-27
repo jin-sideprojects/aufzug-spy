@@ -10,7 +10,8 @@ const SLIDERS = [
   ['tune.accel', () => TUNING.ELEV_ACCEL, (v) => { TUNING.ELEV_ACCEL = v; }, 2, 60, 1],
   ['tune.brake', () => TUNING.ELEV_BRAKE, (v) => { TUNING.ELEV_BRAKE = v; }, 2, 90, 1],
   ['tune.callSpeed', () => TUNING.CALL_SPEED, (v) => { TUNING.CALL_SPEED = v; }, 0.2, 2.4, 0.1],
-  ['tune.stopAssist', () => TUNING.STOP_ASSIST, (v) => { TUNING.STOP_ASSIST = v; }, 0, 0.5, 0.02],
+  ['tune.stopAssist', () => TUNING.STOP_ASSIST, (v) => { TUNING.STOP_ASSIST = v; }, 0, 0.8, 0.01],
+  ['tune.tapTicks', () => TUNING.TAP_TICKS, (v) => { TUNING.TAP_TICKS = v; }, 0, 24, 1],
   ['tune.tolerance', () => TUNING.STOP_TOLERANCE, (v) => { TUNING.STOP_TOLERANCE = v; }, 0.01, 0.2, 0.01],
 ];
 
@@ -23,7 +24,8 @@ export function createTunePanel(onRestart, onTheme, onTune) {
     const name = document.createElement('div'); const input = document.createElement('input');
     Object.assign(input, { type: 'range', min, max, step: stepV, value: get() }); input.style.width = '100%';
     const show = () => { name.textContent = `${t(key)}: ${(+get()).toFixed(2)}`; };
-    input.addEventListener('input', () => { set(+input.value); onTune?.(); show(); });   // dev: re-freeze into the running world
+    input.addEventListener('input', () => { set(+input.value); onTune?.(); show(); });
+    input.addEventListener('sync', () => { input.value = get(); show(); });   // dev: re-freeze into the running world
     show(); row.append(name, input); box.append(row);
   }
   const themeRow = document.createElement('label'); themeRow.style.cssText = 'display:block;margin:6px 0';
@@ -31,6 +33,9 @@ export function createTunePanel(onRestart, onTheme, onTune) {
   for (const name of Object.keys(THEMES)) { const o = document.createElement('option'); o.value = name; o.textContent = t(`theme.${name}`); sel.append(o); }
   sel.value = getTheme().name; sel.addEventListener('change', () => onTheme?.(sel.value));
   themeRow.append(`${t('settings.theme')} `, sel); box.append(themeRow);
+  const presets = document.createElement('div'); presets.textContent = `${t('tune.assistPresets')}: `;   // stop-assist candidates to compare quickly
+  for (const v of [0.2, 0.35, 0.5]) { const b = document.createElement('button'); b.textContent = String(v); b.addEventListener('click', () => { TUNING.STOP_ASSIST = v; onTune?.(); box.querySelectorAll('input').forEach((i) => i.dispatchEvent(new Event('sync'))); }); presets.append(b); }
+  box.append(presets);
   const btn = document.createElement('button'); btn.textContent = t('tune.reset'); btn.style.cssText = 'margin-top:6px;width:100%'; btn.addEventListener('click', onRestart); box.append(btn);
   const out = document.createElement('pre'); out.style.cssText = 'margin:8px 0 0;font:12px ui-monospace,monospace;white-space:pre'; box.append(out);
   document.body.append(box);

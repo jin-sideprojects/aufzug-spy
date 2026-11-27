@@ -273,6 +273,7 @@ export function drawScene(g, scene, world, settings = {}) {
     button(g, T, L.sensDown, '−', 64); button(g, T, L.sensUp, '+', 64);
     button(g, T, L.calibrate, t('settings.calibrate'), 34);
     button(g, T, L.theme, `${t('settings.theme')}: ${t(`theme.${settings.theme === 'light' ? 'light' : 'dark'}`)}`);
+    button(g, T, L.controlsSide, `${t('settings.controls')}: ${t(settings.controlsSide === 'right' ? 'settings.controlsRight' : 'settings.controlsLeft')}`);
     button(g, T, L.back, t('settings.back'));
     return;
   }

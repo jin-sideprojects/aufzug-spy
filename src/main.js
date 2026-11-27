@@ -10,7 +10,7 @@ import { createPointerRouter } from './game/pointerRouter.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createTouchPad } from './input/touch.js';
 import { createViewport, readSafeInsets, LOGICAL_W, LOGICAL_H } from './input/viewport.js';
-import { BUTTON_LAYOUT } from './input/layout.js';
+import { buttonLayout } from './input/layout.js';
 import { BTN } from './sim/input.js';
 import { TUNING } from './sim/constants.js';
 import { drawWorld, drawControls, drawActor, drawScene, createCamera, updateCamera } from './render/view.js';
@@ -59,7 +59,7 @@ function startGame() {
   window.addEventListener('resize', fit);
 
   const keyboard = createKeyboard(window);
-  touch = createTouchPad(BUTTON_LAYOUT);
+  touch = createTouchPad(buttonLayout(settings.controlsSide));
   const gamepad = createGamepad(() => navigator.getGamepads?.() ?? []);
   const tilt = createTilt({ sensitivity: settings.tiltSensitivity, level: settings.tiltLevel ?? 0 });
   tilt.enabled = !!settings.tilt;
@@ -76,6 +76,7 @@ function startGame() {
     }
     settings = applySettingsAction(settings, action);
     tilt.enabled = settings.tilt; tilt.setSensitivity(settings.tiltSensitivity);
+    if (action === 'controlsSide') touch.setLayout(buttonLayout(settings.controlsSide));
     if (action === 'theme') chooseTheme(settings.theme); else save(settings);
   };
   // title → play, clear/fail → title
@@ -120,7 +121,7 @@ function startGame() {
     g.save(); g.beginPath(); g.rect(0, 0, LOGICAL_W, LOGICAL_H); g.clip();
     drawWorld(g, world, cam);
     extra?.();
-    drawControls(g, BUTTON_LAYOUT, pressed);
+    drawControls(g, touch.layout, pressed);
     drawScene(g, scenes.current, world, settings);
     g.restore();
   };

@@ -11,7 +11,7 @@ export function useTuning(t) { TUNING = t || DEFAULT_TUNING; }
 
 export function createElevator(shaft) {
   return { shaftId: shaft.id, kind: shaft.kind, y: shaft.startFloor, vy: 0, doors: 'closed', doorT: 0, rider: null, dir: 1, waitT: 0,
-    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null };
+    call: null, parked: false, holdT: -1, refuseT: 0, refuseFloor: -1, assist: null, press: null };
 }
 
 const nearest = (y) => Math.round(y);
@@ -62,17 +62,26 @@ function stepCalled(el) {
 
 // Stop assist: on release, if a floor lies within STOP_ASSIST ahead of the car (and inside the shaft),
 // brake exactly onto it instead of stopping wherever the brake ends. Further away: plain braking.
+// target = the floor nearest to where plain braking would stop, if within STOP_ASSIST of it
 function chooseAssist(el, shaft) {
-  const dir = Math.sign(el.vy), y = el.y;
-  const ahead = dir > 0 ? Math.floor(y + 1e-9) + 1 : Math.ceil(y - 1e-9) - 1;
-  const near = Math.abs(y - Math.round(y)) <= 1e-9 ? null : ahead;
-  if (near === null || near < shaft.minFloor || near > shaft.maxFloor) return null;
-  return Math.abs(near - y) <= TUNING.STOP_ASSIST ? near : null;
+  const stopAt = el.y + Math.sign(el.vy) * (el.vy * el.vy) / (2 * TUNING.ELEV_BRAKE);
+  const f = Math.round(stopAt);
+  if (f < shaft.minFloor || f > shaft.maxFloor) return null;
+  return Math.abs(stopAt - f) <= TUNING.STOP_ASSIST ? f : null;
 }
+const SNAP_BACK_SPEED = 0.8;   // floors/s: gliding back to a floor the car slid past
 
 function stepAssist(el) {
   const dist = el.assist - el.y, dir = Math.sign(el.vy);
-  if (dir === 0 || Math.sign(dist) !== dir || Math.abs(dist) < 1e-6) { el.y = el.assist; el.assist = null; arrive(el); return; }
+  if (Math.abs(dist) < 1e-6) { el.y = el.assist; el.assist = null; arrive(el); return; }
+  if (dir !== 0 && Math.sign(dist) !== dir) {                 // slid past it: brake normally first
+    el.vy = approach(el.vy, 0); el.y += el.vy * DT; return;
+  }
+  if (dir === 0) {                                             // stopped beyond it: glide back slowly
+    const step = Math.sign(dist) * SNAP_BACK_SPEED * DT;
+    if (Math.abs(step) >= Math.abs(dist)) { el.y = el.assist; el.assist = null; arrive(el); } else el.y += step;
+    return;
+  }
   const a = (el.vy * el.vy) / (2 * Math.abs(dist));
   const v = el.vy - dir * a * DT;
   el.vy = Math.sign(v) === dir && Math.abs(v) > 1e-6 ? v : 0;   // float residue counts as stopped
@@ -110,8 +119,29 @@ function stepAuto(el, shaft) {
 }
 
 // drive: -1 | 0 | 1 from the rider (ignored by auto)
+// Short press (≤ TAP_TICKS, door closing time included) = exactly one floor in that direction,
+// done as a constant-speed trip; taps chain (each adds a floor). A longer hold drives by hand.
+function trackPress(el, drive, shaft) {
+  if (drive !== 0) {
+    if (!el.press || el.press.dir !== drive) {
+      const from = el.call?.tap ? el.call.floor : alignedFloor(el) ?? (drive > 0 ? Math.floor(el.y + 1e-9) : Math.ceil(el.y - 1e-9));
+      el.press = { dir: drive, ticks: 0, from };
+    }
+    if (el.call?.tap) el.call = null;                 // back to hand control while held
+    el.press.ticks += 1;
+    return;
+  }
+  if (!el.press) return;
+  const p = el.press; el.press = null;
+  const target = p.from + p.dir;
+  if (p.ticks <= TUNING.TAP_TICKS && target >= shaft.minFloor && target <= shaft.maxFloor) {
+    el.call = { floor: target, speed: TUNING.ELEV_SPEED[el.kind], tap: true }; el.assist = null;
+  }
+}
+
 export function stepElevator(el, drive, shaft) {
   if (el.refuseT > 0) el.refuseT -= 1;
+  if (el.kind !== 'auto' && el.rider === 'player') trackPress(el, drive, shaft);
   if (el.kind === 'auto' && el.doors !== 'closed') el.waitT += 1;
   if (stepDoors(el, drive)) return;
   if (el.kind === 'auto') stepAuto(el, shaft);
