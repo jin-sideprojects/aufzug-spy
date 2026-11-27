@@ -2,7 +2,8 @@
 import { COL_PX, COLS, TICK_HZ, WALK_SPEED } from './constants.js';
 import { createRng } from './rng.js';
 import { createBuilding } from './building.js';
-import { dirX } from './input.js';
+import { dirX, dirY } from './input.js';
+import { createElevator, stepElevator } from './elevator.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
@@ -12,6 +13,7 @@ export function createWorld(def, seed) {
     status: 'playing',
     rng: createRng(seed),
     building,
+    elevators: building.shafts.map(createElevator),
     player: { floor: building.spawn.floor, x: building.spawn.col * COL_PX + COL_PX / 2, vx: 0, facing: 1 },
     events: [],
   };
@@ -21,6 +23,7 @@ export function step(world, cmd) {
   if (world.status !== 'playing') return;
   world.tick += 1;
   world.events = [];
+  world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   const p = world.player;
   const dx = dirX(cmd);
   p.vx = dx * WALK_SPEED;
