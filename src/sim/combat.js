@@ -3,6 +3,7 @@
 import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KICK_MIN_HEIGHT_PX, JUMP_CLEAR_PX, BODY_H, BULLET_H,
   CAR_H_FLOORS, DEATH_TICKS, ENEMY_SPAWN_TICKS, DOORWAY_MARGIN_PX, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
 import { jumpHeight } from './player.js';
+import { shieldUp } from './enemy.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
 
@@ -68,6 +69,7 @@ export function stepBullets(world) {
     }
     if (b.owner === 'player') {
       const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && Math.abs(b.x - e.x) < HIT_HALF_W);
+      if (e && shieldUp(e) && Math.sign(b.vx) === -e.facing) { world.events.push({ type: 'shieldBlock', id: e.id, floor: b.floor, x: b.x }); continue; }
       if (e) { killEnemy(world, e, 'shot'); continue; }
     } else if (playerHitBy(world, b)) { killPlayer(world, 'shot'); continue; }
     keep.push(b);

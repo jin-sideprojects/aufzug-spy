@@ -5,7 +5,7 @@
 // Any other car (closed, moving, occupied) is a wall to them.
 import { COL_PX, COLS, TICK_HZ, ENEMY_SPEED, ENEMY_EMERGE_TICKS, ENEMY_AIM_TICKS, ENEMY_SIGHT_PX, ENEMY_KEEP_PX, ENEMY_HIGH_SHOT,
   ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED,
-  DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX } from './constants.js';
+  DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX, FAST_SPEED, FAST_AIM, SHIELD_SPEED } from './constants.js';
 import { alignedFloor } from './elevator.js';
 import { fireBullet } from './combat.js';
 
@@ -13,15 +13,33 @@ const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2, HALF_ZONE = COL_PX
 const centre = (col) => col * COL_PX + COL_PX / 2;
 export const enemyAlive = (e) => e.state !== 'dead';
 
-export function createEnemy(world, { floor, x, facing = 1 }) {
-  const e = { id: world.nextEnemyId++, floor, x, state: 'emerge', facing, cooldown: world.difficulty.fireCooldown / 2, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
+// Variants: 'basic'; 'fast' walks FAST_SPEED× and aims FAST_AIM× as long; 'shield' walks
+// SHIELD_SPEED× and its shield stops the player's shots from the front, except while it aims/fires.
+export const VARIANTS = ['basic', 'fast', 'shield'];
+export const shieldUp = (e) => e.variant === 'shield' && e.state !== 'aim' && e.state !== 'shoot' && e.state !== 'dead';
+const speedOf = (world, e) => world.difficulty.speed * (e.variant === 'fast' ? FAST_SPEED : e.variant === 'shield' ? SHIELD_SPEED : 1);
+const aimTicksOf = (world, e) => (e.variant === 'fast' ? Math.round(world.difficulty.aimTicks * FAST_AIM) : world.difficulty.aimTicks);
+
+// the stage's variant mix; no world.rng draw when the stage has none (older stages replay unchanged)
+function pickVariant(world) {
+  const v = world.difficulty.variants;
+  if (!v || !((v.fast || 0) + (v.shield || 0) > 0)) return 'basic';
+  const r = world.rng.next();
+  if (r < (v.fast || 0)) return 'fast';
+  if (r < (v.fast || 0) + (v.shield || 0)) return 'shield';
+  return 'basic';
+}
+
+export function createEnemy(world, { floor, x, facing = 1, variant = 'basic' }) {
+  if (!VARIANTS.includes(variant)) throw new Error(`unknown enemy variant "${variant}"`);
+  const e = { id: world.nextEnemyId++, variant, floor, x, state: 'emerge', facing, cooldown: world.difficulty.fireCooldown / 2, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
   world.enemies.push(e);
   return e;
 }
 
 // Spawn rules (spread enemies over the building instead of one door next to the player):
 // a door is usable if it rested DOOR_SPAWN_COOLDOWN since its last enemy, was not the last door
-// used, its floor has no live enemy outside a car, and it is not right beside the player.
+// used (when there is more than one), its floor has no live enemy outside a car, and it is not right beside the player.
 // Doors within SPAWN_NEAR_FLOORS of the player are preferred; else any usable door; else skip.
 export function stepSpawner(world) {
   for (const d of world.doors) if (d.spawnRest > 0) d.spawnRest -= 1;
@@ -30,9 +48,9 @@ export function stepSpawner(world) {
   if (world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies) return;
   const p = world.player, pf = Math.round(p.floor);
   const occupied = new Set(world.enemies.filter((e) => enemyAlive(e) && e.state !== 'ride').map((e) => e.floor));
-  const usable = [];
+  const usable = [], manyBlue = world.doors.filter((d) => d.kind === 'blue').length > 1;
   world.doors.forEach((d, i) => {
-    if (d.kind !== 'blue' || d.spawnRest > 0 || i === world.lastSpawnDoor || occupied.has(d.floor)) return;
+    if (d.kind !== 'blue' || d.spawnRest > 0 || (i === world.lastSpawnDoor && manyBlue) || occupied.has(d.floor)) return;
     if (d.floor === pf && Math.abs(centre(d.col) - p.x) < SPAWN_MIN_PX) return;
     usable.push(i);
   });
@@ -42,8 +60,8 @@ export function stepSpawner(world) {
   const di = pool[world.rng.int(0, pool.length - 1)], d = world.doors[di];
   d.spawnRest = DOOR_SPAWN_COOLDOWN; world.lastSpawnDoor = di;
   const x = centre(d.col);
-  const e = createEnemy(world, { floor: d.floor, x, facing: p.x < x ? -1 : 1 });
-  world.events.push({ type: 'enemySpawn', id: e.id, floor: d.floor, x, door: di });
+  const e = createEnemy(world, { floor: d.floor, x, facing: p.x < x ? -1 : 1, variant: pickVariant(world) });
+  world.events.push({ type: 'enemySpawn', id: e.id, floor: d.floor, x, door: di, variant: e.variant });
 }
 
 const playerVisibleTo = (world, e) => {
@@ -109,7 +127,7 @@ function stepRide(world, e) {
 }
 
 function walk(world, e, dir, canBoard = false) {
-  const nx = e.x + (dir * world.difficulty.speed) / TICK_HZ;
+  const nx = e.x + (dir * speedOf(world, e)) / TICK_HZ;
   if (canBoard && world.difficulty.ridesElevators !== false && tryBoard(world, e, nx)) return;
   if (blocked(world, e, nx)) { e.facing = -dir; return; }
   e.x = nx; e.facing = dir;
@@ -137,7 +155,7 @@ export function stepEnemy(world, e) {
       break;
     case 'aim':
       if (sees) e.facing = dx < 0 ? -1 : 1;
-      if (e.stateT >= world.difficulty.aimTicks) {
+      if (e.stateT >= aimTicksOf(world, e)) {
         fireBullet(world, { owner: 'enemy', floor: e.floor, x: e.x, facing: e.facing, high: e.aimHigh });
         e.cooldown = world.difficulty.fireCooldown * (world.floors[e.floor]?.darkTicks > 0 ? 2 : 1);
         e.state = 'shoot'; e.stateT = 0;

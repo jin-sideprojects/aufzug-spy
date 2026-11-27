@@ -79,6 +79,12 @@ describe('그래픽 디테일', () => {
     expect(draw('shield').has(T.enemy.shield)).toBe(true);
     expect(draw(undefined).has(T.enemy.shield)).toBe(false);
   });
+  test('방패에 막힌 총알은 불꽃을 튀긴다', () => {
+    const fx = createFx(), w = W();
+    w.events = [{ type: 'shieldBlock', id: 1, floor: 1, x: 500 }];
+    fx.ingest(w);
+    expect(fx.items.filter((i) => i.kind === 'spark').length).toBeGreaterThan(0);
+  });
   test('문에 들어가는 동안 플레이어가 문 안으로 사라졌다 나타난다', () => {
     const inkCount = (doorT) => { const w = W(); Object.assign(w.player, { floor: 1, x: 135, state: 'door', doorT }); return recordCalls((g) => drawWorld(g, w, { y: 1 })).filter((c) => c.op === 'stroke' && c.style === getTheme().figure.ink && c.alpha < 1).length; };
     expect(inkCount(3)).toBeGreaterThan(0);     // fading in the doorway

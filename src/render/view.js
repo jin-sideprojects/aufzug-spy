@@ -6,6 +6,7 @@
 import { FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT_FALL_TICKS, DOOR_ENTER_TICKS } from '../sim/constants.js';
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
+import { shieldUp } from '../sim/enemy.js';
 import { drawStickman, muzzlePoint, enemyOutfit } from './stickman.js';
 import { getTheme, getStage } from './theme.js';
 import { drawScenery } from './scenery.js';
@@ -156,7 +157,8 @@ function drawShatter(g, x, y, seed, deadT) {
 function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, deadT, seed, alpha, outfit, shield }) {
   if (dead && deadT >= GREY_TICKS) { drawShatter(g, x, y, seed, deadT); return; }
   drawStickman(g, { action: dead ? 'fall' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, outfit, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
-  if (shield && !dead && !dark) { rect(g, x + facing * 26 - 8, y - 150, 16, 120, T.enemy.shield); }   // shield agent
+  if (shield === 'up' && !dead && !dark) rect(g, x + facing * 26 - 8, y - 150, 16, 120, T.enemy.shield);   // shield agent guarding
+  else if (shield === 'down' && !dead && !dark) rect(g, x - facing * 22 - 8, y - 110, 16, 80, T.enemy.shield); // slung on the back while it aims/fires
 }
 
 function playerAction(p) {
@@ -177,7 +179,7 @@ function drawEnemy(g, T, world, cam, e) {
   drawFigureState(g, T, { action, phase: e.state === 'shoot' ? e.stateT / 10 : e.state === 'aim' ? 0.3 : e.animPhase, facing: e.facing,
     x: e.x, y: screenY(cam, e.floor), dark: silhouetteMode(T) && isFloorDark(world, e.floor), role: 'enemy',
     dead: e.state === 'dead', deadT: e.deadT, seed: e.id * 7919, alpha: e.state === 'emerge' ? Math.min(1, e.stateT / ENEMY_EMERGE_TICKS) : undefined,
-    outfit: e.variant === 'fast' ? { ...enemyOutfit(T), color: T.enemy.fast, legs: T.enemy.fast } : undefined, shield: e.variant === 'shield' });
+    outfit: e.variant === 'fast' ? { ...enemyOutfit(T), color: T.enemy.fast, legs: T.enemy.fast } : undefined, shield: e.variant === 'shield' ? (shieldUp(e) ? 'up' : 'down') : false });
 }
 
 function drawBullet(g, T, world, cam, b) {

@@ -66,6 +66,10 @@ export const ENEMY_REMOVE_TICKS = 60;
 export const DOOR_SPAWN_COOLDOWN = 600; // a blue door rests 10 s after an enemy came out of it (phone feedback: one door kept spawning)
 export const SPAWN_NEAR_FLOORS = 3;     // spawns prefer doors within this many floors of the player
 export const SPAWN_MIN_PX = 270;        // never spawn on the player's floor closer than this
+// enemy variants (stages pick their mix with difficulty.variants = { fast, shield } chances)
+export const FAST_SPEED = 1.5;          // fast agent: walk speed multiplier
+export const FAST_AIM = 0.75;           // fast agent: aim (telegraph) time multiplier
+export const SHIELD_SPEED = 0.7;        // shield agent: walk speed multiplier
 export const FLASH_TICKS = 3;
 export const SHOOT_POSE_TICKS = 10;
 
