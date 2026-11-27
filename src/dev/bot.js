@@ -89,7 +89,7 @@ export function createBot(opts = {}) {
     return dist > 0 ? BTN.UP : BTN.DOWN;
   }
 
-  function cmd(w) {
+  function plan(w) {
     const p = w.player;
     if (w.status !== 'playing' || p.state === 'dead' || p.state === 'door') return 0;
     const g = goal(w);
@@ -150,6 +150,21 @@ export function createBot(opts = {}) {
     if (el.kind !== 'auto' && alignedFloor(el) === p.floor && el.doors === 'closed') return pressOnce(w, BTN.UP);
     mode = 'wait';
     return 0;
+  }
+  // walking toward an armed bomb on this floor: jump 50-100 px before it (the jump is high enough over
+  // it from 44 to 136 px out); never walk onto one without jumping
+  let bombDir = 0;                                 // keep walking through a jump started for a bomb
+  function cmd(w) {
+    const p = w.player;
+    if (p.state === 'jump' && bombDir) return bombDir > 0 ? BTN.RIGHT : BTN.LEFT;
+    bombDir = 0;
+    const c = plan(w);
+    if (!['idle', 'walk'].includes(p.state) || !(c & (BTN.LEFT | BTN.RIGHT))) return c;
+    const dir = c & BTN.RIGHT ? 1 : -1;
+    const ahead = (w.bombs || []).some((b) => b.armed && b.floor === p.floor && (() => { const d = (centre(b.col) - p.x) * dir; return d >= 50 && d <= 100; })());
+    if (!ahead || (w.prevCmd & BTN.JUMP)) return c;
+    bombDir = dir;
+    return c | BTN.JUMP;
   }
   return { cmd, get mode() { return mode; } };
 }

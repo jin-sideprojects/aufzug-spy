@@ -30,6 +30,10 @@
     { "floor": 4, "col": 5 },
     { "floor": 2, "col": 11 }
   ],
+  "bombs": [
+    { "floor": 13, "col": 4 },
+    { "floor": 4, "col": 4 }
+  ],
   "spawn": { "floor": 14, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
 }

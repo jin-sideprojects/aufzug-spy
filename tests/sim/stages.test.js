@@ -119,6 +119,12 @@ describe('캠페인 10스테이지', () => {
         }
       });
     }
+    test('복도 폭탄: stage01 2개, 2~4 3개, 5~7 4개, 8~10 5개, 대부분 문서 층에', () => {
+      const n = Number(name.slice(5)), want = n === 1 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : 5;
+      expect(def.bombs.length).toBe(want);
+      const reds = new Set(def.doors.filter((d) => d.kind === 'red').map((d) => d.floor));
+      expect(def.bombs.filter((b) => reds.has(b.floor)).length).toBeGreaterThanOrEqual(Math.ceil(want / 2));
+    });
     test('파란 문은 층마다 흩어져 있다(최소 5개, 4층 넘게 비는 구간 없음)', () => {
       const blue = [...new Set(def.doors.filter((d) => d.kind === 'blue').map((d) => d.floor))].sort((a, b) => a - b);
       expect(blue.length).toBeGreaterThanOrEqual(5);

@@ -38,6 +38,13 @@
     { "floor": 17, "col": 9, "kind": "armor" },
     { "floor": 3, "col": 1, "kind": "armor" }
   ],
+  "bombs": [
+    { "floor": 17, "col": 6 },
+    { "floor": 14, "col": 7 },
+    { "floor": 6, "col": 4 },
+    { "floor": 4, "col": 6 },
+    { "floor": 1, "col": 1 }
+  ],
   "spawn": { "floor": 18, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
 }

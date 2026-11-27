@@ -86,10 +86,36 @@ function build(s) {
     if (col === undefined) continue;
     take(f, col); items.push({ floor: f, col, kind: 'armor' });
   }
+  // corridor bombs (jump over them): 3 (stages 2-4), 4 (5-7), 5 (8-10). First on document floors,
+  // between the red door and a shaft serving that floor (the walk you must make), then anywhere legal.
+  // Legal: not on a shaft column or beside a shaft serving the floor, not on a door/item/spawn/exit.
+  const nBombs = s.n <= 4 ? 3 : s.n <= 7 ? 4 : 5, bombs = [];
+  const legal = (f, c) => c >= 0 && c < COLS && !used.get(f)?.has(c) && !shaftCols.has(c)
+    && !s.shafts.some((x) => f >= x.minFloor && f <= x.maxFloor && Math.abs(x.col - c) <= 1);
+  const reds = doors.filter((d) => d.kind === 'red');
+  for (let k = 0, guard = 0; bombs.length < nBombs && guard < 200; guard++, k++) {
+    let f, cands = [];
+    if (k < reds.length * 4) {
+      const d = reds[rng.int(0, reds.length - 1)]; f = d.floor;
+      if (bombs.some((b) => b.floor === f)) continue;
+      for (const x of s.shafts) if (f >= x.minFloor && f <= x.maxFloor) {
+        const lo = Math.min(x.col, d.col), hi = Math.max(x.col, d.col);
+        for (let c = lo + 1; c < hi; c++) if (legal(f, c)) cands.push(c);
+      }
+    } else {
+      f = rng.int(1, top - 1);
+      if (bombs.some((b) => b.floor === f)) continue;
+      for (let c = 0; c < COLS; c++) if (legal(f, c)) cands.push(c);
+    }
+    if (!cands.length) continue;
+    const c = cands[rng.int(0, cands.length - 1)];
+    take(f, c); bombs.push({ floor: f, col: c });
+  }
+  bombs.sort((a, b) => b.floor - a.floor || a.col - b.col);
   const id = `stage${String(s.n).padStart(2, '0')}`;
   const out = { id, floors: s.floors, difficulty: s.difficulty, theme: s.theme };
   if (s.free) out.free = true;
-  Object.assign(out, { shafts: s.shafts, doors, lights, items, spawn, exit });
+  Object.assign(out, { shafts: s.shafts, doors, lights, items, bombs, spawn, exit });
   return out;
 }
 
@@ -99,5 +125,5 @@ const fmt = (o) => JSON.stringify(o, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s+
 for (const s of STAGES) {
   const def = build(s);
   fs.writeFileSync(new URL(`../stages/${def.id}.json`, import.meta.url), `${fmt(def)}\n`);
-  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights, hidden on ${def.doors.find((d) => d.kind === 'hidden').floor}, items ${def.items.map((i) => `${i.floor}:${i.col}`).join(' ')}`);
+  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights, hidden on ${def.doors.find((d) => d.kind === 'hidden').floor}, items ${def.items.map((i) => `${i.floor}:${i.col}`).join(' ')}, bombs ${def.bombs.map((b) => `${b.floor}:${b.col}`).join(' ')}`);
 }
