@@ -6,7 +6,7 @@ import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
 import { fireBullet } from './combat.js';
-import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS } from './constants.js';
+import { PLAYER_FIRE_COOLDOWN, SHOOT_POSE_TICKS, RESPAWN_OFFSET_PX } from './constants.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
@@ -24,6 +24,8 @@ function advanceAnim(p) {
 }
 
 function board(world, p, el, shaft) {
+  const side = p.x < shaftCenter(shaft) ? -1 : 1;     // checkpoint: just outside this doorway, on the side you came from
+  world.checkpoint = { floor: el.y, x: shaftCenter(shaft) + side * (HALF_ZONE + RESPAWN_OFFSET_PX), facing: -side };
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
   p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
   el.rider = 'player'; el.holdT = -1; el.parked = false;

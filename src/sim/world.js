@@ -7,7 +7,8 @@ import { createPlayer, stepPlayer } from './player.js';
 import { createDocs, checkEscape } from './docs.js';
 import { stepEnemy, stepSpawner } from './enemy.js';
 import { stepBullets, stepKicks, stepCrush, stepDeaths, stepFlashes, stepLights } from './combat.js';
-import { ENEMY_SPAWN_TICKS } from './constants.js';
+import { ENEMY_SPAWN_TICKS, LIVES, STAGE_SECONDS, COL_PX } from './constants.js';
+import { stepScore } from './score.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
@@ -30,6 +31,10 @@ export function createWorld(def, seed) {
     spawnT: rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]),
     bullets: [],
     prevCmd: 0,
+    lives: LIVES,
+    score: 0,
+    timeLeft: STAGE_SECONDS,
+    checkpoint: { floor: building.spawn.floor, x: building.spawn.col * COL_PX + COL_PX / 2, facing: 1 },
     events: [],
   };
 }
@@ -49,6 +54,7 @@ export function step(world, cmd) {
   stepKicks(world);
   stepDeaths(world);
   checkEscape(world);
+  stepScore(world);
   world.prevCmd = cmd;
 }
 

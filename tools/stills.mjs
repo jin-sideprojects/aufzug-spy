@@ -33,7 +33,7 @@ const LIST = [['dark', 'combat'], ['light', 'combat'], ['dark', 'call'], ['dark'
 const browser = await chromium.launch();
 for (const [theme, name] of LIST) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
-  await page.goto(`${URL_}/?record=1&theme=${theme}`);
+  await page.goto(`${URL_}/?record=1&stage=proto&theme=${theme}`);
   await page.waitForFunction(() => window.__rec);
   await page.evaluate(`(${SHOTS[name]})(window.__rec); window.__rec.settle(); window.__rec.draw();`);
   const file = path.join(OUT, `${theme}_${name}.png`);

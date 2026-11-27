@@ -24,5 +24,13 @@
   "theme.light": "Day (light)",
   "tune.callSpeed": "Call speed (floors/s)",
   "hud.docs": "★",
-  "hud.escaped": "ESCAPED!"
+  "hud.escaped": "ESCAPED!",
+  "hud.score": "SCORE",
+  "hud.lives": "LIVES",
+  "title.name": "STICKMAN ELEVATOR SPY",
+  "title.tap": "Tap or press Space to start",
+  "clear.title": "MISSION COMPLETE",
+  "fail.title": "MISSION FAILED",
+  "result.timeLeft": "TIME LEFT",
+  "result.again": "Tap or press Space"
 }

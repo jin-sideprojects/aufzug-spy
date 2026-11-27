@@ -1,17 +1,32 @@
 {
   "id": "stage01",
-  "floors": 6,
+  "floors": 15,
   "shafts": [
-    { "id": "A", "col": 3, "kind": "manual", "minFloor": 0, "maxFloor": 5, "startFloor": 5 },
-    { "id": "B", "col": 8, "kind": "auto", "minFloor": 0, "maxFloor": 5, "startFloor": 2 }
+    { "id": "A", "col": 2, "kind": "manual", "minFloor": 8, "maxFloor": 14, "startFloor": 14 },
+    { "id": "C", "col": 6, "kind": "auto", "minFloor": 3, "maxFloor": 11, "startFloor": 7 },
+    { "id": "B", "col": 9, "kind": "manual", "minFloor": 0, "maxFloor": 8, "startFloor": 8 }
   ],
   "doors": [
-    { "floor": 4, "col": 1, "kind": "red" },
+    { "floor": 13, "col": 5, "kind": "red" },
+    { "floor": 12, "col": 11, "kind": "blue" },
+    { "floor": 10, "col": 0, "kind": "red" },
+    { "floor": 9, "col": 4, "kind": "blue" },
+    { "floor": 7, "col": 11, "kind": "red" },
+    { "floor": 6, "col": 1, "kind": "blue" },
+    { "floor": 4, "col": 3, "kind": "red" },
     { "floor": 3, "col": 10, "kind": "blue" },
-    { "floor": 2, "col": 5, "kind": "red" },
-    { "floor": 1, "col": 11, "kind": "blue" }
+    { "floor": 2, "col": 1, "kind": "blue" },
+    { "floor": 1, "col": 7, "kind": "red" },
+    { "floor": 0, "col": 4, "kind": "blue" }
   ],
-  "lights": [{ "floor": 4, "col": 6 }, { "floor": 2, "col": 1 }],
-  "spawn": { "floor": 5, "col": 1 },
+  "lights": [
+    { "floor": 13, "col": 8 },
+    { "floor": 11, "col": 1 },
+    { "floor": 9, "col": 7 },
+    { "floor": 6, "col": 10 },
+    { "floor": 4, "col": 5 },
+    { "floor": 2, "col": 11 }
+  ],
+  "spawn": { "floor": 14, "col": 0 },
   "exit": { "floor": 0, "col": 11 }
 }

@@ -67,3 +67,9 @@ export const LIGHT_FALL_TICKS = 20;
 export const DARK_TICKS = 180;          // a floor stays dark this long after its light comes down
 export const LIGHT_HIT_PX = 30;         // a jump-shot passing within this of a hanging light hits it
 export const LIGHT_CRUSH_PX = 50;       // enemies within this of the light when it lands are out
+
+// ---- stage rules (Task 9) ----
+export const LIVES = 3;
+export const STAGE_SECONDS = 300;       // clock for the time bonus (no fail when it runs out)
+export const SCORE = { doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10 };
+export const RESPAWN_OFFSET_PX = 5;     // respawn just outside the doorway of the last boarded shaft

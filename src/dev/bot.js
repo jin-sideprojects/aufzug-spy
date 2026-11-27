@@ -1,0 +1,110 @@
+// Scripted player for recordings and soak runs: plays a stage through the same input
+// commands a person would (a policy world -> cmd), so a run is just an input stream.
+// Goals: nearest unused red door (by floor), then the exit. Routes between floors with a
+// BFS over shafts; calls manual cars, waits for auto cars, drives with braking distance.
+// Fights: shoots enemies on its floor, ducks high shots, jumps low ones.
+import { BTN } from '../sim/input.js';
+import { alignedFloor } from '../sim/elevator.js';
+import { COL_PX, DOORWAY_MARGIN_PX, ELEV_BRAKE } from '../sim/constants.js';
+
+const centre = (col) => col * COL_PX + COL_PX / 2;
+const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
+const toward = (from, to) => (to < from ? BTN.LEFT : BTN.RIGHT);
+
+// shortest list of hops [{shaft index, floor}] from floor a to floor b
+export function route(shafts, a, b) {
+  const prev = new Map([[a, null]]), queue = [a];
+  while (queue.length) {
+    const f = queue.shift();
+    if (f === b) break;
+    shafts.forEach((s, i) => {
+      if (f < s.minFloor || f > s.maxFloor) return;
+      // try floors closest to the target first so ties prefer progress
+      const floors = [];
+      for (let g = s.minFloor; g <= s.maxFloor; g++) floors.push(g);
+      floors.sort((x, y) => Math.abs(x - b) - Math.abs(y - b));
+      for (const g of floors) if (!prev.has(g)) { prev.set(g, { from: f, shaft: i }); queue.push(g); }
+    });
+  }
+  if (!prev.has(b)) return null;
+  const hops = [];
+  for (let f = b; prev.get(f); f = prev.get(f).from) hops.unshift({ shaft: prev.get(f).shaft, floor: f });
+  return hops;
+}
+
+export function createBot() {
+  let mode = 'go';
+  const pressOnce = (w, bit) => ((w.prevCmd & bit) ? 0 : bit);
+
+  function goal(w) {
+    const p = w.player;
+    const reds = w.doors.filter((d) => d.kind === 'red' && !d.used);
+    if (!reds.length) return { floor: w.building.exit.floor, x: centre(w.building.exit.col), kind: 'exit' };
+    reds.sort((a, b) => Math.abs(a.floor - p.floor) - Math.abs(b.floor - p.floor) || Math.abs(centre(a.col) - p.x) - Math.abs(centre(b.col) - p.x));
+    return { floor: reds[0].floor, x: centre(reds[0].col), kind: 'door' };
+  }
+
+  function fight(w) {
+    const p = w.player;
+    if (!['idle', 'walk', 'duck', 'jump'].includes(p.state)) return null;
+    const incoming = w.bullets.find((b) => b.owner === 'enemy' && b.floor === p.floor && Math.sign(p.x - b.x) === Math.sign(b.vx) && Math.abs(p.x - b.x) < 260);
+    if (incoming) return incoming.high ? BTN.DOWN : pressOnce(w, BTN.JUMP);
+    const foes = w.enemies.filter((e) => e.state !== 'dead' && e.floor === p.floor && Math.abs(e.x - p.x) < 650);
+    if (!foes.length) return null;
+    foes.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    const e = foes[0], dir = toward(p.x, e.x), facingOk = (e.x > p.x ? 1 : -1) === p.facing;
+    if (e.state === 'aim' && e.aimHigh) return BTN.DOWN | BTN.FIRE;
+    if (e.state === 'aim' && !e.aimHigh && e.stateT >= 12) return pressOnce(w, BTN.JUMP) | BTN.FIRE;
+    if (e.state === 'emerge') return facingOk ? 0 : dir;
+    return facingOk ? BTN.FIRE : dir;
+  }
+
+  function drive(w, el, dest) {
+    const dist = dest - el.y, stop = (el.vy * el.vy) / (2 * ELEV_BRAKE);
+    if (Math.abs(dist) <= stop + 0.012 || Math.abs(dist) < 0.02) return 0;
+    return dist > 0 ? BTN.UP : BTN.DOWN;
+  }
+
+  function cmd(w) {
+    const p = w.player;
+    if (w.status !== 'playing' || p.state === 'dead' || p.state === 'door') return 0;
+    const g = goal(w);
+    if (p.state === 'ride') {
+      const i = w.building.shafts.findIndex((s) => s.id === p.ridingShaft), el = w.elevators[i], shaft = w.building.shafts[i];
+      const hops = route(w.building.shafts, Math.round(el.y), g.floor) || [];
+      // where this car should take us: the furthest floor of the route reachable in this shaft
+      let dest = g.floor;
+      if (g.floor < shaft.minFloor || g.floor > shaft.maxFloor) dest = (hops.find((h) => h.shaft !== i) ? route(w.building.shafts, Math.round(el.y), g.floor).find((h) => h.shaft === i)?.floor : null) ?? (g.floor < el.y ? shaft.minFloor : shaft.maxFloor);
+      const here = alignedFloor(el);
+      if (here === dest && el.doors === 'open') {
+        const next = hops.length && hops[0].shaft !== i ? centre(w.building.shafts[hops[0].shaft].col) : g.x;
+        return (w.prevCmd & (BTN.LEFT | BTN.RIGHT)) ? 0 : toward(p.x, next);
+      }
+      if (el.kind === 'auto') return 0;
+      if (el.doors !== 'closed' && el.doors !== 'open') return 0;
+      return drive(w, el, dest);
+    }
+    const f = fight(w);
+    if (f !== null) return f;
+    if (p.state === 'jump') return 0;
+    if (p.floor === g.floor) {
+      if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
+      return toward(p.x, g.x);
+    }
+    const hops = route(w.building.shafts, p.floor, g.floor);
+    if (!hops) return 0;
+    const i = hops[0].shaft, shaft = w.building.shafts[i], el = w.elevators[i], c = centre(shaft.col);
+    const side = p.x < c ? -1 : 1, door = c + side * (HALF_ZONE + 8);
+    const boardable = alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null;
+    if (boardable) return toward(p.x, c);
+    if (Math.abs(p.x - door) > 4) {
+      const inside = Math.abs(p.x - c) < HALF_ZONE + 2;            // never wait inside a shaft
+      return inside ? toward(c, p.x) || BTN.LEFT : toward(p.x, door);
+    }
+    if (el.kind !== 'auto' && el.call === null && alignedFloor(el) !== p.floor) return pressOnce(w, BTN.UP);
+    if (el.kind !== 'auto' && alignedFloor(el) === p.floor && el.doors === 'closed') return pressOnce(w, BTN.UP);
+    mode = 'wait';
+    return 0;
+  }
+  return { cmd, get mode() { return mode; } };
+}

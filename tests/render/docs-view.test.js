@@ -2,7 +2,7 @@ import { test, expect, afterEach } from 'vitest';
 import mini from '../fixtures/mini.json';
 import { recordCalls } from '../helpers/fakeCtx.js';
 import { createWorld } from '../../src/sim/world.js';
-import { drawWorld } from '../../src/render/view.js';
+import { drawWorld, drawScene } from '../../src/render/view.js';
 import { THEMES, setTheme, DEFAULT_THEME } from '../../src/render/theme.js';
 import { t } from '../../src/i18n/index.js';
 
@@ -46,11 +46,11 @@ for (const theme of ['dark', 'light']) {
     expect(fills(draw(w, 0)).has(T.exit.fill)).toBe(true);
   });
 
-  test(`${theme}: 탈출하면 배너`, () => {
+  test(`${theme}: 탈출 표시는 clear 장면이 맡는다(게임 화면에는 배너를 겹쳐 그리지 않음)`, () => {
     setTheme(theme);
     const w = createWorld(mini, 1);
-    expect(texts(draw(w, 2))).not.toContain(t('hud.escaped'));
     w.status = 'won';
-    expect(texts(draw(w, 2))).toContain(t('hud.escaped'));
+    expect(texts(draw(w, 2))).not.toContain(t('hud.escaped'));
+    expect(texts(recordCalls((g) => drawScene(g, 'clear', w)))).toContain(t('clear.title'));
   });
 }

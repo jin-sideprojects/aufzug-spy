@@ -220,15 +220,13 @@ export function drawWorld(g, world, cam) {
   world.elevators.forEach((el, i) => drawCallPanel(g, T, cam, el, b.shafts[i]));
   for (const fl of world.flashes || []) drawFlash(g, T, cam, fl);
   // HUD
-  rect(g, 0, 0, W, 96, T.hud.bar);
-  g.fillStyle = T.hud.text; g.font = `900 46px ${T.font}`; g.textAlign = 'left'; g.textBaseline = 'middle';
-  g.fillText(`${t('hud.floor')} ${Math.round(p.floor)}`, 32, 50);
-  if (world.docs) { g.textAlign = 'right'; g.fillText(`${t('hud.docs')} ${world.docs.collected}/${world.docs.total}`, W - 32, 50); }
-  if (world.status === 'won') {
-    rect(g, 0, GAME_H / 2 - 90, W, 180, T.banner.bg);
-    g.fillStyle = T.banner.text; g.font = `900 96px ${T.font}`; g.textAlign = 'center';
-    g.fillText(t('hud.escaped'), W / 2, GAME_H / 2);
-  }
+  rect(g, 0, 0, W, 112, T.hud.bar);
+  g.fillStyle = T.hud.text; g.font = `900 38px ${T.font}`; g.textBaseline = 'middle';
+  g.textAlign = 'left'; g.fillText(`${t('hud.floor')} ${Math.round(p.floor)}`, 28, 34);
+  if (world.docs) { g.textAlign = 'center'; g.fillText(`${t('hud.docs')} ${world.docs.collected}/${world.docs.total}`, W / 2, 34); }
+  if (world.score !== undefined) { g.textAlign = 'right'; g.fillText(`${t('hud.score')} ${world.score}`, W - 28, 34); }
+  if (world.lives !== undefined) { g.textAlign = 'left'; g.fillText(`${t('hud.lives')} ${world.lives}`, 28, 80); }
+  if (world.timeLeft !== undefined) { g.textAlign = 'right'; g.fillText(formatTime(world.timeLeft), W - 28, 80); }
   g.restore();
 }
 
@@ -236,6 +234,25 @@ export function drawWorld(g, world, cam) {
 export function drawActor(g, world, cam, a) {
   const T = getTheme();
   drawStickman(g, { action: a.action, phase: a.phase ?? 0, facing: a.facing }, { x: a.x, y: screenY(cam, a.floor), scale: FIG_SCALE, role: a.role, tint: a.tint, silhouette: silhouetteMode(T) && isFloorDark(world, a.floor) });
+}
+
+export const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+// title / clear / fail overlays on top of the game area (play draws nothing)
+export function drawScene(g, scene, world) {
+  if (scene === 'play') return;
+  const T = getTheme();
+  rect(g, 0, 0, W, GAME_H, T.banner.bg);
+  const line = (txt, y, size, color) => { g.fillStyle = color; g.font = `900 ${size}px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y); };
+  if (scene === 'title') {
+    line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
+    line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
+    return;
+  }
+  line(t(scene === 'clear' ? 'clear.title' : 'fail.title'), GAME_H * 0.34, 84, scene === 'clear' ? T.banner.text : T.call.refused);
+  line(`${t('hud.score')} ${world.score}`, GAME_H * 0.48, 54, T.hud.text);
+  if (scene === 'clear') line(`${t('result.timeLeft')} ${formatTime(world.timeLeft)}`, GAME_H * 0.56, 40, T.hud.text);
+  line(t('result.again'), GAME_H * 0.7, 36, T.hud.text);
 }
 
 function icon(g, T, name, b) {

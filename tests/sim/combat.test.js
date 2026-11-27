@@ -101,8 +101,9 @@ describe('점프킥', () => {
 describe('깔림', () => {
   const called = (w) => { Object.assign(w.elevators[0], { y: 2, vy: 0, doors: 'closed', parked: false, call: { floor: 0 } }); };
 
-  test('내려오는 엘리베이터 바닥에 플레이어가 통로 안에서 깔리면 lost', () => {
+  test('내려오는 엘리베이터 바닥에 플레이어가 통로 안에서 깔리면 lost (마지막 목숨)', () => {
     const w = world(); put(w, 1, SHAFT_X);
+    w.lives = 1;
     called(w);
     let ev = null;
     for (let i = 0; i < 120 && !ev; i++) { step(w, 0); ev = w.events.find((e) => e.type === 'playerDown'); }

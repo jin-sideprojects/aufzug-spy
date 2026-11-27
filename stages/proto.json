@@ -1,0 +1,17 @@
+{
+  "id": "proto",
+  "floors": 6,
+  "shafts": [
+    { "id": "A", "col": 3, "kind": "manual", "minFloor": 0, "maxFloor": 5, "startFloor": 5 },
+    { "id": "B", "col": 8, "kind": "auto", "minFloor": 0, "maxFloor": 5, "startFloor": 2 }
+  ],
+  "doors": [
+    { "floor": 4, "col": 1, "kind": "red" },
+    { "floor": 3, "col": 10, "kind": "blue" },
+    { "floor": 2, "col": 5, "kind": "red" },
+    { "floor": 1, "col": 11, "kind": "blue" }
+  ],
+  "lights": [{ "floor": 4, "col": 6 }, { "floor": 2, "col": 1 }],
+  "spawn": { "floor": 5, "col": 1 },
+  "exit": { "floor": 0, "col": 11 }
+}

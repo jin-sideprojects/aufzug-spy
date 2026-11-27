@@ -1,7 +1,7 @@
 // Bullets, hits, jump kicks, elevator crushing, deaths. All deterministic, fixed order:
 // player first, then enemies in creation order.
 import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KICK_MIN_HEIGHT_PX, JUMP_CLEAR_PX, BODY_H, BULLET_H,
-  CAR_H_FLOORS, DEATH_TICKS, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
+  CAR_H_FLOORS, DEATH_TICKS, ENEMY_SPAWN_TICKS, ENEMY_REMOVE_TICKS, FLASH_TICKS, COLS, LIGHT_FALL_TICKS, DARK_TICKS, LIGHT_HIT_PX, LIGHT_CRUSH_PX } from './constants.js';
 import { jumpHeight } from './player.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -91,7 +91,7 @@ export function stepCrush(world) {
 
 export function stepDeaths(world) {
   const p = world.player;
-  if (p.state === 'dead') { p.deadT += 1; if (p.deadT >= DEATH_TICKS) world.status = 'lost'; }
+  if (p.state === 'dead') { p.deadT += 1; if (p.deadT >= DEATH_TICKS) loseLife(world); }
   world.enemies = world.enemies.filter((e) => e.state !== 'dead' || e.deadT < ENEMY_REMOVE_TICKS);
 }
 
@@ -113,4 +113,16 @@ export function stepLights(world) {
     world.events.push({ type: 'lightDown', floor: l.floor, col: l.col });
     for (const e of world.enemies) if (e.state !== 'dead' && e.floor === l.floor && Math.abs(e.x - centre(l.col)) < LIGHT_CRUSH_PX) killEnemy(world, e, 'light');
   }
+}
+
+// after the death animation: next life at the checkpoint (documents and used doors stay),
+// or game over. The floor is cleared of enemies and bullets so the restart is fair.
+function loseLife(world) {
+  world.lives -= 1;
+  if (world.lives <= 0) { world.lives = 0; world.status = 'lost'; return; }
+  const cp = world.checkpoint, p = world.player;
+  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false });
+  world.enemies = []; world.bullets = []; world.flashes = [];
+  world.spawnT = world.rng.int(ENEMY_SPAWN_TICKS[0], ENEMY_SPAWN_TICKS[1]);
+  world.events.push({ type: 'respawn', floor: cp.floor, x: cp.x });
 }
