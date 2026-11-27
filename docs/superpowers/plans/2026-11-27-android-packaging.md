@@ -14,7 +14,7 @@
 
 ## Tasks
 1. Capacitor 추가: `@capacitor/core`, `@capacitor/android`, `@capacitor/cli` 8.6.3, `capacitor.config.json`(appId `com.jinsideprojects.aufzugspy`, webDir `dist`), `npx cap add android`.
-2. Android 설정: 세로 고정(portrait), `android/local.properties`에 `sdk.dir=D:\\Android\\Sdk`(git 제외), 빌드 스크립트 `tools/android-build.ps1`이 이 셸에만 `JAVA_HOME=temurin-21`을 설정(전역 환경 변수 변경 없음).
+2. Android 설정: 세로 고정(portrait), `android/local.properties`에 `sdk.dir=D:/Android/Sdk`(git 제외, 역슬래시 하나는 이스케이프돼서 빌드가 깨지므로 슬래시 사용), 빌드 스크립트 `tools/android-build.ps1`이 이 셸에만 `JAVA_HOME=temurin-21`을 설정(전역 환경 변수 변경 없음).
 3. 디버그 APK: `npm run build && npx cap sync android && gradlew assembleDebug` → `android/app/build/outputs/apk/debug/app-debug.apk`.
 4. 실기(사용자 허락 시): `adb install -r`, 실행, `adb logcat`으로 오류 확인.
 5. 실기 체크리스트: 터치 지연·멀티터치(▲+쏘기), 버튼이 제스처 바에 가리지 않는지(safe-area 값), 60fps 유지(긴 플레이), 백그라운드 복귀 시 일시정지, 기울기 권한(WebView), 블루투스 게임패드 인식, 화면 회전 고정.
