@@ -33,6 +33,7 @@ const light = {
   bullet: { player: '#e8a317', enemy: '#d63a3a' },
   dead: { tint: '#888888', blocks: ['#4a4a4a', '#606060', '#787878', '#909090', '#a8a8a8', '#c0c0c0'] },
   call: { panel: '#1b1f2e', frame: '#6b77a0', lamp: '#ffa21a', digit: '#ffa21a', refused: '#ff2d2d' },
+  armor: { glow: 'rgba(40,160,255,.55)', hud: '#1a7fd0', item: '#2f8fff', mark: '#ffffff', itemGlow: 'rgba(47,143,255,.35)' },
 };
 
 const dark = {
@@ -65,6 +66,7 @@ const dark = {
   bullet: { player: '#fff3a0', enemy: '#ff5a7a' },
   dead: { tint: '#888888', blocks: ['#3c3c3c', '#565656', '#707070', '#8a8a8a', '#a4a4a4', '#bebebe'] },
   call: { panel: '#0a0e1f', frame: '#2de2e6', lamp: '#ffd23f', digit: '#ffd23f', refused: '#ff2d4a' },
+  armor: { glow: 'rgba(92,255,240,.6)', hud: '#5cfff0', item: '#5cd6ff', mark: '#05070f', itemGlow: 'rgba(92,214,255,.35)' },
 };
 
 export const THEMES = { dark, light };

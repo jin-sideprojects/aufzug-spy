@@ -84,6 +84,8 @@ export const LIGHT_CRUSH_PX = 50;       // enemies within this of the light when
 // ---- stage rules (Task 9) ----
 export const LIVES = 3;
 export const STAGE_SECONDS = 300;       // clock for the time bonus (no fail when it runs out)
+// armor: a timed one (hidden door) blocks every shot for ARMOR_TICKS; a floor item blocks one shot
+export const ARMOR_TICKS = 1800;       // 30 s at 60 Hz
 export const SCORE = { doc: 500, enemy: 100, lateBoard: 200, perSecondLeft: 10 };
 export const RESPAWN_OFFSET_PX = 5;     // respawn just outside the doorway of the last boarded shaft
 

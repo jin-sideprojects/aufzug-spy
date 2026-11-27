@@ -13,7 +13,7 @@ const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false, armorT: 0, armorItem: false };
 }
 
 // parabola instead of sin: plain arithmetic is bit-identical on every JS engine (ghosts, replays)
@@ -101,6 +101,7 @@ function stepFire(world, p, cmd) {
 export function stepPlayer(world, cmd) {
   const p = world.player;
   if (p.state === 'dead') return;
+  if (p.armorT > 0) p.armorT -= 1;
   stepPlayerMove(world, p, cmd);
   stepFire(world, p, cmd);
 }

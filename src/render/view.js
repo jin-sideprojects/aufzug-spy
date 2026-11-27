@@ -17,6 +17,19 @@ import { SETTINGS_LAYOUT, SETTINGS_ENTRY } from '../game/settingsScreen.js';
 import { nextStage } from '../game/stages.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
+// HUD row 2, centre: timed armor seconds (blinking in the last 5 s) and the carried armor item
+export const ARMOR_BLINK_TICKS = 300;
+function drawArmorHud(g, T, p) {
+  const timed = p.armorT > 0, item = p.armorItem;
+  if (!timed && !item) return;
+  const label = timed ? `${t('hud.armor')} ${Math.ceil(p.armorT / 60)}` : '';
+  g.font = `900 38px ${T.font}`; g.textBaseline = 'middle';
+  const tw = timed ? g.measureText(label).width : 0, iw = item ? 40 : 0, gap = timed && item ? 16 : 0;
+  let x = W / 2 - (tw + iw + gap) / 2;
+  if (item) { drawShieldIcon(g, x + 20, 76, 15, T.armor.item, T.armor.mark); x += iw + gap; }
+  if (timed && (p.armorT > ARMOR_BLINK_TICKS || Math.floor(p.armorT / 10) % 2 === 0)) { g.fillStyle = T.armor.hud; g.textAlign = 'left'; g.fillText(label, x, 80); }
+}
+
 export const stageNumber = (id) => { const m = /^stage(\d+)$/.exec(id || ''); return m ? Number(m[1]) : null; };
 
 export const GAME_H = CONTROLS_TOP;        // 1440: game area height
@@ -173,9 +186,27 @@ function playerAction(p) {
   return p.state;
 }
 
+// heater-shield icon (armor item on the floor, on the chest, in the HUD)
+export function drawShieldIcon(g, x, y, s, fill, mark) {
+  g.fillStyle = fill; g.beginPath();
+  g.moveTo(x - s, y - s); g.lineTo(x + s, y - s); g.lineTo(x + s, y); g.quadraticCurveTo(x + s, y + s * 0.8, x, y + s * 1.3); g.quadraticCurveTo(x - s, y + s * 0.8, x - s, y); g.closePath(); g.fill();
+  g.strokeStyle = mark; g.lineWidth = Math.max(2, s * 0.18); g.beginPath(); g.moveTo(x, y - s * 0.6); g.lineTo(x, y + s * 0.8); g.moveTo(x - s * 0.55, y - s * 0.1); g.lineTo(x + s * 0.55, y - s * 0.1); g.stroke();
+}
+
+// timed armor: a glowing outline around the body (blinks in the last 5 s); armor item: shield on the chest
+function drawArmor(g, T, p, x, y) {
+  if (p.state === 'dead') return;
+  if (p.armorT > 0 && (p.armorT > ARMOR_BLINK_TICKS || Math.floor(p.armorT / 10) % 2 === 0)) {
+    g.save(); g.strokeStyle = T.armor.glow; g.lineWidth = 8; neon(g, T, T.armor.glow);
+    g.beginPath(); g.ellipse(x, y - (p.state === 'duck' ? 70 : 105), 62, p.state === 'duck' ? 80 : 118, 0, 0, Math.PI * 2); g.stroke(); g.restore();
+  }
+  if (p.armorItem) drawShieldIcon(g, x - p.facing * 4, y - (p.state === 'duck' ? 88 : 128), 13, T.armor.item, T.armor.mark);
+}
+
 function drawPlayer(g, p, x, y, dark, alpha) {
   drawFigureState(g, getTheme(), { alpha, action: playerAction(p), phase: p.state === 'jump' ? p.animPhase : p.shootT > 0 ? 1 - p.shootT / 10 : p.animPhase,
     facing: p.facing, x, y, dark, role: 'hero', dead: p.state === 'dead', deadT: p.deadT, seed: Math.round(p.x) * 31 + Math.round(p.floor) });
+  drawArmor(g, getTheme(), p, x, y);
 }
 
 const ENEMY_ACTION = { emerge: 'idle', walk: 'walk', aim: 'shoot', shoot: 'shoot', dead: 'idle' };
@@ -267,6 +298,7 @@ export function drawWorld(g, world, cam) {
   if (world.score !== undefined) { g.textAlign = 'right'; g.fillText(`${t('hud.score')} ${world.score}`, W - 28, 34); }
   if (world.lives !== undefined) { g.textAlign = 'left'; g.fillText(`${t('hud.lives')} ${world.lives}`, 28, 80); }
   if (world.timeLeft !== undefined) { g.textAlign = 'right'; g.fillText(formatTime(world.timeLeft), W - 28, 80); }
+  drawArmorHud(g, T, p);
   g.restore();
 }
 

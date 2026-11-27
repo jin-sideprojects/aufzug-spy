@@ -16,6 +16,17 @@ export function fireBullet(world, { owner, floor, x, facing, high, up = false })
   world.events.push({ type: 'shot', owner, floor, x });
 }
 
+// a shot that would hit the player: the timed armor (hidden door) blocks it first and is not used
+// up; otherwise a carried armor item blocks it and is gone. Crushing is never blocked.
+function armorAbsorbs(world) {
+  const p = world.player;
+  const source = p.armorT > 0 ? 'timed' : p.armorItem ? 'item' : null;
+  if (!source) return false;
+  if (source === 'item') p.armorItem = false;
+  world.events.push({ type: 'armorBlock', source, floor: Math.round(p.floor), x: p.x });
+  return true;
+}
+
 export function killPlayer(world, cause) {
   const p = world.player;
   if (p.state === 'dead') return;
@@ -81,7 +92,7 @@ export function stepBullets(world) {
       const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && under(b, e.x));
       if (e && shieldUp(e) && Math.sign(b.vx) === -e.facing) { world.events.push({ type: 'shieldBlock', id: e.id, floor: b.floor, x: b.x }); continue; }
       if (e) { killEnemy(world, e, 'shot'); continue; }
-    } else if (playerHitBy(world, b)) { killPlayer(world, 'shot'); continue; }
+    } else if (playerHitBy(world, b)) { if (!armorAbsorbs(world)) killPlayer(world, 'shot'); continue; }
     b.ox = undefined;
     keep.push(b);
   }
@@ -157,7 +168,7 @@ function loseLife(world) {
   world.lives -= 1;
   if (world.lives <= 0) { world.lives = 0; world.status = 'lost'; return; }
   const cp = world.checkpoint, p = world.player;
-  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false });
+  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false, armorT: 0, armorItem: false });
   world.enemies = []; world.bullets = []; world.flashes = [];
   for (const el of world.elevators) {            // cars the removed enemies were riding/driving are free again
     if (el.rider === 'enemy') el.rider = null;

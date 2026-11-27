@@ -35,6 +35,8 @@ export function createFx() {
           for (let i = 0; i < 10; i++) fx.add('spark', { floor: e.floor, x, h: 6, vx: (rnd() - 0.5) * 520, vy: -160 - rnd() * 320 });
           fx.add('dust', { floor: e.floor, x, h: 8, r: 60 });
           fx.shake = Math.max(fx.shake, 6);
+        } else if (e.type === 'armorBlock') {
+          for (let i = 0; i < 8; i++) fx.add('spark', { floor: e.floor, x: e.x, h: 141, vx: (rnd() - 0.5) * 420, vy: -100 - rnd() * 240 });
         } else if (e.type === 'shieldBlock') {
           for (let i = 0; i < 6; i++) fx.add('spark', { floor: e.floor, x: e.x, h: 141, vx: (rnd() - 0.5) * 360, vy: -120 - rnd() * 200 });
         } else if (e.type === 'playerDown') {
