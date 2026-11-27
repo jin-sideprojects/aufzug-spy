@@ -1,7 +1,7 @@
 import { test, expect, describe } from 'vitest';
 import { createElevator, stepElevator, alignedFloor } from '../../src/sim/elevator.js';
 import { ELEV_SPEED, STOP_TOLERANCE, DOOR_TICKS, AUTO_WAIT_TICKS } from '../../src/sim/constants.js';
-import stage01 from '../../stages/stage01.json';
+import stage01 from '../fixtures/mini.json';
 import { createWorld, step } from '../../src/sim/world.js';
 
 const shaft = (o = {}) => ({ id: 'A', col: 5, kind: 'manual', minFloor: 0, maxFloor: 5, startFloor: 2, ...o });

@@ -21,3 +21,7 @@ export const JUMP_TICKS = 36;
 export const JUMP_HEIGHT_PX = 110;
 export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
 export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, dead: 1 }; // one rig loop
+
+// Live-tunable copy of the elevator feel numbers. The sim reads ONLY this object.
+// Dev panel (?tune=1) edits it; changing it mid-run breaks replay determinism (dev only).
+export const TUNING = { ELEV_SPEED: { ...ELEV_SPEED }, ELEV_ACCEL, ELEV_BRAKE, STOP_TOLERANCE };

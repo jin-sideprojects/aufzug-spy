@@ -10,7 +10,7 @@ const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0 };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false };
 }
 
 export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
@@ -22,6 +22,7 @@ function advanceAnim(p) {
 
 function board(world, p, el, shaft) {
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
+  p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
   el.rider = 'player';
   if (el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
 }
@@ -32,10 +33,11 @@ function stepRide(world, p, cmd) {
   p.floor = el.y; p.x = shaftCenter(shaft);
   const dx = dirX(cmd);
   if (dx) p.facing = dx;
+  if (!dx) p.exitLock = false;
   const f = alignedFloor(el);
-  if (dx && f !== null && el.doors === 'open') {      // step out
+  if (dx && !p.exitLock && f !== null && el.doors === 'open') {      // step out
     el.rider = null;
-    Object.assign(p, { state: 'walk', ridingShaft: null, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
+    Object.assign(p, { state: 'walk', ridingShaft: null, exitLock: false, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
   }
 }
 

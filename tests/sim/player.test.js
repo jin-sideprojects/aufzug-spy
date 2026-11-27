@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'vitest';
-import stage01 from '../../stages/stage01.json';
+import stage01 from '../fixtures/mini.json';
 import { createWorld, step } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
 import { alignedFloor } from '../../src/sim/elevator.js';
@@ -72,6 +72,16 @@ describe('타기 / 내리기', () => {
     expect(w.player.ridingShaft).toBe('A');
     expect(w.player.x).toBe(CENTER);
     expect(el(w).rider).toBe('player');
+  });
+
+  test('▶를 누른 채 걸어 들어가면 계속 누르고 있어도 바로 내리지 않는다; 뗐다가 다시 누르면 내린다', () => {
+    const w = boardedWorld();
+    repeat(w, BTN.RIGHT, 30);
+    expect(w.player.state).toBe('ride');
+    step(w, 0);
+    step(w, BTN.RIGHT);
+    expect(w.player.state).toBe('walk');
+    expect(w.player.x).toBeGreaterThan(CENTER);
   });
 
   test('문이 닫힌 엘리베이터에는 탈 수 없다(벽처럼 막힌다)', () => {

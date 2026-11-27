@@ -1,0 +1,34 @@
+// Dev-only tuning panel (?tune=1): edits TUNING live and shows the car readout.
+import { TUNING } from '../sim/constants.js';
+import { t } from '../i18n/index.js';
+
+const SLIDERS = [
+  ['tune.speedManual', () => TUNING.ELEV_SPEED.manual, (v) => { TUNING.ELEV_SPEED.manual = v; }, 0.8, 5, 0.1],
+  ['tune.speedCargo', () => TUNING.ELEV_SPEED.cargo, (v) => { TUNING.ELEV_SPEED.cargo = v; }, 0.4, 3, 0.1],
+  ['tune.speedAuto', () => TUNING.ELEV_SPEED.auto, (v) => { TUNING.ELEV_SPEED.auto = v; }, 0.5, 4, 0.1],
+  ['tune.accel', () => TUNING.ELEV_ACCEL, (v) => { TUNING.ELEV_ACCEL = v; }, 2, 60, 1],
+  ['tune.brake', () => TUNING.ELEV_BRAKE, (v) => { TUNING.ELEV_BRAKE = v; }, 2, 90, 1],
+  ['tune.tolerance', () => TUNING.STOP_TOLERANCE, (v) => { TUNING.STOP_TOLERANCE = v; }, 0.01, 0.2, 0.01],
+];
+
+export function createTunePanel(onRestart) {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:8px;right:8px;z-index:10;background:rgba(20,24,36,.92);color:#fff;font:13px system-ui,sans-serif;padding:10px 12px;border-radius:10px;width:250px;touch-action:auto';
+  const h = document.createElement('div'); h.textContent = t('tune.title'); h.style.cssText = 'font-weight:800;margin-bottom:6px'; box.append(h);
+  for (const [key, get, set, min, max, stepV] of SLIDERS) {
+    const row = document.createElement('label'); row.style.cssText = 'display:block;margin:6px 0';
+    const name = document.createElement('div'); const input = document.createElement('input');
+    Object.assign(input, { type: 'range', min, max, step: stepV, value: get() }); input.style.width = '100%';
+    const show = () => { name.textContent = `${t(key)}: ${(+get()).toFixed(2)}`; };
+    input.addEventListener('input', () => { set(+input.value); show(); });
+    show(); row.append(name, input); box.append(row);
+  }
+  const btn = document.createElement('button'); btn.textContent = t('tune.reset'); btn.style.cssText = 'margin-top:6px;width:100%'; btn.addEventListener('click', onRestart); box.append(btn);
+  const out = document.createElement('pre'); out.style.cssText = 'margin:8px 0 0;font:12px ui-monospace,monospace;white-space:pre'; box.append(out);
+  document.body.append(box);
+  return {
+    readout(world) {
+      out.textContent = world.elevators.map((el) => `${t('tune.readout')} ${el.shaftId}  y ${el.y.toFixed(3)}  vy ${el.vy.toFixed(2)}  ${el.doors}`).join('\n');
+    },
+  };
+}

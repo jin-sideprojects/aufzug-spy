@@ -1,6 +1,6 @@
 // Elevators: y in floors (0.0 = floor 0), vy in floors/s, 60 Hz steps.
 // doors: closed → opening(DOOR_TICKS) → open → closing(DOOR_TICKS) → closed. Never moves while doors are not closed.
-import { TICK_HZ, ELEV_SPEED, ELEV_ACCEL, ELEV_BRAKE, STOP_TOLERANCE, DOOR_TICKS, AUTO_WAIT_TICKS } from './constants.js';
+import { TICK_HZ, TUNING, DOOR_TICKS, AUTO_WAIT_TICKS } from './constants.js';
 
 const DT = 1 / TICK_HZ;
 
@@ -9,7 +9,7 @@ export function createElevator(shaft) {
 }
 
 const nearest = (y) => Math.round(y);
-const within = (y) => Math.abs(y - nearest(y)) <= STOP_TOLERANCE + 1e-9;
+const within = (y) => Math.abs(y - nearest(y)) <= TUNING.STOP_TOLERANCE + 1e-9;
 
 export function alignedFloor(el) {
   return el.vy === 0 && within(el.y) ? nearest(el.y) : null;
@@ -39,13 +39,13 @@ function stepDoors(el, drive) {
 // velocity toward target speed: ELEV_ACCEL to speed up, ELEV_BRAKE to slow down or reverse
 function approach(v, target) {
   const slowing = v * target < 0 || Math.abs(target) < Math.abs(v);
-  const rate = (slowing ? ELEV_BRAKE : ELEV_ACCEL) * DT;
+  const rate = (slowing ? TUNING.ELEV_BRAKE : TUNING.ELEV_ACCEL) * DT;
   return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate);
 }
 
 function stepManual(el, drive, shaft) {
   if (drive === 0 && el.vy === 0) { if (within(el.y)) arrive(el); return; }
-  el.vy = approach(el.vy, drive * ELEV_SPEED[el.kind]);
+  el.vy = approach(el.vy, drive * TUNING.ELEV_SPEED[el.kind]);
   el.y += el.vy * DT;
   if (el.y >= shaft.maxFloor) { el.y = shaft.maxFloor; el.vy = 0; }
   if (el.y <= shaft.minFloor) { el.y = shaft.minFloor; el.vy = 0; }
@@ -61,8 +61,8 @@ function stepAuto(el, shaft) {
   }
   const target = el.dir > 0 ? Math.floor(el.y + 1e-9) + 1 : Math.ceil(el.y - 1e-9) - 1;
   const dist = Math.abs(target - el.y);
-  const cap = Math.min(ELEV_SPEED.auto, Math.sqrt(2 * ELEV_BRAKE * dist));
-  el.vy = el.dir * Math.min(cap, Math.abs(el.vy) + ELEV_ACCEL * DT);
+  const cap = Math.min(TUNING.ELEV_SPEED.auto, Math.sqrt(2 * TUNING.ELEV_BRAKE * dist));
+  el.vy = el.dir * Math.min(cap, Math.abs(el.vy) + TUNING.ELEV_ACCEL * DT);
   el.y += el.vy * DT;
   if ((target - el.y) * el.dir <= 1e-9) arrive(el);
 }

@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import stage01 from '../../stages/stage01.json';
+import stage01 from '../fixtures/mini.json';
 import { BTN } from '../../src/sim/input.js';
 import { createWorld, step, worldHash } from '../../src/sim/world.js';
 import { createBuilding } from '../../src/sim/building.js';
