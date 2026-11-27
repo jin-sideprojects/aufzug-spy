@@ -4,13 +4,14 @@
 import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW, CALL_RANGE_PX } from './constants.js';
 import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall } from './elevator.js';
+import { tryEnterDoor, stepInDoor } from './docs.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2;
 const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0 };
 }
 
 export const jumpHeight = (p) => (p.state === 'jump' ? JUMP_HEIGHT_PX * Math.sin((Math.PI * p.jumpT) / JUMP_TICKS) : 0);
@@ -65,6 +66,9 @@ export function stepPlayer(world, cmd) {
   const p = world.player;
   if (p.state === 'dead') return;
   if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
+  if (p.state === 'door') { stepInDoor(p); advanceAnim(p); return; }
+  const pressedUp = (cmd & BTN.UP) & ~world.prevCmd;
+  if (pressedUp && p.state !== 'jump' && tryEnterDoor(world)) { advanceAnim(p); return; } // a red door beats calling an elevator
   const dx = dirX(cmd), pressedJump = has(cmd, BTN.JUMP) && !has(world.prevCmd, BTN.JUMP);
   if (dx) p.facing = dx;
   // in front of a shaft, ▲/▼ call the elevator instead of ducking

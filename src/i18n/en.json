@@ -22,5 +22,7 @@
   "settings.theme": "Theme",
   "theme.dark": "Night (dark)",
   "theme.light": "Day (light)",
-  "tune.callSpeed": "Call speed (floors/s)"
+  "tune.callSpeed": "Call speed (floors/s)",
+  "hud.docs": "★",
+  "hud.escaped": "ESCAPED!"
 }

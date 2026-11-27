@@ -20,7 +20,7 @@ export const LATE_BOARD_WINDOW = 0.25;  // last 25% of the closing doors = timin
 export const JUMP_TICKS = 36;
 export const JUMP_HEIGHT_PX = 110;
 export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
-export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, dead: 1 }; // one rig loop
+export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, door: 1, dead: 1 }; // one rig loop
 
 // Live-tunable copy of the elevator feel numbers. The sim reads ONLY this object.
 // Dev panel (?tune=1) edits it; changing it mid-run breaks replay determinism (dev only).
@@ -32,3 +32,8 @@ export const CALL_HOLD_TICKS = 180;     // a called car waits this long with doo
 export const CALL_REFUSE_TICKS = 45;    // red lamp blink when a call is refused
 export const CALL_RANGE_PX = 60;        // "just in front of the shaft": up to this far outside the doorway
 TUNING.CALL_SPEED = CALL_SPEED;
+
+// ---- documents & escape (Task 6) ----
+export const DOOR_ENTER_TICKS = 30;     // time spent inside a red door grabbing the documents
+export const DOOR_REACH_PX = 30;        // stand within this of a door's centre to enter it
+export const EXIT_REACH_PX = 30;        // reach the exit column's centre within this to escape

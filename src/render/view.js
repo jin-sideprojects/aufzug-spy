@@ -50,16 +50,22 @@ function drawFloorBand(g, T, world, f, cam) {
     rect(g, colX(s.col) + 2, yC, COL_PX - 4, yF - yC, T.shaft);
     rect(g, colX(s.col) + 22, yC, 3, yF - yC, T.cable); rect(g, colX(s.col) + COL_PX - 25, yC, 3, yF - yC, T.cable);
   }
-  for (const d of b.doors.filter((d) => d.floor === f)) {
+  for (const d of (world.doors || b.doors).filter((d) => d.floor === f)) {
     const x = colX(d.col) + COL_PX / 2 - 38, fill = d.kind === 'red' ? T.door.red : T.door.blue;
     rect(g, x - 6, yF - 202, 88, 202, T.door.frame);
+    if (d.used) {                                   // emptied: door swung open, dark room behind
+      rect(g, x, yF - 196, 76, 196, T.door.used);
+      neon(g, T, fill); rect(g, x, yF - 196, 14, 196, fill); noNeon(g);
+      continue;
+    }
     neon(g, T, fill); rect(g, x, yF - 196, 76, 196, fill); noNeon(g);
     g.fillStyle = T.door.knob; g.beginPath(); g.arc(x + 62, yF - 98, 5, 0, Math.PI * 2); g.fill();
   }
   if (b.exit.floor === f) {
-    const x = colX(b.exit.col) + COL_PX / 2;
-    neon(g, T, T.exit.fill); rect(g, x - 42, yF - 210, 84, 210, T.exit.fill); noNeon(g);
-    g.fillStyle = T.exit.fill; g.font = `900 26px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const x = colX(b.exit.col) + COL_PX / 2, open = !world.docs || world.docs.collected >= world.docs.total;
+    const exitC = open ? T.exit.fill : T.exit.locked;
+    neon(g, T, exitC); rect(g, x - 42, yF - 210, 84, 210, exitC); noNeon(g);
+    g.fillStyle = exitC; g.font = `900 26px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(t('hud.exit'), x, yF - 232);
   }
   for (const l of b.lights.filter((l) => l.floor === f)) {
@@ -156,7 +162,7 @@ export function drawWorld(g, world, cam) {
     if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark);
     drawCarFront(g, T, el, box, riding, dark);
   });
-  if (p.state !== 'ride') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)));
+  if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)));
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
   }
@@ -166,6 +172,12 @@ export function drawWorld(g, world, cam) {
   rect(g, 0, 0, W, 96, T.hud.bar);
   g.fillStyle = T.hud.text; g.font = `900 46px ${T.font}`; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillText(`${t('hud.floor')} ${Math.round(p.floor)}`, 32, 50);
+  if (world.docs) { g.textAlign = 'right'; g.fillText(`${t('hud.docs')} ${world.docs.collected}/${world.docs.total}`, W - 32, 50); }
+  if (world.status === 'won') {
+    rect(g, 0, GAME_H / 2 - 90, W, 180, T.banner.bg);
+    g.fillStyle = T.banner.text; g.font = `900 96px ${T.font}`; g.textAlign = 'center';
+    g.fillText(t('hud.escaped'), W / 2, GAME_H / 2);
+  }
   g.restore();
 }
 

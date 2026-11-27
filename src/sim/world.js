@@ -4,6 +4,7 @@ import { createBuilding } from './building.js';
 import { dirY } from './input.js';
 import { createElevator, stepElevator } from './elevator.js';
 import { createPlayer, stepPlayer } from './player.js';
+import { createDocs, checkEscape } from './docs.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
@@ -15,6 +16,8 @@ export function createWorld(def, seed) {
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
+    doors: building.doors.map((d) => ({ ...d, used: false })),
+    docs: createDocs(building),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor
     flashes: [],                                                                 // Task 7: muzzle flashes {floor, x, facing, ticks}
     prevCmd: 0,
@@ -28,6 +31,7 @@ export function step(world, cmd) {
   world.events = [];
   world.elevators.forEach((el, i) => stepElevator(el, el.rider === 'player' ? dirY(cmd) : 0, world.building.shafts[i]));
   stepPlayer(world, cmd);
+  checkEscape(world);
   world.prevCmd = cmd;
 }
 
