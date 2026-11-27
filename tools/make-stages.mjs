@@ -35,7 +35,7 @@ const STAGES = [
   // puzzle: A (express) passes 13-14; only cargo spur K (12-14) stops there; transfer floor 12
   { n: 9, floors: 19, theme: 'lab', difficulty: 'elite', reds: 7, missions: [{ type: 'hidden' }, { type: 'sealSpur' }], spur: { floors: [13, 14], hidden: 13, seal: 14 },
     shafts: [M('A', 2, 'manual', 8, 18, 18, range(8, 18, [13, 14])), M('B', 4, 'auto', 3, 10, 6), M('C', 7, 'manual', 0, 8), M('K', 10, 'cargo', 12, 14, 12)] },
-  { n: 10, floors: 20, theme: 'hq', difficulty: 'elite', reds: 7, missions: [{ type: 'noHit', allow: 1 }, { type: 'seal', count: 2 }],
+  { n: 10, floors: 20, theme: 'hq', difficulty: 'elite', reds: 7, missions: [{ type: 'noHit', allow: 2 }, { type: 'seal', count: 2 }],
     shafts: [M('A', 1, 'manual', 14, 19), M('C', 4, 'auto', 8, 16, 12), M('K', 7, 'cargo', 0, 14, 12), M('B', 10, 'auto', 0, 7, 3)] },
 ];
 

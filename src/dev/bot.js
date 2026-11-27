@@ -46,12 +46,41 @@ export function createBot(opts = {}) {
   let mode = 'go';
   const pressOnce = (w, bit) => ((w.prevCmd & bit) ? 0 : bit);
 
+  // where to stand to jump-shoot a lamp: 80-220 px from it, inside the building, out of shaft columns,
+  // away from bombs, preferably with no shaft column in between
+  function lampSpot(w, floor, lx) {
+    const cols = w.building.shafts.map((s) => centre(s.col));
+    const ok = (x) => x >= 60 && x <= 1020 && cols.every((c) => Math.abs(x - c) > 62)
+      && !(w.bombs || []).some((b) => b.armed && b.floor === floor && Math.abs(centre(b.col) - x) < 60);
+    const clear = (x) => !cols.some((c) => c > Math.min(x, lx) && c < Math.max(x, lx));
+    const cands = [-150, 150, -220, 220, -110, 110, -90, 90, -80, 80].map((d) => lx + d).filter(ok);
+    return cands.find(clear) ?? cands[0] ?? lx - 150;
+  }
+
+  // targets: unused red doors, then mission targets (blue doors to seal, the hidden door or its lamp);
+  // the exit once all of them are done
   function goal(w) {
-    const p = w.player;
-    const reds = w.doors.filter((d) => d.kind === 'red' && !d.used);
-    if (!reds.length) return { floor: w.building.exit.floor, x: centre(w.building.exit.col), kind: 'exit' };
-    reds.sort((a, b) => Math.abs(a.floor - p.floor) - Math.abs(b.floor - p.floor) || Math.abs(centre(a.col) - p.x) - Math.abs(centre(b.col) - p.x));
-    return { floor: reds[0].floor, x: centre(reds[0].col), kind: 'door' };
+    const p = w.player, list = [];
+    for (const d of w.doors) if (d.kind === 'red' && !d.used) list.push({ floor: d.floor, x: centre(d.col), kind: 'door' });
+    for (const m of w.missions || []) {
+      if (m.state !== 'pending') continue;
+      if (m.type === 'seal') {
+        const open = (d) => d.kind === 'blue' && !d.sealed;
+        const blues = m.doors ? w.doors.filter((d) => open(d) && m.doors.some((t) => t.floor === d.floor && t.col === d.col)) : w.doors.filter(open);
+        for (const d of blues) list.push({ floor: d.floor, x: centre(d.col), kind: 'door' });
+      } else if (m.type === 'hidden') {
+        const h = w.doors.find((d) => d.kind === 'hidden' && !d.used);
+        if (!h) continue;
+        if (h.revealed) list.push({ floor: h.floor, x: centre(h.col), kind: 'door' });
+        else {
+          const l = w.lights.find((l) => l.floor === h.floor && l.state === 'hanging');
+          if (l) list.push({ floor: l.floor, x: lampSpot(w, l.floor, centre(l.col)), kind: 'light', lightX: centre(l.col) });
+        }
+      }
+    }
+    if (!list.length) return { floor: w.building.exit.floor, x: centre(w.building.exit.col), kind: 'exit' };
+    list.sort((a, b) => Math.abs(a.floor - p.floor) - Math.abs(b.floor - p.floor) || Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    return list[0];
   }
 
   function fight(w) {
@@ -96,7 +125,8 @@ export function createBot(opts = {}) {
     const g = goal(w);
     if (p.state === 'ride') {
       const i = w.building.shafts.findIndex((s) => s.id === p.ridingShaft), el = w.elevators[i], shaft = w.building.shafts[i];
-      const hops = route(w.building.shafts, Math.round(el.y), g.floor) || [];
+      const atStop = shaftStops(shaft).reduce((x, y) => (Math.abs(y - el.y) < Math.abs(x - el.y) ? y : x));   // express: never route from a pass-through floor
+      const hops = route(w.building.shafts, atStop, g.floor) || [];
       // where this car should take us: the furthest floor of the route reachable in this shaft
       let dest = g.floor;
       if (!servesFloor(shaft, g.floor)) {          // goal not on this car's stops: ride to where the route changes cars
@@ -126,10 +156,18 @@ export function createBot(opts = {}) {
     }
     const f = fight(w);
     if (f !== null) return f;
-    if (p.state === 'jump') return 0;
+    if (p.state === 'jump') return g.kind === 'light' && p.floor === g.floor ? BTN.FIRE : 0;   // the lamp shot
     if (opts.features) { const x = extras(w); if (x !== null) return x; }
     if (p.floor === g.floor) {
-      if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
+      if (g.kind === 'light') {                    // any spot 70-240 px from the lamp with no shaft between will do,
+        const d = Math.abs(p.x - g.lightX);        // so turning round toward it (a 5 px step) never leaves the spot
+        const cols = w.building.shafts.map((s) => centre(s.col));
+        const fine = d >= 60 && d <= 240 && !cols.some((c) => c > Math.min(p.x, g.lightX) && c < Math.max(p.x, g.lightX)) && cols.every((c) => Math.abs(p.x - c) > 62);
+        if (fine) {
+          if ((g.lightX > p.x ? 1 : -1) === p.facing) return pressOnce(w, BTN.JUMP);
+          return d >= 75 ? toward(p.x, g.lightX) : toward(g.lightX, p.x);   // too close to turn: step away first
+        }
+      } else if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
       // a parked closed car is in the way: at its doorway, ▲ opens it; walking in boards, and the ride
       // branch steps out on the far side toward the goal
       const wi = carWallBetween(w, p.floor, p.x, g.x);

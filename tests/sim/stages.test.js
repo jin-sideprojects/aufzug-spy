@@ -79,7 +79,7 @@ describe('캠페인 10스테이지', () => {
 
   test('스테이지 임무 배정(설계 4라운드)', () => {
     const kinds = (n) => (loadStage(n).missions || []).map((m) => (m.type === 'seal' ? (m.doors ? 'sealDoors' : `seal${m.count}`) : m.type === 'noHit' ? `noHit${m.allow}` : m.type === 'time' ? `time${m.seconds}` : m.type));
-    expect(CAMPAIGN.map(kinds)).toEqual([[], ['seal1'], ['hidden'], ['seal2'], ['time150'], ['hidden', 'sealDoors'], ['noHit2'], ['seal2', 'time120'], ['hidden', 'sealDoors'], ['noHit1', 'seal2']]);
+    expect(CAMPAIGN.map(kinds)).toEqual([[], ['seal1'], ['hidden'], ['seal2'], ['time150'], ['hidden', 'sealDoors'], ['noHit2'], ['seal2', 'time120'], ['hidden', 'sealDoors'], ['noHit2', 'seal2']]);
   });
 
   describe.each([['stage06', 3], ['stage09', 12]])('%s 단일 환승 퍼즐', (name, transfer) => {

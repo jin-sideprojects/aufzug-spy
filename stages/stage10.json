@@ -48,7 +48,7 @@
     { "floor": 4, "col": 0 }
   ],
   "missions": [
-    { "type": "noHit", "allow": 1 },
+    { "type": "noHit", "allow": 2 },
     { "type": "seal", "count": 2 }
   ],
   "spawn": { "floor": 19, "col": 0 },
