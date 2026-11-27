@@ -1,7 +1,7 @@
 // Player state machine: idle / walk / jump / duck on a corridor, ride inside an elevator.
 // Shaft columns: walkable when no car overlaps this floor; a car that is aligned here with
 // doors not closed is boarded on entry; any other car blocks like a wall.
-import { COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW, CALL_RANGE_PX } from './constants.js';
+import { BOARD_REACH_PX, COL_PX, COLS, TICK_HZ, WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX, DOORWAY_MARGIN_PX, ANIM_SECONDS, DOOR_TICKS, LATE_BOARD_WINDOW, CALL_RANGE_PX } from './constants.js';
 import { BTN, has, dirX, dirY } from './input.js';
 import { alignedFloor, requestCall, refuseCall } from './elevator.js';
 import { tryEnterDoor, stepInDoor } from './docs.js';
@@ -63,25 +63,39 @@ function stepRide(world, p, cmd) {
   }
 }
 
-// move along the corridor, resolving shaft columns crossed on the way
+const openFor = (el, p) => alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null;
+
+// move along the corridor, resolving shaft columns crossed on the way. An open car's doorway can be
+// walked into; the player is pulled in only within BOARD_REACH_PX of the shaft centre (half the old
+// pull, which was the whole doorway). Jumping past an open car never boards it. Any other car
+// standing here blocks like a wall at the doorway edge.
 function walkTo(world, p, nx) {
   const { shafts } = world.building;
   for (let i = 0; i < shafts.length; i++) {
     const shaft = shafts[i], el = world.elevators[i], c = shaftCenter(shaft);
     const inside = (x) => Math.abs(x - c) < HALF_ZONE;
     const entering = !inside(p.x) && (inside(nx) || Math.sign(nx - c) !== Math.sign(p.x - c));
-    if (p.state !== 'jump' && inside(p.x) && alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) {
-      board(world, p, el, shaft); return;
-    }
-    if (!entering) continue; // not entering
     if (Math.abs(el.y - p.floor) >= 1) continue;                                          // no car on this floor
-    if (alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null) {
-      if (p.state === 'jump') continue;                                                   // jumping past a waiting car: do not board
-      board(world, p, el, shaft); return;
+    if (openFor(el, p)) {
+      if (p.state !== 'jump' && Math.abs(nx - c) < BOARD_REACH_PX) { board(world, p, el, shaft); return; }
+      continue;                                                                            // in the doorway / jumping past
     }
+    if (!entering) continue;
     nx = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;                                          // blocked by the car
   }
   p.x = Math.min(X_MAX, Math.max(X_MIN, nx));
+}
+
+// standing in a doorway whose car is no longer open for us (doors shut, taken, leaving): step back
+// out to the corridor edge, so the player is never left inside the shaft column
+function leaveDoorway(world, p) {
+  world.building.shafts.forEach((shaft, i) => {
+    const el = world.elevators[i], c = shaftCenter(shaft);
+    // only a car standing still at this floor with doors shut (or taken); a moving car keeps the
+    // crush / push-out rules
+    if (Math.abs(p.x - c) >= HALF_ZONE || el.vy !== 0 || Math.abs(el.y - p.floor) > 0.06 || openFor(el, p)) return;
+    p.x = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;
+  });
 }
 
 // index of a callable (non-auto) shaft whose doorway the player stands in front of, or -1
@@ -117,6 +131,7 @@ export function stepPlayer(world, cmd) {
 function stepPlayerMove(world, p, cmd) {
   if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
   if (p.state === 'door') { stepInDoor(p); advanceAnim(p); return; }
+  if (p.state !== 'jump') leaveDoorway(world, p);
   const pressedUp = (cmd & BTN.UP) & ~world.prevCmd;
   if (pressedUp && p.state !== 'jump' && tryEnterDoor(world)) { advanceAnim(p); return; } // a red door beats calling an elevator
   const dx = dirX(cmd), pressedJump = has(cmd, BTN.JUMP) && !has(world.prevCmd, BTN.JUMP);

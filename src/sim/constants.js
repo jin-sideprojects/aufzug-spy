@@ -19,6 +19,7 @@ export const LATE_BOARD_WINDOW = 0.25;  // last 25% of the closing doors = timin
 // ---- player (Task 4) ----
 export const JUMP_TICKS = 36;
 export const JUMP_HEIGHT_PX = 110;
+export const BOARD_REACH_PX = 28;       // the player boards when this close to the shaft centre (was the whole doorway, 55 px)
 export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
 export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, door: 1, dead: 1, run: 0.55 }; // one rig loop
 

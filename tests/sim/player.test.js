@@ -3,7 +3,7 @@ import stage01 from '../fixtures/mini.json';
 import { createWorld, step } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
 import { alignedFloor } from '../../src/sim/elevator.js';
-import { COL_PX, COLS, DOOR_TICKS, JUMP_TICKS, WALK_SPEED, JUMP_HEIGHT_PX } from '../../src/sim/constants.js';
+import { COL_PX, COLS, DOOR_TICKS, JUMP_TICKS, WALK_SPEED, JUMP_HEIGHT_PX, BOARD_REACH_PX } from '../../src/sim/constants.js';
 import { jumpHeight } from '../../src/sim/player.js';
 
 // stage01: 3 floors, shaft A at col 5 (x 450..540, centre 495) starting on floor 2; spawn floor 2 col 2
@@ -131,7 +131,7 @@ describe('타이밍 보너스', () => {
   const approaching = (doorT) => {
     const w = createWorld(stage01, 1);
     Object.assign(el(w), { y: 2, vy: 0, doors: 'closing', doorT });
-    w.player.x = 5 * COL_PX - 12;                  // one step before the doorway
+    w.player.x = 5 * COL_PX + COL_PX / 2 - BOARD_REACH_PX - 2;   // in the doorway, one step before the pull point
     return w;
   };
   test('문이 닫히는 마지막 25% 구간에 탑승하면 world.events에 {type:"lateBoard"}', () => {

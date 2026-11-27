@@ -108,7 +108,7 @@ describe('빈 엘리베이터 부르기', () => {
     const w = setup({ carFloor: 1 });
     step(w, BTN.UP);
     let n = 0; while (el(w).doors !== 'open' && n++ < 400) step(w, 0);
-    repeat(w, BTN.RIGHT, 6);
+    for (let i = 0; i < 20 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);   // walk through the doorway to the pull point
     expect(w.player.state).toBe('ride');
     repeat(w, 0, CALL_HOLD_TICKS + 30);
     expect(el(w).doors).toBe('open');

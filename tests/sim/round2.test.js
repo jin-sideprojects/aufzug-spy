@@ -60,7 +60,7 @@ describe('2. 깔림: 플레이어는 내려오는 차에만, 올라오는 차는
 describe('3. lateBoard 보너스는 한 번 탈 때 한 번만(내렸다 다시 타서 반복 금지)', () => {
   const lateApproach = (w, floor) => {
     Object.assign(el(w), { y: floor, vy: 0, doors: 'closing', doorT: 9 });
-    Object.assign(w.player, { floor, x: 5 * COL_PX - 12, state: 'idle' });
+    Object.assign(w.player, { floor, x: 5 * COL_PX + COL_PX / 2 - 30, state: 'idle' });   // one step before the 28 px pull point
     w.prevCmd = 0;
     step(w, BTN.RIGHT);
     return w.events.filter((e) => e.type === 'lateBoard').length;
