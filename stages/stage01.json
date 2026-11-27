@@ -1,0 +1,14 @@
+{
+  "id": "stage01",
+  "floors": 3,
+  "shafts": [
+    { "id": "A", "col": 5, "kind": "manual", "minFloor": 0, "maxFloor": 2, "startFloor": 2 }
+  ],
+  "doors": [
+    { "floor": 1, "col": 1, "kind": "red" },
+    { "floor": 1, "col": 10, "kind": "blue" }
+  ],
+  "lights": [{ "floor": 1, "col": 8 }],
+  "spawn": { "floor": 2, "col": 2 },
+  "exit": { "floor": 0, "col": 10 }
+}
