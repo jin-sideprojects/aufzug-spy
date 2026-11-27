@@ -6,7 +6,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도 + 캠페인 10스테이지 + **3라운드**(설계 `docs/superpowers/specs/2026-11-27-round3-features-design.md`, 계획 `docs/superpowers/plans/2026-11-27-round3-features.md`).
-- 테스트 **543개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **582개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -92,6 +92,14 @@ tools/          botrun, botrate, make-stages, record, stills, stopmeasure, make-
 - 엘리베이터: 도르래(통로 위), 케이블, 차 천장 불빛, 층 표시등(현재 층 숫자+정렬 램프), 호출 패널.
 - 졸라맨: 문 들어가기/나오기 페이드, 쓰러짐(rig의 fall 자세 → 회색 → 블록). 적 변종은 `e.variant`가 'fast'(보라 양복)·'shield'(방패)일 때 그려짐. 방패는 `shieldUp(e)`이면 앞, 조준·발사 중이면 등 뒤. 방패에 막힌 총알은 fx 불꽃.
 - 빨간 문 = 플로피 디스크 아이콘. 타이틀에 주인공+플로피, clear 화면에 주차장 탈출 차 장면(`drawScene(..., ms)`).
+
+## 그래픽 마감(2026-11-27, 렌더 전용 — `src/sim` 무변경)
+- `src/render/ui.js`: `fitFont`·`fitText`(글자가 박스를 넘으면 글꼴을 줄이고 fillText maxWidth도 줌, 최소 18px), `drawButton`(네온 패널 버튼, 모든 메뉴 버튼이 사용). 장면 배너 줄도 화면 폭에 맞춤.
+- 터치 조작(`drawControls`): 바깥 링(누르면 네온·두껍게), 눌리면 작아지는 원판, 안쪽 테, 누르면 밝아지는 아이콘. FIRE는 조준 링 안의 권총, JUMP는 이중 꺾쇠+바닥 선. 패드 영역 위쪽 네온 선.
+- **뷰 모델로만 그리고 아직 입력·장면에 연결하지 않은 것**(연결하려면 `main.js`·`scenes.js` 수정이 필요한데, 이 작업 범위에서 제외됨): `PAUSE_BUTTON`(패드 영역 위 가운데 x540 y1500 r42, 양쪽 배치 버튼과 겹치지 않음)·`drawPauseOverlay`·`pauseHit`; `drawStageSelect`·`stageSelectModel`·`stageSelectHit`(2×5 카드, 테마 포인트 색 `stageAccent`, FREE, 자물쇠, 클리어 별·임무 메달 배지, 데일리 카드, Back); `drawDailyCard`; `drawLeaderboard`(상위 10 + 10위 밖의 내 기록 줄, 1~3위 메달, YOU). 스틸: `node tools/stills.mjs --ui`.
+- stage01 힌트(실제 게임에 보임): 처음 90초 동안 아이콘 말풍선 — 플레이어 층의 수동·화물 통로 앞 ▲▼(그 층에 차가 열려 서 있으면 숨김), 매달린 전등 옆 점프+조준, 가까운 폭탄 위 점프 아치. `hintSpots(world)`(view.js), `drawHintBubble`(ui.js).
+- 고스트: `drawStickman(..., { role: 'ghost' })` — theme.ghost 단색, 투명도 0.45, 빛 번짐, 옷·그림자 없음.
+- 새 색 그룹 ui·hint·ghost와 controls.iconOn/inner/edge는 기존 색과 겹치지 않는다(`tests/render/ui-colors.test.js`가 검사). 새 글자 키: pause.*, select.*, stagetheme.*, daily.*, board.*.
 
 ## 미뤄 둔 문제
 - 실제 게임패드·기울기 센서 미검증(이 PC의 브라우저는 센서 권한 "denied", 설정 화면에 안내 표시).
