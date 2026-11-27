@@ -32,7 +32,7 @@ function pickVariant(world) {
 
 export function createEnemy(world, { floor, x, facing = 1, variant = 'basic' }) {
   if (!VARIANTS.includes(variant)) throw new Error(`unknown enemy variant "${variant}"`);
-  const e = { id: world.nextEnemyId++, variant, floor, x, state: 'emerge', facing, cooldown: world.difficulty.fireCooldown / 2, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
+  const e = { id: world.nextEnemyId++, variant, floor, x, state: 'emerge', facing, cooldown: Math.floor(world.difficulty.fireCooldown / 2), stateT: 0, aimHigh: true, deadT: 0, animPhase: 0, ridingShaft: null, dest: null };
   world.enemies.push(e);
   return e;
 }

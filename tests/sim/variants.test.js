@@ -7,7 +7,8 @@ import { fireBullet } from '../../src/sim/combat.js';
 import { BTN } from '../../src/sim/input.js';
 import { FAST_SPEED, FAST_AIM, SHIELD_SPEED, TICK_HZ } from '../../src/sim/constants.js';
 
-const world = (d = {}, seed = 1) => createWorld({ ...mini, difficulty: { ...presets.standard, ...d } }, seed);
+const { variants: _v, ...standard } = presets.standard;
+const world = (d = {}, seed = 1) => createWorld({ ...mini, difficulty: { ...standard, ...d } }, seed);
 const hideAway = (w) => { w.player.state = 'door'; w.player.doorT = -1e9; };
 function spawnedVariants(d, seed, n = 40) {
   const w = world({ maxEnemies: 1, spawnTicks: [5, 5], ...d }, seed);
@@ -115,5 +116,19 @@ describe('적 변종(빠른 요원·방패 요원)', () => {
       for (let i = 0; i < 60 && e.state !== 'dead'; i++) step(w, i === 0 ? BTN.JUMP | BTN.RIGHT : BTN.RIGHT);
       expect(e.state).toBe('dead');
     });
+  });
+});
+
+describe('발사 쿨다운은 홀수 fireCooldown에서도 0에 닿는다', () => {
+  test('fireCooldown 75: 새 적의 쿨다운은 정수이고, 시간이 지나면 0이 되어 조준한다', () => {
+    const w = world({ fireCooldown: 75 }); w.spawnT = 1e9;
+    Object.assign(w.player, { floor: 1, x: 150 });
+    const e = createEnemy(w, { floor: 1, x: 420, facing: -1 });
+    expect(Number.isInteger(e.cooldown)).toBe(true);
+    e.state = 'walk';
+    let aimed = false;
+    for (let i = 0; i < 200 && !aimed; i++) { step(w, BTN.DOWN); aimed = e.state === 'aim'; }
+    expect(aimed).toBe(true);
+    for (let i = 0; i < 300; i++) { step(w, BTN.DOWN); expect(e.cooldown).toBeGreaterThanOrEqual(0); }
   });
 });

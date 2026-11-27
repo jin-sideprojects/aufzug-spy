@@ -8,8 +8,10 @@ import { shieldUp } from './enemy.js';
 const centre = (col) => col * COL_PX + COL_PX / 2;
 
 // up: fired mid-jump — such a bullet can hit a hanging ceiling light on its floor
+// ox: the shooter's x, kept for the first step only, so a target standing between the shooter and the
+// muzzle (point-blank) is hit too instead of the bullet appearing past it
 export function fireBullet(world, { owner, floor, x, facing, high, up = false }) {
-  world.bullets.push({ floor, x: x + facing * 40, vx: facing * BULLET_SPEED, owner, high, up });
+  world.bullets.push({ floor, x: x + facing * 40, vx: facing * BULLET_SPEED, owner, high, up, ox: x });
   world.flashes.push({ floor, x, facing, low: !high, ticks: FLASH_TICKS });
   world.events.push({ type: 'shot', owner, floor, x });
 }
@@ -50,9 +52,17 @@ function carBlocks(world, b) {
   });
 }
 
+// is a target at tx under the bullet: within HIT_HALF_W, or (first step) between the shooter and the bullet
+function under(b, tx) {
+  if (Math.abs(b.x - tx) < HIT_HALF_W) return true;
+  if (b.ox === undefined) return false;
+  const d = Math.sign(b.vx);
+  return (tx - b.ox) * d > 0 && (b.x - tx) * d >= 0;
+}
+
 function playerHitBy(world, b) {
   const p = world.player;
-  if (p.state === 'dead' || p.state === 'door' || p.floor !== b.floor || Math.abs(b.x - p.x) >= HIT_HALF_W) return false;
+  if (p.state === 'dead' || p.state === 'door' || p.floor !== b.floor || !under(b, p.x)) return false;
   if (b.high && (p.state === 'duck' || p.ducking)) return false;
   if (!b.high && jumpHeight(p) >= JUMP_CLEAR_PX) return false;
   return true;
@@ -68,10 +78,11 @@ export function stepBullets(world) {
       if (l) { l.state = 'falling'; l.fallT = 0; world.events.push({ type: 'lightShot', floor: l.floor, col: l.col }); continue; }
     }
     if (b.owner === 'player') {
-      const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && Math.abs(b.x - e.x) < HIT_HALF_W);
+      const e = world.enemies.find((e) => e.state !== 'dead' && e.floor === b.floor && under(b, e.x));
       if (e && shieldUp(e) && Math.sign(b.vx) === -e.facing) { world.events.push({ type: 'shieldBlock', id: e.id, floor: b.floor, x: b.x }); continue; }
       if (e) { killEnemy(world, e, 'shot'); continue; }
     } else if (playerHitBy(world, b)) { killPlayer(world, 'shot'); continue; }
+    b.ox = undefined;
     keep.push(b);
   }
   world.bullets = keep;
