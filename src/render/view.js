@@ -126,6 +126,18 @@ function drawHiddenDoors(g, T, world, cam, lo, hi, frameOnly) {
 
 }
 
+// floor items: a glowing pad with the item's icon bobbing above it (hidden on a pitch-dark floor)
+export const ITEM_ICONS = { armor: (g, T, x, y) => drawShieldIcon(g, x, y, 20, T.armor.item, T.armor.mark) };
+function drawItems(g, T, world, cam, lo, hi) {
+  for (const it of world.items || []) {
+    if (it.taken || it.floor < lo || it.floor > hi) continue;
+    if (silhouetteMode(T) && isFloorDark(world, it.floor)) continue;
+    const x = colX(it.col) + COL_PX / 2, yF = screenY(cam, it.floor), bob = Math.round(Math.sin((world.tick || 0) / 12) * 4);
+    g.fillStyle = T.armor.itemGlow; g.beginPath(); g.ellipse(x, yF - 6, 34, 9, 0, 0, Math.PI * 2); g.fill();
+    g.save(); neon(g, T, T.armor.item); ITEM_ICONS[it.kind](g, T, x, yF - 44 + bob); g.restore();
+  }
+}
+
 function drawStar(g, x, y, r, color) {
   g.fillStyle = color; g.beginPath();
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -287,6 +299,7 @@ export function drawWorld(g, world, cam) {
   const lo = Math.max(0, Math.floor(cam.y - ANCHOR / FLOOR_PX - 1)), hi = Math.min(b.floors - 1, Math.ceil(cam.y + (GAME_H - ANCHOR) / FLOOR_PX + 1));
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
   drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
+  drawItems(g, T, world, cam, lo, hi);
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
   if (ground < GAME_H) { rect(g, 0, ground, W, GAME_H - ground, T.ground.fill); for (let x = 30; x < W; x += 160) rect(g, x, ground + 60, 90, 10, T.ground.stripe); }

@@ -1,5 +1,6 @@
 // StageDef -> Building (validated plain data). Floor 0 = bottom (exit), floors-1 = roof.
-import { COLS } from './constants.js';
+import { COLS, COL_PX, DOORWAY_MARGIN_PX, CALL_RANGE_PX } from './constants.js';
+import { ITEM_KINDS } from './items.js';
 
 const KINDS = ['manual', 'auto', 'cargo'];
 const fail = (msg) => { throw new Error(`stage: ${msg}`); };
@@ -30,7 +31,26 @@ export function createBuilding(def) {
     if (!inFloor(l.floor) || !inCol(l.col)) fail(`bad light ${JSON.stringify(l)}`);
     return { floor: l.floor, col: l.col };
   });
+  // items: off every shaft column serving that floor, and outside a manual/cargo call range (there ▼
+  // calls the car instead of ducking, so the item could never be picked up)
+  const seenItem = new Set();
+  const items = (def.items || []).map((it) => {
+    const bad = (why) => fail(`bad item ${JSON.stringify(it)}: ${why}`);
+    if (!inFloor(it.floor) || !inCol(it.col)) bad('out of range');
+    if (!ITEM_KINDS[it.kind]) bad('unknown kind');
+    const key = `${it.floor}:${it.col}`;
+    if (seenItem.has(key)) bad('duplicate');
+    seenItem.add(key);
+    const x = it.col * COL_PX + COL_PX / 2;
+    for (const s of shafts) {
+      if (it.floor < s.minFloor || it.floor > s.maxFloor) continue;
+      const d = Math.abs(x - (s.col * COL_PX + COL_PX / 2)), half = COL_PX / 2 + DOORWAY_MARGIN_PX;
+      if (d < half) bad('inside a shaft');
+      if (s.kind !== 'auto' && d <= half + CALL_RANGE_PX) bad(`in shaft ${s.id}'s call range`);
+    }
+    return { floor: it.floor, col: it.col, kind: it.kind };
+  });
   if (!def.spawn || !inFloor(def.spawn.floor) || !inCol(def.spawn.col)) fail('bad spawn');
   if (!def.exit || def.exit.floor !== 0 || !inCol(def.exit.col)) fail('exit must be on floor 0');
-  return { id: def.id, floors, shafts, doors, lights, spawn: { ...def.spawn }, exit: { ...def.exit } };
+  return { id: def.id, floors, shafts, doors, lights, items, spawn: { ...def.spawn }, exit: { ...def.exit } };
 }
