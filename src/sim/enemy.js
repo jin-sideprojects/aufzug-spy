@@ -4,7 +4,8 @@
 // player's floor; when the doors open on the player's floor they step out already aiming.
 // Any other car (closed, moving, occupied) is a wall to them.
 import { COL_PX, COLS, TICK_HZ, ENEMY_SPEED, ENEMY_EMERGE_TICKS, ENEMY_AIM_TICKS, ENEMY_SIGHT_PX, ENEMY_KEEP_PX, ENEMY_HIGH_SHOT,
-  ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED } from './constants.js';
+  ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED,
+  DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX } from './constants.js';
 import { alignedFloor } from './elevator.js';
 import { fireBullet } from './combat.js';
 
@@ -18,17 +19,31 @@ export function createEnemy(world, { floor, x, facing = 1 }) {
   return e;
 }
 
+// Spawn rules (spread enemies over the building instead of one door next to the player):
+// a door is usable if it rested DOOR_SPAWN_COOLDOWN since its last enemy, was not the last door
+// used, its floor has no live enemy outside a car, and it is not right beside the player.
+// Doors within SPAWN_NEAR_FLOORS of the player are preferred; else any usable door; else skip.
 export function stepSpawner(world) {
+  for (const d of world.doors) if (d.spawnRest > 0) d.spawnRest -= 1;
   if (world.spawnT > 0) { world.spawnT -= 1; return; }
   world.spawnT = world.rng.int(world.difficulty.spawnTicks[0], world.difficulty.spawnTicks[1]);
-  const blue = world.doors.filter((d) => d.kind === 'blue');
-  if (!blue.length || world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies) return;
-  const near = blue.filter((d) => Math.abs(d.floor - Math.round(world.player.floor)) <= 2);
-  const pool = near.length ? near : blue;
-  const d = pool[world.rng.int(0, pool.length - 1)];
+  if (world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies) return;
+  const p = world.player, pf = Math.round(p.floor);
+  const occupied = new Set(world.enemies.filter((e) => enemyAlive(e) && e.state !== 'ride').map((e) => e.floor));
+  const usable = [];
+  world.doors.forEach((d, i) => {
+    if (d.kind !== 'blue' || d.spawnRest > 0 || i === world.lastSpawnDoor || occupied.has(d.floor)) return;
+    if (d.floor === pf && Math.abs(centre(d.col) - p.x) < SPAWN_MIN_PX) return;
+    usable.push(i);
+  });
+  const near = usable.filter((i) => Math.abs(world.doors[i].floor - pf) <= SPAWN_NEAR_FLOORS);
+  const pool = near.length ? near : usable;
+  if (!pool.length) return;
+  const di = pool[world.rng.int(0, pool.length - 1)], d = world.doors[di];
+  d.spawnRest = DOOR_SPAWN_COOLDOWN; world.lastSpawnDoor = di;
   const x = centre(d.col);
-  const e = createEnemy(world, { floor: d.floor, x, facing: world.player.x < x ? -1 : 1 });
-  world.events.push({ type: 'enemySpawn', id: e.id, floor: d.floor, x });
+  const e = createEnemy(world, { floor: d.floor, x, facing: p.x < x ? -1 : 1 });
+  world.events.push({ type: 'enemySpawn', id: e.id, floor: d.floor, x, door: di });
 }
 
 const playerVisibleTo = (world, e) => {

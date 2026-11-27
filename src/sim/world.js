@@ -25,7 +25,8 @@ export function createWorld(def, seed) {
     building,
     elevators: building.shafts.map(createElevator),
     player: createPlayer(building.spawn),
-    doors: building.doors.map((d) => ({ ...d, used: false })),
+    doors: building.doors.map((d) => ({ ...d, used: false, spawnRest: 0 })),
+    lastSpawnDoor: -1,
     docs: createDocs(building),
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
     floors: Array.from({ length: building.floors }, () => ({ darkTicks: 0 })), // Task 8: shot-out lights darken a floor

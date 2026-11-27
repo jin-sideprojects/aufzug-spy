@@ -63,6 +63,9 @@ export const BULLET_H = { high: 0.44, low: 0.29 }; // floors above the floor lin
 export const CAR_H_FLOORS = 0.86;
 export const DEATH_TICKS = 48;          // 0.2 s grey + shatter, then status 'lost'
 export const ENEMY_REMOVE_TICKS = 60;
+export const DOOR_SPAWN_COOLDOWN = 600; // a blue door rests 10 s after an enemy came out of it (phone feedback: one door kept spawning)
+export const SPAWN_NEAR_FLOORS = 3;     // spawns prefer doors within this many floors of the player
+export const SPAWN_MIN_PX = 270;        // never spawn on the player's floor closer than this
 export const FLASH_TICKS = 3;
 export const SHOOT_POSE_TICKS = 10;
 
