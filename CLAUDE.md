@@ -6,7 +6,7 @@
 
 ## 현재 상태
 - **1차 계획(Task 1~10) 완료** + 최종 리뷰 수정 + 2라운드 요청(적 엘리베이터 탑승 등) + 스테이지별 난이도 + 캠페인 10스테이지 + **3라운드**(설계 `docs/superpowers/specs/2026-11-27-round3-features-design.md`, 계획 `docs/superpowers/plans/2026-11-27-round3-features.md`).
-- 테스트 **646개 통과**(`npm test`). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
+- 테스트 **666개 통과**(`npm test`, 2026-11-28 인트로 컷신 추가 후). 고스트 대비 결정론 정리, 재시작 위치 검사, safe-area 배치, Capacitor Android 디버그 APK까지 완료.
 - 원격: `https://github.com/jin-sideprojects/aufzug-spy` (main). **이 저장소는 커밋 후 푸시까지 해도 된다(사용자 허락). 강제 푸시·이력 변경은 금지.**
 - 1스테이지 길이는 그대로 둔다. 사람 한 판 클리어는 1분 남짓(여러 판 합쳐 7분 플레이).
 
@@ -23,6 +23,7 @@ node tools/make-stages.mjs                    # stage02~10 다시 생성(통로 
 node tools/record.mjs --query "stage=stage01&bot=1&seed=6" --out out/clear.mp4 --max 400   # 봇 클리어 영상(30fps, 1080×1920)
 node tools/record.mjs                         # 6층 시제품 데모(stage=proto)
 node tools/stills.mjs                         # 테마·호출·어두운 층·전투 스틸 → out/stills/
+node tools/stills.mjs --intro [--mode light]  # 인트로 컷신 장면별 스틸 + 타이틀("Watch intro") → out/stills/intro_*.png
 node tools/stills.mjs --round3 [--only a,b]   # 3라운드 기능 스틸(점프 사격, 히든문, 방탄 HUD, 봉쇄 문, 호출 화살표, 아이템, 폭탄 넘기·폭탄 사망) dark/light → out/stills/r3_*.png
 ```
 - URL 옵션: `?stage=stage01~stage10|proto` `?seed=N` `?theme=dark|light` `?play=1`(타이틀 건너뜀) `?tune=1`(엘리베이터 손맛 조정 패널) `?preview=1`(졸라맨 동작 미리보기) `?record=1[&bot=1]`.
@@ -99,6 +100,13 @@ tools/          botrun, botrate, make-stages, record, stills, stopmeasure, make-
 - **일시정지**: 패드 영역 위 가운데 버튼, Esc/P, 앱이 뒤로 가면 자동. 메뉴: 재개 / 다시 시작 / 로비로(타이틀). `src/game/pause.js`, 그림은 `render/ui.js`.
 - **난이도 설정**(설정 화면, 저장됨): 쉬움(=지금까지의 게임 그대로, 리플레이 동일) / 중간 / 어려움. `applyLevel`(src/sim/difficulty.js): 중간·어려움은 출현 간격 ×0.75/×0.55, 적 +1/+2, 속도 ×1.15/×1.3, 시야 +100/+200, 조준 ×0.85/×0.7(최소 10틱), 쿨다운 ×0.85/×0.7, 접근 거리 120/90px(쉬움 160), 똑똑한 조준 확률 0.35/0.6(엎드리면 낮게, 점프하면 높게). 다음 판부터 적용. 봇 측정은 `LEVEL=normal node tools/botrate.mjs`.
 - **라이트 모드 삭제**(메뉴·T 키): 앱은 항상 dark. light 팔레트 코드는 개발 스틸(`?theme=light`)용으로만 남아 있음 — 지워도 됨.
+
+## 인트로 컷신(2026-11-28, `src/game/intro.js`·`src/render/intro.js`, `src/sim` 무변경)
+- 10초 = **600틱**(루프 60Hz 틱으로 진행, 실시간 ms 안 씀). ① city 0~180: 밤 도시 위에서 카메라가 천천히 내려가(smoothstep) 적 본부 타워(빨간 네온 테두리·깜박이는 비컨)가 아래에서 올라옴 ② roof 180~360: 옥상에서 주인공이 플로피를 꺼내 들고 절반 지점부터 웅크려 내려다봄, 아래층 불 켜진 창 뒤로 선글라스 요원 실루엣이 왼→오 지나감 ③ logo 360~600: 엘리베이터 문 엠블럼+▲▼와 "STICKMAN / ELEVATOR SPY" 네온이 깜박이며 켜지고(60틱 뒤 완전 점등) "TAP TO START"가 30틱마다 깜박임. 컷마다 14틱 검은 페이드.
+- 터치·Space·Enter·Esc·패드 A/B: ①② 중이면 건너뛰기 → 타이틀, ③ 중이면 시작 → 바로 stage 플레이. 600틱이 지나면 타이틀. 장면 흐름 title ⇄ intro, intro → play.
+- **처음 실행 때만 자동**: 설정에 `introSeen`이 없고 `?play`·`?record`가 아닐 때. 인트로가 끝나면(어떤 결과든) `introSeen: true` 저장. 타이틀의 "Watch intro" 버튼(`INTRO_ENTRY`, 설정 버튼 아래)으로 다시 보기.
+- 색은 `theme.intro` 그룹(dark/light 같은 키, light는 노을 버전), 글자는 `intro.*`·`title.intro` 키. 로고는 게임 이름 글자와 엘리베이터 문 엠블럼으로 만든 자체 디자인(원작 로고·그래픽 아님).
+- 녹화 모드에서 `__rec.drawIntro(tick)`로 아무 틱이나 그림(스틸 도구가 사용).
 
 ## 히든방 미니게임(2026-11-27, `src/sim/minigame.js`·`src/render/minigame.js`)
 - 히든문에 들어가면 복도가 멈추고 미니게임 5종 중 하나(world.rng)가 시작된다. 상태는 `world.minigame`(해시 포함). 승리: +500, 30초 방탄 다시 채움, 방탄 아이템. 실패: 보상 없이 복도로.
