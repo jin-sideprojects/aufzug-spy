@@ -34,13 +34,24 @@
     { "floor": 2, "col": 4 }
   ],
   "items": [
-    { "floor": 10, "col": 9, "kind": "armor" }
+    { "floor": 10, "col": 9, "kind": "armor" },
+    { "floor": 3, "col": 0, "kind": "card" }
   ],
   "bombs": [
     { "floor": 9, "col": 8 },
     { "floor": 6, "col": 1 },
     { "floor": 4, "col": 4 },
     { "floor": 1, "col": 4 }
+  ],
+  "hazards": [
+    { "kind": "laser", "floor": 12, "col": 8 },
+    { "kind": "drone", "floor": 8, "from": 0, "to": 1 },
+    { "kind": "shock", "floor": 5, "col": 3 },
+    { "kind": "shock", "floor": 3, "col": 1 }
+  ],
+  "cameras": [
+    { "floor": 12, "from": 6, "to": 9 },
+    { "floor": 9, "from": 3, "to": 0 }
   ],
   "missions": [
     { "type": "time", "seconds": 150 }

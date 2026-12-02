@@ -3,7 +3,7 @@ import { THEMES } from '../../src/render/theme.js';
 
 // colour groups added for the menus/overlays must not reuse a colour already used elsewhere in the
 // theme (render tests find things by colour; a shared value would make them ambiguous)
-const NEW_GROUPS = ['ui', 'hint', 'ghost', 'mg', 'controls.iconOn', 'controls.inner', 'controls.edge'];
+const NEW_GROUPS = ['ui', 'hint', 'ghost', 'mg', 'controls.iconOn', 'controls.inner', 'controls.edge', 'hazard', 'camera', 'alarm', 'card'];
 const leaves = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? leaves(v, `${p}${k}.`) : typeof v === 'string' ? [[`${p}${k}`, v.toLowerCase()]] : []));
 
 for (const name of Object.keys(THEMES)) {

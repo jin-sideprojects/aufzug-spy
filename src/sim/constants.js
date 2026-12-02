@@ -5,7 +5,7 @@ export const COL_PX = 90;
 export const COLS = 12;                 // building width = COLS * COL_PX = 1080
 export const VISIBLE_FLOORS = 4.5;
 
-export const WALK_SPEED = 300;          // px/s
+export const WALK_SPEED = 360;          // px/s
 
 // ---- elevators (Task 3) ----
 export const ELEV_SPEED = { manual: 2.4, cargo: 1.2, auto: 1.6 }; // floors/s
@@ -21,7 +21,7 @@ export const JUMP_TICKS = 36;
 export const JUMP_HEIGHT_PX = 110;
 export const BOARD_REACH_PX = 28;       // the player boards when this close to the shaft centre (was the whole doorway, 55 px)
 export const DOORWAY_MARGIN_PX = 10;    // a shaft blocks/boards from COL_PX/2 + this around its centre
-export const ANIM_SECONDS = { idle: 3, walk: 0.9, duck: 2, ride: 3, door: 1, dead: 1, run: 0.55 }; // one rig loop
+export const ANIM_SECONDS = { idle: 3, walk: 0.75, duck: 2, ride: 3, door: 1, dead: 1, run: 0.45 }; // one rig loop
 
 // Live-tunable copy of the elevator feel numbers. The sim reads ONLY this object.
 // Dev panel (?tune=1) edits it; changing it mid-run breaks replay determinism (dev only).
@@ -103,3 +103,24 @@ export const ENEMY_RIDE_SPEED = 0.75;   // enemy-driven cars travel at this frac
 // ---- tap = one floor (phone feedback) ----
 export const TAP_TICKS = 12;            // ▲/▼ held this long or less = move exactly one floor
 TUNING.TAP_TICKS = TAP_TICKS;
+
+// Round 5 (2026-11-28): jump hazards, security cameras, the alarm and the employee keycard
+export const SHOCK_HALF_W = 40;          // electrified floor plate: deadly within this while on and touching the floor
+export const SHOCK_CYCLE = 150;          // ticks per on/off cycle (phase shifted per column)
+export const SHOCK_ON = 100;             // ticks of each cycle the plate is live
+export const SHOCK_CLEAR_PX = 10;        // any real jump height keeps your feet off it
+export const DRONE_SPEED = 90;           // px/s, patrol drone rolling between its two columns
+export const DRONE_HALF_W = 24;
+export const DRONE_CLEAR_PX = 40;        // jump at least this high to pass over a drone
+export const LASER_HALF_W = 14;          // ankle-height tripwire laser
+export const LASER_CLEAR_PX = 40;
+export const LASER_REST = 120;           // a tripped laser stays off this long
+export const CAM_SPEED = 180;            // px/s, the camera's light spot sweeping between its ends
+export const CAM_DWELL_TICKS = 60;       // the spot rests this long at each end
+export const CAM_SEE_PX = 70;            // spotted within this of the spot's centre
+export const ALARM_TICKS = 420;          // 7 s, refilled while seen again
+export const ALARM_FIRST_SPAWN = 20;     // the next enemy comes within this many ticks of an alarm
+export const ALARM_SPAWN_FACTOR = 0.35;  // spawn interval multiplier during an alarm
+export const ALARM_EXTRA_ENEMIES = 2;
+export const CARD_TICKS = 3600;          // employee keycard: 60 s (1 min) of ignoring cameras and lasers
+export const CARD_DROP_CHANCE = 0.1;     // a downed enemy drops a keycard (stages with cameras/lasers only)

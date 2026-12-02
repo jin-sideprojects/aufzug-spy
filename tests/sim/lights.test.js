@@ -100,3 +100,18 @@ test('서서 쏜 총알은 지금처럼 적을 맞힌다', () => {
   step(w, BTN.FIRE); repeat(w, 0, 20);
   expect(e.state).toBe('dead');
 });
+
+test('깨진 전등 조각 위를 걸어서 지나가면 경보가 울리고, 점프로 넘으면 울리지 않는다', () => {
+  const w = world();
+  w.lights[0].state = 'broken';
+  Object.assign(w.player, { floor: 1, x: 700, state: 'idle' });
+  repeat(w, BTN.RIGHT, 20);
+  expect(w.alarmT).toBeGreaterThan(0);
+
+  const w2 = world();
+  w2.lights[0].state = 'broken';
+  Object.assign(w2.player, { floor: 1, x: 680, state: 'idle' });
+  step(w2, BTN.JUMP | BTN.RIGHT);
+  repeat(w2, BTN.RIGHT, 36);
+  expect(w2.alarmT).toBe(0);
+});

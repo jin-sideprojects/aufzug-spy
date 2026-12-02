@@ -17,6 +17,8 @@ import { SETTINGS_LAYOUT, SETTINGS_ENTRY, INTRO_ENTRY } from '../game/settingsSc
 import { nextStage } from '../game/stages.js';
 import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
+import { shockOn, droneX } from '../sim/hazards.js';
+import { cameraSpot } from '../sim/cameras.js';
 import { fitFont, drawButton, drawHintBubble, HINT_BUBBLE } from './ui.js';
 import { drawMinigame } from './minigame.js';
 
@@ -36,7 +38,10 @@ function drawArmorHud(g, T, p) {
 
 // mission chips under the HUD bar: pending white, done green with ✓, failed red
 export function missionLabel(m) {
-  if (m.type === 'seal') return `${t('mission.seal')} ${m.progress}/${m.target ?? m.count}`;
+  if (m.type === 'seal') {
+    const fl = m.doors?.length ? ` ${m.doors.map((d) => `F${d.floor}`).join(',')}` : '';
+    return `${t('mission.seal')}${fl} ${m.progress}/${m.target ?? m.count}`;
+  }
   if (m.type === 'hidden') return t('mission.hidden');
   if (m.type === 'noHit') return m.allow === 0 ? t('mission.noHit') : `${t('mission.hits')} ${m.progress}/${m.allow}`;
   return `${t('mission.time')} ${formatTime(m.seconds)}`;
@@ -133,6 +138,10 @@ function drawFloorBand(g, T, world, f, cam) {
     rect(g, x + 8, yF - 188, 60, 3, T.door.frame); rect(g, x + 8, yF - 108, 60, 3, T.door.frame);   // panel lines
     g.fillStyle = T.door.knob; g.beginPath(); g.arc(x + 62, yF - 98, 5, 0, Math.PI * 2); g.fill();
     if (d.kind === 'red') drawFloppy(g, T, x + 38, yF - 150, 34);           // secret documents inside
+    if (d.kind === 'blue' && (world.missions || []).some((m) => m.type === 'seal' && m.doors?.some((t) => t.floor === d.floor && t.col === d.col))) {
+      g.fillStyle = T.sealedDoor.lock; g.fillRect(x + 26, yF - 156, 24, 20);
+      g.strokeStyle = T.sealedDoor.lock; g.lineWidth = 4; g.beginPath(); g.arc(x + 38, yF - 156, 8, Math.PI, 0); g.stroke();
+    }
   }
   if (b.exit.floor === f) {
     const x = colX(b.exit.col) + COL_PX / 2, open = !world.docs || exitOpen(world);   // documents and missions
@@ -173,14 +182,77 @@ function drawHiddenDoors(g, T, world, cam, lo, hi, frameOnly) {
 }
 
 // floor items: a glowing pad with the item's icon bobbing above it (hidden on a pitch-dark floor)
-export const ITEM_ICONS = { armor: (g, T, x, y) => drawShieldIcon(g, x, y, 20, T.armor.item, T.armor.mark) };
+function drawCardIcon(g, T, x, y) {
+  rect(g, x - 20, y - 13, 40, 26, T.card.body);
+  rect(g, x - 15, y - 5, 10, 8, T.hud.text);
+  rect(g, x - 1, y - 4, 15, 4, T.hud.text);
+}
+export const ITEM_ICONS = {
+  armor: (g, T, x, y) => drawShieldIcon(g, x, y, 20, T.armor.item, T.armor.mark),
+  card: (g, T, x, y) => drawCardIcon(g, T, x, y),
+};
 function drawItems(g, T, world, cam, lo, hi) {
   for (const it of world.items || []) {
     if (it.taken || it.floor < lo || it.floor > hi) continue;
     if (silhouetteMode(T) && isFloorDark(world, it.floor)) continue;
-    const x = colX(it.col) + COL_PX / 2, yF = screenY(cam, it.floor), bob = Math.round(Math.sin((world.tick || 0) / 12) * 4);
-    g.fillStyle = T.armor.itemGlow; g.beginPath(); g.ellipse(x, yF - 6, 34, 9, 0, 0, Math.PI * 2); g.fill();
-    g.save(); neon(g, T, T.armor.item); ITEM_ICONS[it.kind](g, T, x, yF - 44 + bob); g.restore();
+    const x = it.x !== undefined ? it.x : colX(it.col) + COL_PX / 2;
+    const yF = screenY(cam, it.floor), bob = Math.round(Math.sin((world.tick || 0) / 12) * 4);
+    const glow = it.kind === 'card' ? T.card.glow : T.armor.itemGlow;
+    const neonC = it.kind === 'card' ? T.card.body : T.armor.item;
+    g.fillStyle = glow; g.beginPath(); g.ellipse(x, yF - 6, 34, 9, 0, 0, Math.PI * 2); g.fill();
+    g.save(); neon(g, T, neonC); ITEM_ICONS[it.kind](g, T, x, yF - 44 + bob); g.restore();
+  }
+}
+
+function drawHazards(g, T, world, cam, lo, hi) {
+  const tick = world.tick || 0;
+  for (const h of world.hazards || []) {
+    if (h.floor < lo || h.floor > hi) continue;
+    if (silhouetteMode(T) && isFloorDark(world, h.floor)) continue;
+    const yF = screenY(cam, h.floor);
+    if (h.kind === 'shock') {
+      const x = colX(h.col) + 8;
+      rect(g, x, yF - 8, COL_PX - 16, 8, T.hazard.plate);
+      if (shockOn(h, tick)) {
+        g.strokeStyle = T.hazard.spark; g.lineWidth = 3;
+        g.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const sx = x + 10 + i * 18, sy = yF - 12 - ((i + Math.floor(tick / 3)) % 2) * 14;
+          if (i === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+        }
+        g.stroke();
+      }
+    } else if (h.kind === 'drone') {
+      const dx = droneX(h, tick);
+      g.fillStyle = T.hazard.drone;
+      g.beginPath(); g.ellipse(dx, yF - 18, 22, 12, 0, 0, Math.PI * 2); g.fill();
+      rect(g, dx - 10, yF - 32, 20, 4, T.hazard.drone);
+    } else if (h.kind === 'laser') {
+      const x = colX(h.col) + COL_PX / 2;
+      rect(g, x - 34, yF - 26, 8, 26, T.hazard.post);
+      rect(g, x + 26, yF - 26, 8, 26, T.hazard.post);
+      if (!(h.rest > 0)) rect(g, x - 26, yF - 18, 52, 4, T.hazard.laser);
+    }
+  }
+}
+
+function drawCameras(g, T, world, cam, lo, hi) {
+  const tick = world.tick || 0;
+  const beamC = (world.alarmT || 0) > 0 ? T.camera.alarmBeam : T.camera.beam;
+  for (const cm of world.building.cameras || []) {
+    if (cm.floor < lo || cm.floor > hi) continue;
+    const yF = screenY(cam, cm.floor), yC = screenY(cam, cm.floor + 1) + SLAB;
+    const cx = (colX(cm.from) + colX(cm.to)) / 2 + COL_PX / 2;
+    rect(g, cx - 16, yC, 32, 18, T.camera.body);
+    if (isFloorDark(world, cm.floor)) continue;
+    const sx = cameraSpot(cm, tick);
+    g.fillStyle = beamC;
+    g.beginPath();
+    g.moveTo(cx, yC + 16);
+    g.lineTo(sx - 56, yF);
+    g.lineTo(sx + 56, yF);
+    g.closePath();
+    g.fill();
   }
 }
 
@@ -408,7 +480,9 @@ export function drawWorld(g, world, cam) {
   const lo = Math.max(0, Math.floor(cam.y - ANCHOR / FLOOR_PX - 1)), hi = Math.min(b.floors - 1, Math.ceil(cam.y + (GAME_H - ANCHOR) / FLOOR_PX + 1));
   for (let f = lo; f <= hi; f++) drawFloorBand(g, T, world, f, cam);
   drawHiddenDoors(g, T, world, cam, lo, hi, false);   // behind the figures, over the dark floor
+  drawCameras(g, T, world, cam, lo, hi);
   drawItems(g, T, world, cam, lo, hi);
+  drawHazards(g, T, world, cam, lo, hi);
   drawBombs(g, T, world, cam, lo, hi);
   rect(g, 0, screenY(cam, b.floors), W, SLAB + 10, T.roof);
   const ground = screenY(cam, 0) + SLAB;           // basement / ground below the exit floor
@@ -447,6 +521,15 @@ export function drawWorld(g, world, cam) {
   if (world.lives !== undefined) { g.textAlign = 'left'; g.fillText(`${t('hud.lives')} ${world.lives}`, 28, 80); }
   if (world.timeLeft !== undefined) { g.textAlign = 'right'; g.fillText(formatTime(world.timeLeft), W - 28, 80); }
   drawArmorHud(g, T, p);
+  if ((p.cardT || 0) > 0 && (p.cardT > ARMOR_BLINK_TICKS || Math.floor(p.cardT / 10) % 2 === 0)) {
+    g.fillStyle = T.card.body; g.font = `900 32px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${t('hud.card')} ${Math.ceil(p.cardT / 60)}`, W * 0.72, 80);
+  }
+  if ((world.alarmT || 0) > 0 && Math.floor((world.tick || 0) / 8) % 2 === 0) {
+    g.strokeStyle = T.alarm.edge; g.lineWidth = 18; g.strokeRect(9, 9, W - 18, GAME_H - 18);
+    g.fillStyle = T.camera.alarmBeam; g.font = `900 34px ${T.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t('hud.alarm'), W * 0.28, 80);
+  }
   drawMissionChips(g, T, world);
   drawMinigame(g, world);
   g.restore();

@@ -5,6 +5,9 @@ import { COL_PX, TICK_HZ, FLOOR_PX, BULLET_SPEED, HIT_HALF_W, KICK_RANGE_PX, KIC
 import { jumpHeight } from './player.js';
 import { shieldUp } from './enemy.js';
 import { rearmBombs } from './bombs.js';
+import { raiseAlarm } from './cameras.js';
+import { rearmHazards } from './hazards.js';
+import { maybeDropCard } from './items.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
 
@@ -53,14 +56,15 @@ export function killEnemy(world, e, cause) {
   }
   e.state = 'dead'; e.deadT = 0;
   world.events.push({ type: 'enemyDown', id: e.id, cause });
+  maybeDropCard(world, e);
 }
 
-// a car body standing in (or passing through) this floor at the bullet's height?
+// a moving car body passing through this floor at the bullet's height? (standing cars let shots pass)
 function carBlocks(world, b) {
   const h = b.floor + (b.up ? BULLET_H.up : b.high ? BULLET_H.high : BULLET_H.low);
   return world.building.shafts.some((s, i) => {
     const el = world.elevators[i];
-    return el.doors !== 'open' && Math.abs(b.x - centre(s.col)) < COL_PX / 2 && el.y <= h && h <= el.y + CAR_H_FLOORS; // open doors let shots into the car
+    return el.vy !== 0 && el.doors !== 'open' && Math.abs(b.x - centre(s.col)) < COL_PX / 2 && el.y <= h && h <= el.y + CAR_H_FLOORS;
   });
 }
 
@@ -115,21 +119,8 @@ function crushedBy(el, shaft, floor, x, bottomPx, height) {
   return el.y < hi && el.y + CAR_H_FLOORS > lo;
 }
 
-// A car coming DOWN onto someone crushes them; a car coming UP shoves them out to the nearest
-// corridor side. Same rule for the player and enemies (an enemy dies only under a descending car).
-export function stepCrush(world) {
-  const p = world.player;
-  world.building.shafts.forEach((shaft, i) => {
-    const el = world.elevators[i];
-    if (!['dead', 'ride', 'door'].includes(p.state) && crushedBy(el, shaft, p.floor, p.x, jumpHeight(p), p.state === 'duck' ? BODY_H.duck : BODY_H.stand)) {
-      if (el.vy < 0) killPlayer(world, 'crush'); else pushOut(world, p, shaft);
-    }
-    for (const e of world.enemies) {
-      if (e.state === 'dead' || e.state === 'ride' || !crushedBy(el, shaft, e.floor, e.x, 0, BODY_H.stand)) continue;
-      if (el.vy < 0) killEnemy(world, e, 'crush'); else pushEnemyOut(world, e, shaft);
-    }
-  });
-}
+// Elevators no longer crush or shove the player or enemies; both pass freely across shafts.
+export function stepCrush() {}
 
 function pushEnemyOut(world, e, shaft) {
   const c = centre(shaft.col), half = COL_PX / 2 + DOORWAY_MARGIN_PX + 1, xMin = COL_PX / 2, xMax = COLS * COL_PX - COL_PX / 2;
@@ -164,6 +155,14 @@ export function stepFlashes(world) {
 export function stepLights(world) {
   for (const f of world.floors) if (f.darkTicks > 0) f.darkTicks -= 1;
   for (const l of world.lights) {
+    if (l.state === 'broken') {
+      if (l.alarmCd > 0) l.alarmCd -= 1;
+      else if (world.player.state === 'walk' && world.player.floor === l.floor && Math.abs(world.player.x - centre(l.col)) < 36) {
+        l.alarmCd = 120;
+        raiseAlarm(world, 'glass');
+      }
+      continue;
+    }
     if (l.state !== 'falling') continue;
     l.fallT += 1;
     if (l.fallT < LIGHT_FALL_TICKS) continue;
@@ -184,7 +183,9 @@ function loseLife(world) {
   world.lives -= 1;
   if (world.lives <= 0) { world.lives = 0; world.status = 'lost'; return; }
   const cp = world.checkpoint, p = world.player;
-  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false, armorT: 0, armorItem: false });
+  Object.assign(p, { state: 'idle', floor: cp.floor, x: cp.x, facing: cp.facing, vx: 0, deadT: 0, jumpT: 0, doorT: 0, fireCd: 0, shootT: 0, ridingShaft: null, exitLock: false, ducking: false, armorT: 0, armorItem: false, cardT: 0 });
+  world.alarmT = 0;                               // a fresh start: no alarm, lasers back on
+  rearmHazards(world);
   world.enemies = []; world.bullets = []; world.flashes = [];
   rearmBombs(world);                              // the bombs are planted again
   for (const el of world.elevators) {            // cars the removed enemies were riding/driving are free again

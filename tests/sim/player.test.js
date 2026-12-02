@@ -11,10 +11,15 @@ const CENTER = 5 * COL_PX + COL_PX / 2;
 const repeat = (w, cmd, n) => { for (let i = 0; i < n; i++) step(w, cmd); return w; };
 const until = (w, cmd, pred, max = 1000) => { for (let i = 0; i < max && !pred(w); i++) step(w, cmd); expect(pred(w)).toBe(true); return w; };
 const el = (w) => w.elevators[0];
-const boardedWorld = () => until(createWorld(stage01, 1), BTN.RIGHT, (w) => w.player.state === 'ride');
+const boardedWorld = () => {
+  const w = until(createWorld(stage01, 1), BTN.RIGHT, (x) => Math.abs(x.player.x - CENTER) < BOARD_REACH_PX);
+  step(w, 0);
+  expect(w.player.state).toBe('ride');
+  return w;
+};
 
 describe('복도', () => {
-  test('constants', () => { expect([WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX]).toEqual([300, 36, 110]); });
+  test('constants', () => { expect([WALK_SPEED, JUMP_TICKS, JUMP_HEIGHT_PX]).toEqual([360, 36, 110]); });
 
   test('◀▶로 걷고 벽(col 0, col 11 끝)을 넘지 않는다', () => {
     const w = createWorld(stage01, 1);
@@ -74,22 +79,25 @@ describe('타기 / 내리기', () => {
     expect(el(w).rider).toBe('player');
   });
 
-  test('▶를 누른 채 걸어 들어가면 계속 누르고 있어도 바로 내리지 않는다; 뗐다가 다시 누르면 내린다', () => {
-    const w = boardedWorld();
-    repeat(w, BTN.RIGHT, 30);
-    expect(w.player.state).toBe('ride');
-    step(w, 0);
-    step(w, BTN.RIGHT);
+  test('▶를 계속 누른 채 걸어가면 열린 엘리베이터 앞에서도 멈추지 않고 지나간다; 멈추면 탑승', () => {
+    const w = createWorld(stage01, 1);
+    repeat(w, BTN.RIGHT, 80);
     expect(w.player.state).toBe('walk');
-    expect(w.player.x).toBeGreaterThan(CENTER);
+    expect(w.player.x).toBeGreaterThan(CENTER + BOARD_REACH_PX);
+    const w2 = boardedWorld();
+    expect(w2.player.state).toBe('ride');
+    step(w2, 0);
+    step(w2, BTN.RIGHT);
+    expect(w2.player.state).toBe('walk');
+    expect(w2.player.x).toBeGreaterThan(CENTER);
   });
 
-  test('문이 닫힌 엘리베이터에는 탈 수 없다(벽처럼 막힌다)', () => {
+  test('문이 닫혀 서 있는 엘리베이터에는 타지 않고 걸어서 지나간다', () => {
     const w = createWorld(stage01, 1);
-    Object.assign(el(w), { y: 2, vy: 0, doors: 'closed', parked: true }); // parked closed on the player's floor (cars no longer rest between floors)
+    Object.assign(el(w), { y: 2, vy: 0, doors: 'closed', parked: true });
     repeat(w, BTN.RIGHT, 200);
     expect(w.player.state).not.toBe('ride');
-    expect(w.player.x).toBeLessThan(5 * COL_PX);
+    expect(w.player.x).toBeGreaterThan(6 * COL_PX);
     expect(el(w).rider).toBe(null);
   });
 
@@ -136,13 +144,13 @@ describe('타이밍 보너스', () => {
   };
   test('문이 닫히는 마지막 25% 구간에 탑승하면 world.events에 {type:"lateBoard"}', () => {
     const w = approaching(9);
-    step(w, BTN.RIGHT);
+    step(w, BTN.RIGHT); step(w, 0);
     expect(w.player.state).toBe('ride');
     expect(w.events).toContainEqual(expect.objectContaining({ type: 'lateBoard' }));
   });
   test('일찍 타면 lateBoard 없음', () => {
     const w = approaching(1);
-    step(w, BTN.RIGHT);
+    step(w, BTN.RIGHT); step(w, 0);
     expect(w.player.state).toBe('ride');
     expect(w.events.some((e) => e.type === 'lateBoard')).toBe(false);
   });
@@ -155,19 +163,42 @@ describe('타이밍 보너스', () => {
     expect(w.player.state).not.toBe('ride');
     expect(w.player.x).toBeGreaterThan(6 * COL_PX);
 
-    // 반대쪽에서 걸어서 되돌아오면 정상 탑승한다
-    until(w, BTN.LEFT, (world) => world.player.state === 'ride');
+    // 반대쪽에서 걸어서 되돌아와 멈추면 정상 탑승한다
+    until(w, BTN.LEFT, (world) => Math.abs(world.player.x - CENTER) < BOARD_REACH_PX);
+    step(w, 0);
     expect(w.player.state).toBe('ride');
   });
-  test('점프 착지 지점이 열린 엘리베이터 문 안쪽이면 착지 후 걸을 때 탑승한다', () => {
+  test('점프 착지 지점이 열린 엘리베이터 문 안쪽이면 착지 후 멈출 때 탑승한다', () => {
     const w = createWorld(stage01, 1);
     Object.assign(el(w), { y: 2, vy: 0, doors: 'open', rider: null });
     w.player.x = 5 * COL_PX - 130;
     step(w, BTN.RIGHT | BTN.JUMP);
     repeat(w, BTN.RIGHT, JUMP_TICKS - 2);
     expect(w.player.state).toBe('jump');
-    step(w, BTN.RIGHT);
-    step(w, BTN.RIGHT);
+    until(w, BTN.RIGHT, (world) => world.player.state !== 'jump' && Math.abs(world.player.x - CENTER) < BOARD_REACH_PX);
+    step(w, 0);
     expect(w.player.state).toBe('ride');
+  });
+  test('열린 엘리베이터 근처(탑승 직전·하차 직후)에서는 ▼로 바로 앉을 수 있다', () => {
+    const w = boardedWorld();
+    step(w, 0);                                    // release exitLock
+    step(w, BTN.RIGHT);                            // step out onto floor 2 (x = c + HALF_ZONE + 1)
+    expect(w.player.state).toBe('walk');
+    step(w, BTN.DOWN);
+    expect(w.player.state).toBe('duck');
+  });
+  test('다른 층 호출이 걸려 있던 엘리베이터에 타면 호출이 초기화되고 원하는 층에서 내릴 수 있다', () => {
+    const w = createWorld(stage01, 1);
+    Object.assign(el(w), { y: 1, vy: 0, doors: 'open', rider: null, call: { floor: 0, enemy: true } });
+    w.player.floor = 1;
+    w.player.x = CENTER - 10;
+    step(w, 0);
+    expect(w.player.state).toBe('ride');
+    expect(el(w).call).toBe(null);
+    // 위로 한 층(2층) 이동해 멈춰 문이 열리면 내린다
+    repeat(w, BTN.UP, 6);
+    repeat(w, 0, 60);
+    expect(Math.round(el(w).y)).toBe(2);
+    expect(el(w).doors).toBe('open');
   });
 });

@@ -58,10 +58,11 @@ describe('목숨', () => {
 
   test('목숨이 남아 있으면 lost 후 마지막으로 탄 엘리베이터 층에서 다시 시작, 모은 문서는 유지', () => {
     const w = world();
-    for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT); // board car A on floor 2
+    for (let i = 0; i < 200 && Math.abs(w.player.x - 495) >= 27; i++) step(w, BTN.RIGHT); // board car A on floor 2
+    step(w, 0);
     expect(w.player.state).toBe('ride');
     for (let i = 0; i < 300 && !(w.elevators[0].y === 1 && w.elevators[0].doors === 'open'); i++) step(w, w.elevators[0].y > 1.25 ? BTN.DOWN : 0);   // let go early enough: the car goes on to the next floor ahead
-    step(w, BTN.LEFT); for (let i = 0; i < 60; i++) step(w, BTN.LEFT);   // walk to the red door on floor 1 (x 135)
+    step(w, BTN.LEFT); for (let i = 0; i < 50; i++) step(w, BTN.LEFT);   // walk to the red door on floor 1 (x 135)
     step(w, BTN.UP); for (let i = 0; i < 40; i++) step(w, 0);
     expect(w.docs.collected).toBe(1);
     w.enemies.push({ id: 99, floor: 1, x: 900, state: 'walk', facing: -1, cooldown: 0, stateT: 0, aimHigh: true, deadT: 0, animPhase: 0 });
@@ -105,7 +106,9 @@ describe('점수', () => {
     const w = createWorld(mini, 1); w.spawnT = 1e9;
     w.docs.collected = w.docs.total;
     Object.assign(w.player, { floor: 0, x: 900 });
-    for (let i = 0; i < 30 && w.status === 'playing'; i++) step(w, BTN.RIGHT);
+    for (let i = 0; i < 9 && w.status === 'playing'; i++) step(w, BTN.RIGHT);
+    expect(w.status).toBe('playing');
+    step(w, BTN.UP);
     expect(w.status).toBe('won');
     const left = Math.max(0, Math.floor(STAGE_SECONDS - w.tick / TICK_HZ));
     expect(w.score).toBe(left * 10);

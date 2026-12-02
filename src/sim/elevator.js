@@ -47,7 +47,8 @@ function stepDoors(el, drive) {
     el.vy = 0;
     if (el.holdT >= 0 && el.rider === null) el.holdT += 1;
     const hold = el.holdT >= CALL_HOLD_TICKS && el.rider === null;        // called, nobody came: close and park
-    const close = el.kind === 'auto' ? el.waitT >= AUTO_WAIT_TICKS - DOOR_TICKS : drive !== 0 || el.call !== null || hold;
+    const autoFree = el.kind === 'auto' && el.rider !== 'player';
+    const close = autoFree ? el.waitT >= AUTO_WAIT_TICKS - DOOR_TICKS : drive !== 0 || el.call !== null || hold;
     if (hold) { el.parked = true; el.holdT = -1; }
     if (close) { el.doors = 'closing'; el.doorT = 0; }
     return true;
@@ -155,10 +156,11 @@ function trackPress(el, drive, shaft) {
 export function stepElevator(el, drive, shaft) {
   if (el.refuseT > 0) el.refuseT -= 1;
   if (el.callPress && el.callPress.t > 0) el.callPress.t -= 1;   // call-arrow display (el.press is the rider's tap)
-  if (el.kind !== 'auto' && el.rider === 'player') trackPress(el, drive, shaft);
-  if (el.kind === 'auto' && el.doors !== 'closed') el.waitT += 1;
+  const playerDriving = el.rider === 'player';
+  if (playerDriving) trackPress(el, drive, shaft);
+  if (el.kind === 'auto' && !playerDriving && el.doors !== 'closed') el.waitT += 1;
   if (stepDoors(el, drive)) return;
-  if (el.kind === 'auto') stepAuto(el, shaft);
+  if (el.kind === 'auto' && !playerDriving) stepAuto(el, shaft);
   else stepManual(el, drive, shaft);
 }
 
@@ -182,6 +184,7 @@ export function requestCall(el, floor, shaft) {
     return 'opened';
   }
   if (el.vy !== 0) return refuse();
-  el.call = { floor }; el.parked = false;
+  const dist = Math.abs(floor - el.y), base = TUNING.CALL_SPEED * (el.kind === 'cargo' ? 0.5 : 1);
+  el.call = { floor, speed: base * (1 + Math.max(0, dist - 1) * 0.35) }; el.parked = false;
   return 'accepted';
 }

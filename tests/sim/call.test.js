@@ -29,10 +29,12 @@ function ticksToArrive(w, cmdPress, cmdAfter = () => 0, floor = 2, max = 2000) {
 describe('빈 엘리베이터 부르기', () => {
   test('상수', () => { expect(CALL_SPEED).toBe(0.8); });
 
-  test('비어 있고 다른 층에 있는 일반 엘리베이터를 ▲로 부르면, 층 거리 ÷ 0.8초(±1틱) 뒤 도착해서 문이 열린다', () => {
+  test('비어 있고 다른 층에 있는 일반 엘리베이터를 ▲로 부르면, 멀리 있을수록 더 빠르게 와서 문이 열린다', () => {
+    const n1 = ticksToArrive(setup({ carFloor: 1 }), BTN.UP);
+    expect(Math.abs(n1 - (1 / CALL_SPEED) * TICK_HZ)).toBeLessThanOrEqual(1);
     const w = setup({ carFloor: 0 });
-    const n = ticksToArrive(w, BTN.UP);
-    expect(Math.abs(n - (2 / CALL_SPEED) * TICK_HZ)).toBeLessThanOrEqual(1);
+    const n2 = ticksToArrive(w, BTN.UP);
+    expect(n2 / 2).toBeLessThan(n1);
     repeat(w, 0, DOOR_TICKS);
     expect(el(w).doors).toBe('open');
   });
@@ -41,7 +43,7 @@ describe('빈 엘리베이터 부르기', () => {
     const w = setup({ carFloor: 0 });
     step(w, BTN.DOWN);
     expect(w.player.state).not.toBe('duck');
-    expect(el(w).call).toEqual({ floor: 2, btn: 'down' });   // btn: which arrow lights (display only)
+    expect(el(w).call).toMatchObject({ floor: 2, btn: 'down' });   // btn: which arrow lights (display only)
   });
 
   test('호출이 접수되면 이벤트가 나온다', () => {
@@ -51,9 +53,9 @@ describe('빈 엘리베이터 부르기', () => {
   });
 
   test('화물용은 두 배 걸린다', () => {
-    const w = setup({ kind: 'cargo', carFloor: 0 });
-    const n = ticksToArrive(w, BTN.UP);
-    expect(Math.abs(n - (2 / (CALL_SPEED / 2)) * TICK_HZ)).toBeLessThanOrEqual(1);
+    const nNormal = ticksToArrive(setup({ carFloor: 0 }), BTN.UP);
+    const nCargo = ticksToArrive(setup({ kind: 'cargo', carFloor: 0 }), BTN.UP);
+    expect(Math.abs(nCargo - nNormal * 2)).toBeLessThanOrEqual(2);
   });
 
   test('자동 엘리베이터는 호출 신호를 무시한다(▼는 엎드리기 그대로)', () => {
@@ -80,13 +82,13 @@ describe('빈 엘리베이터 부르기', () => {
   });
 
   test('처음부터 문이 열린 채 다른 층에 서 있던 차는 문부터 닫고 온다(+DOOR_TICKS)', () => {
-    const w = setup({ carFloor: 0, doors: 'open', parked: false });
-    const n = ticksToArrive(w, BTN.UP);
-    expect(Math.abs(n - ((2 / CALL_SPEED) * TICK_HZ + DOOR_TICKS))).toBeLessThanOrEqual(1);
+    const nClosed = ticksToArrive(setup({ carFloor: 0 }), BTN.UP);
+    const nOpen = ticksToArrive(setup({ carFloor: 0, doors: 'open', parked: false }), BTN.UP);
+    expect(Math.abs(nOpen - (nClosed + DOOR_TICKS))).toBeLessThanOrEqual(1);
   });
 
   test('플레이어가 떠나도 호출된 층까지 와서 문을 열고, 아무도 안 타면 닫고 그 층에 멈춰 있다', () => {
-    const w = setup({ carFloor: 0 });
+    const w = setup({ carFloor: 0 }); w.spawnT = 1e9;
     step(w, BTN.UP);
     repeat(w, BTN.LEFT, 40);                                  // walks away
     let n = 0; while (!arrived(w, 2) && n++ < 400) step(w, 0);
@@ -108,7 +110,8 @@ describe('빈 엘리베이터 부르기', () => {
     const w = setup({ carFloor: 1 });
     step(w, BTN.UP);
     let n = 0; while (el(w).doors !== 'open' && n++ < 400) step(w, 0);
-    for (let i = 0; i < 20 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);   // walk through the doorway to the pull point
+    for (let i = 0; i < 20 && Math.abs(w.player.x - (5 * COL_PX + COL_PX / 2)) >= 27; i++) step(w, BTN.RIGHT);
+    step(w, 0);
     expect(w.player.state).toBe('ride');
     repeat(w, 0, CALL_HOLD_TICKS + 30);
     expect(el(w).doors).toBe('open');

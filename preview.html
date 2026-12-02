@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stickman Elevator Spy - SFX Preview</title>
+  <style>
+    :root {
+      --bg: #0b0e1a;
+      --card: #13192e;
+      --border: #253055;
+      --neon-cyan: #22d3ee;
+      --neon-pink: #f472b6;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #17203d 0%, var(--bg) 65%);
+      color: var(--text);
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      color: var(--neon-cyan);
+      letter-spacing: 0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1b2442;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: transform 0.06s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    button:hover { border-color: var(--neon-cyan); }
+    button:active { transform: scale(0.97); }
+    button.play-btn {
+      background: linear-gradient(135deg, #0891b2, #2563eb);
+      border-color: transparent;
+      color: #fff;
+      min-width: 72px;
+    }
+    button.loop-btn.active {
+      background: linear-gradient(135deg, #db2777, #9333ea);
+      border-color: transparent;
+      color: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card.playing {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .dur {
+      font-size: 0.78rem;
+      color: var(--neon-pink);
+      font-weight: 600;
+    }
+    .desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--neon-cyan);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(244, 114, 182, 0.15);
+      color: var(--neon-pink);
+      border: 1px solid rgba(244, 114, 182, 0.4);
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Stickman Elevator Spy — SFX Preview</h1>
+        <p class="subtitle">밤 네온 빌딩 첩보 액션 효과음 29종 (44.1kHz / 16bit / Mono / -3dBFS)</p>
+      </div>
+      <div class="toolbar">
+        <button id="stopAllBtn">전체 정지</button>
+        <button id="resetVolBtn">권장 음량 복원</button>
+      </div>
+    </header>
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <script>
+    const SOUNDS = [
+      { id: "elev_move_loop", sit: "엘리베이터 이동", feel: "낮고 은은한 모터음", dur: "1.0s", vol: 0.28, loop: true },
+      { id: "elev_stop", sit: "층에 정지", feel: "짧은 '철컥'", dur: "0.2s", vol: 0.65 },
+      { id: "elev_ding", sit: "도착, 문 열림", feel: "맑은 '띵'", dur: "0.6s", vol: 0.72 },
+      { id: "elev_door", sit: "문 열림, 닫힘", feel: "부드러운 슬라이드", dur: "0.4s", vol: 0.50 },
+      { id: "call_ok", sit: "엘리베이터 호출", feel: "짧은 확인음", dur: "0.15s", vol: 0.65 },
+      { id: "call_denied", sit: "호출 거절", feel: "낮은 '삐빅'", dur: "0.25s", vol: 0.68 },
+      { id: "step_1", sit: "발소리 1", feel: "가벼운 톡", dur: "0.08s", vol: 0.30 },
+      { id: "step_2", sit: "발소리 2", feel: "가벼운 톡", dur: "0.08s", vol: 0.30 },
+      { id: "jump", sit: "점프", feel: "짧게 올라가는 '휙'", dur: "0.2s", vol: 0.60 },
+      { id: "land", sit: "착지", feel: "부드러운 '툭'", dur: "0.12s", vol: 0.52 },
+      { id: "shot_player", sit: "주인공 발사", feel: "소음기 단 첩보 권총", dur: "0.15s", vol: 0.42 },
+      { id: "shot_enemy", sit: "적 발사", feel: "주인공과 구분되는 낮은 음", dur: "0.18s", vol: 0.45 },
+      { id: "enemy_aim", sit: "적 조준 예고", feel: "짧은 경고음", dur: "0.25s", vol: 0.65 },
+      { id: "shield_block", sit: "방패, 방탄이 막음", feel: "금속 '팅'", dur: "0.25s", vol: 0.72 },
+      { id: "kick_hit", sit: "점프킥 명중", feel: "만화 같은 '퍽'", dur: "0.2s", vol: 0.75 },
+      { id: "shatter", sit: "탈락해 블록으로 흩어짐", feel: "가벼운 블록이 와르르", dur: "0.5s", vol: 0.68 },
+      { id: "lamp_break", sit: "전등 떨어짐", feel: "유리 파열 후 '쿵'", dur: "0.6s", vol: 0.70 },
+      { id: "lights_out", sit: "층이 어두워짐", feel: "전원이 꺼지는 하강음", dur: "0.5s", vol: 0.68 },
+      { id: "secret_reveal", sit: "히든문 발견", feel: "신비로운 상승음", dur: "0.8s", vol: 0.75 },
+      { id: "door_seal", sit: "적 문 봉쇄", feel: "잠금장치 '철컥, 삑'", dur: "0.5s", vol: 0.68 },
+      { id: "door_enter", sit: "문 드나들기", feel: "짧은 문소리", dur: "0.3s", vol: 0.55 },
+      { id: "doc_get", sit: "문서(플로피) 획득", feel: "밝은 레트로 획득음", dur: "0.5s", vol: 0.78 },
+      { id: "item_get", sit: "방탄 아이템 획득", feel: "보호막이 켜지는 소리", dur: "0.4s", vol: 0.75 },
+      { id: "shield_warning", sit: "30초 방탄이 곧 끝남", feel: "짧은 깜박임 음", dur: "0.3s", vol: 0.70 },
+      { id: "player_down", sit: "주인공 탈락", feel: "짧은 하강 멜로디", dur: "0.9s", vol: 0.78 },
+      { id: "ui_tap", sit: "메뉴 누름", feel: "작은 '틱'", dur: "0.06s", vol: 0.55 },
+      { id: "stage_clear", sit: "스테이지 클리어", feel: "짧은 승리 팡파르", dur: "1.8s", vol: 0.82 },
+      { id: "escape_car", sit: "탈출 차 장면", feel: "시동 후 멀어지는 소리", dur: "2.0s", vol: 0.75 },
+      { id: "game_fail", sit: "게임 실패", feel: "짧고 아쉬운 음", dur: "1.2s", vol: 0.78 },
+    ];
+
+    const grid = document.getElementById("grid");
+    const activeLoops = new Map();
+    const activeOneShots = new Set();
+    const sliders = new Map();
+
+    function stopLoop(id) {
+      const entry = activeLoops.get(id);
+      if (entry) {
+        entry.audio.pause();
+        entry.audio.currentTime = 0;
+        entry.btn.classList.remove("active");
+        entry.btn.textContent = "반복";
+        entry.card.classList.remove("playing");
+        activeLoops.delete(id);
+      }
+    }
+
+    function stopAll() {
+      for (const id of [...activeLoops.keys()]) stopLoop(id);
+      for (const a of [...activeOneShots]) {
+        a.pause();
+        a.currentTime = 0;
+      }
+      activeOneShots.clear();
+      document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
+    }
+
+    function playOnce(sound, card, slider) {
+      const audio = new Audio(`public/sfx/${sound.id}.wav`);
+      audio.volume = parseFloat(slider.value);
+      card.classList.add("playing");
+      activeOneShots.add(audio);
+      audio.addEventListener("ended", () => {
+        activeOneShots.delete(audio);
+        if (!activeLoops.has(sound.id)) card.classList.remove("playing");
+      });
+      audio.play().catch((err) => console.error(err));
+    }
+
+    function toggleLoop(sound, card, btn, slider) {
+      if (activeLoops.has(sound.id)) {
+        stopLoop(sound.id);
+        return;
+      }
+      const audio = new Audio(`public/sfx/${sound.id}.wav`);
+      audio.loop = true;
+      audio.volume = parseFloat(slider.value);
+      card.classList.add("playing");
+      btn.classList.add("active");
+      btn.textContent = "정지";
+      activeLoops.set(sound.id, { audio, btn, card });
+      audio.play().catch((err) => console.error(err));
+    }
+
+    SOUNDS.forEach((sound) => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const top = document.createElement("div");
+      top.className = "card-top";
+      top.innerHTML = `
+        <span class="name">${sound.id}${sound.loop ? '<span class="badge">LOOP</span>' : ""}</span>
+        <span class="dur">${sound.dur}</span>
+      `;
+
+      const desc = document.createElement("div");
+      desc.className = "desc";
+      desc.textContent = `${sound.sit} · ${sound.feel}`;
+
+      const controls = document.createElement("div");
+      controls.className = "controls";
+
+      const playBtn = document.createElement("button");
+      playBtn.className = "play-btn";
+      playBtn.textContent = "재생";
+
+      const volWrap = document.createElement("label");
+      volWrap.className = "vol-wrap";
+      const slider = document.createElement("input");
+      slider.type = "range";
+      slider.min = "0";
+      slider.max = "1";
+      slider.step = "0.01";
+      slider.value = String(sound.vol);
+      const volText = document.createElement("span");
+      volText.textContent = sound.vol.toFixed(2);
+
+      slider.addEventListener("input", () => {
+        const v = parseFloat(slider.value);
+        volText.textContent = v.toFixed(2);
+        const loopEntry = activeLoops.get(sound.id);
+        if (loopEntry) loopEntry.audio.volume = v;
+      });
+      sliders.set(sound.id, { slider, volText, def: sound.vol });
+
+      volWrap.append(slider, volText);
+      playBtn.addEventListener("click", () => playOnce(sound, card, slider));
+      controls.append(playBtn);
+
+      if (sound.loop) {
+        const loopBtn = document.createElement("button");
+        loopBtn.className = "loop-btn";
+        loopBtn.textContent = "반복";
+        loopBtn.addEventListener("click", () => toggleLoop(sound, card, loopBtn, slider));
+        controls.append(loopBtn);
+      }
+
+      controls.append(volWrap);
+      card.append(top, desc, controls);
+      grid.append(card);
+    });
+
+    document.getElementById("stopAllBtn").addEventListener("click", stopAll);
+    document.getElementById("resetVolBtn").addEventListener("click", () => {
+      sliders.forEach(({ slider, volText, def }, id) => {
+        slider.value = String(def);
+        volText.textContent = def.toFixed(2);
+        const loopEntry = activeLoops.get(id);
+        if (loopEntry) loopEntry.audio.volume = def;
+      });
+    });
+
+    // If served over HTTP, sync initial volumes from public/sfx/volumes.json
+    fetch("public/sfx/volumes.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        Object.entries(data).forEach(([id, v]) => {
+          const item = sliders.get(id);
+          if (item && typeof v === "number") {
+            item.def = v;
+            item.slider.value = String(v);
+            item.volText.textContent = v.toFixed(2);
+          }
+        });
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

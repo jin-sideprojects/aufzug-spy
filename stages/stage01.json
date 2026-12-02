@@ -12,6 +12,7 @@
   "doors": [
     { "floor": 13, "col": 5, "kind": "red" },
     { "floor": 12, "col": 11, "kind": "blue" },
+    { "floor": 11, "col": 8, "kind": "hidden" },
     { "floor": 10, "col": 0, "kind": "red" },
     { "floor": 9, "col": 4, "kind": "blue" },
     { "floor": 7, "col": 11, "kind": "red" },
@@ -33,6 +34,12 @@
   "bombs": [
     { "floor": 13, "col": 4 },
     { "floor": 4, "col": 4 }
+  ],
+  "hazards": [
+    { "kind": "shock", "floor": 8, "col": 4 }
+  ],
+  "cameras": [
+    { "floor": 13, "from": 5, "to": 8 }
   ],
   "spawn": { "floor": 14, "col": 0 },
   "exit": { "floor": 0, "col": 11 }

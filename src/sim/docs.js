@@ -1,6 +1,7 @@
 // Red doors hold the secret documents; collect them all, then reach the exit on floor 0.
 import { exitOpen } from './missions.js';
 import { startMinigame } from './minigame.js';
+import { BTN } from './input.js';
 import { COL_PX, DOOR_ENTER_TICKS, DOOR_REACH_PX, EXIT_REACH_PX, ARMOR_TICKS } from './constants.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -29,7 +30,6 @@ export function tryEnterDoor(world) {
     world.events.push({ type: 'docCollected', floor: d.floor, col: d.col });
   } else {
     d.used = true;
-    p.armorT = ARMOR_TICKS;
     world.events.push({ type: 'hiddenDoor', floor: d.floor, col: d.col });
     startMinigame(world);
   }
@@ -43,11 +43,12 @@ export function stepInDoor(p) {
   if (p.doorT >= DOOR_ENTER_TICKS) { p.state = 'idle'; p.doorT = 0; }
 }
 
-export function checkEscape(world) {
+export function checkEscape(world, cmd = 0) {
   const p = world.player, { exit } = world.building;
   if (!exitOpen(world)) return;                      // all documents and every mission
   if (p.state === 'ride' || p.state === 'door' || p.state === 'dead' || p.floor !== exit.floor) return;
   if (Math.abs(p.x - centre(exit.col)) > EXIT_REACH_PX) return;
+  if (!((cmd & BTN.UP) & ~world.prevCmd)) return;
   world.status = 'won';
   world.events.push({ type: 'escape' });
 }

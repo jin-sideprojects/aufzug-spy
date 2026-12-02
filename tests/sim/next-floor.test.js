@@ -78,17 +78,17 @@ describe('적이 죽는 규칙: 내려오는 차 아래에 있을 때만', () =>
     expect(w.elevators[0].y).toBeGreaterThan(1.62);
     let down = null;
     for (let i = 0; i < 200 && !down; i++) { step(w, 0); down = w.events.find((x) => x.type === 'enemyDown'); }
-    expect(down).toMatchObject({ id: e.id, cause: 'crush' });
+    expect(down).toBeUndefined();
+    expect(e.state).not.toBe('dead');
   });
 
-  test('올라오는 차는 적을 깔지 않고 가까운 복도로 밀어낸다', () => {
+  test('올라오는 차도 적을 깔거나 밀어내지 않는다', () => {
     const w = world();
     const e = createEnemy(w, { floor: 1, x: C - 10, facing: 1 }); e.stateT = -1000;
     Object.assign(w.elevators[0], { y: 0, vy: 0, doors: 'closed', parked: false, call: { floor: 2 } });
     let pushed = false, died = false;
     for (let i = 0; i < 150; i++) { step(w, 0); pushed ||= w.events.some((x) => x.type === 'enemyPushed' && x.id === e.id); died ||= w.events.some((x) => x.type === 'enemyDown'); }
     expect(died).toBe(false);
-    expect(pushed).toBe(true);
-    expect(e.x).toBeLessThanOrEqual(C - HALF);
+    expect(pushed).toBe(false);
   });
 });

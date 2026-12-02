@@ -66,13 +66,19 @@ describe('총', () => {
     expect(w.player.state).not.toBe('dead');
   });
 
-  test('통로에 서 있는 엘리베이터 차체가 총알을 막는다', () => {
+  test('통로에 서 있는 엘리베이터는 총알이 통과하고, 움직이는 차체는 막는다', () => {
     const w = world(); put(w, 1, 150);
     Object.assign(w.elevators[0], { y: 1, vy: 0, doors: 'closed', parked: true });
     w.bullets.push({ floor: 1, x: 900, vx: -BULLET_SPEED, owner: 'enemy', high: true });
     repeat(w, 0, 60);
-    expect(w.player.state).not.toBe('dead');
-    expect(w.bullets.length).toBe(0);
+    expect(w.player.state).toBe('dead');
+
+    const w2 = world(); put(w2, 1, 150);
+    Object.assign(w2.elevators[0], { y: 1, vy: 1, doors: 'closed' });
+    w2.bullets.push({ floor: 1, x: 900, vx: -BULLET_SPEED, owner: 'enemy', high: true });
+    repeat(w2, 0, 60);
+    expect(w2.player.state).not.toBe('dead');
+    expect(w2.bullets.length).toBe(0);
   });
 
   test('적은 같은 층의 플레이어를 보면 조준한 뒤 쏜다(쿨다운 ENEMY_FIRE_COOLDOWN)', () => {
@@ -103,36 +109,36 @@ describe('점프킥', () => {
 describe('깔림', () => {
   const called = (w) => { Object.assign(w.elevators[0], { y: 2, vy: 0, doors: 'closed', parked: false, call: { floor: 0 } }); };
 
-  test('내려오는 엘리베이터 바닥에 플레이어가 통로 안에서 깔리면 lost (마지막 목숨)', () => {
+  test('내려오는 엘리베이터가 통로 안의 플레이어를 지나가도 깔려 죽지 않는다', () => {
     const w = world(); put(w, 1, SHAFT_X);
     w.lives = 1;
     called(w);
     let ev = null;
-    for (let i = 0; i < 120 && !ev; i++) { step(w, 0); ev = w.events.find((e) => e.type === 'playerDown'); }
-    expect(ev).toMatchObject({ cause: 'crush' });
-    expect(w.player.state).toBe('dead');
-    repeat(w, 0, DEATH_TICKS);
-    expect(w.status).toBe('lost');
+    for (let i = 0; i < 120 && !ev; i++) { step(w, 0); ev = w.events.find((x) => x.type === 'playerDown'); }
+    expect(ev).toBeUndefined();
+    expect(w.player.state).not.toBe('dead');
+    expect(w.status).toBe('playing');
   });
 
-  test('통로 밖(복도)에 서 있으면 깔리지 않는다', () => {
+  test('통로 밖(복도)에 서 있어도 깔리지 않는다', () => {
     const w = world(); put(w, 1, SHAFT_X - COL_PX);
     called(w);
     repeat(w, 0, 200);
     expect(w.player.state).not.toBe('dead');
   });
 
-  test('엘리베이터가 통로 안의 적을 깔면 적 dead', () => {
+  test('엘리베이터가 통로 안의 적을 지나가도 적은 죽지 않고 자유롭게 오간다', () => {
     const w = world(); put(w, 2, 100);
     const e = createEnemy(w, { floor: 1, x: SHAFT_X, facing: 1 });
-    e.stateT = -1000;                                  // keep it standing in the shaft (still emerging)
+    e.state = 'walk'; e.cooldown = 999;
     called(w);
     let ev = null;
     for (let i = 0; i < 120 && !ev; i++) { step(w, 0); ev = w.events.find((x) => x.type === 'enemyDown'); }
-    expect(ev).toMatchObject({ id: e.id, cause: 'crush' });
+    expect(ev).toBeUndefined();
+    expect(e.state).not.toBe('dead');
   });
 
-  test('같은 틱에 플레이어와 적이 동시에 깔리면 둘 다 처리되고 상태가 결정론적', () => {
+  test('플레이어와 적이 통로 안에 있어도 깔리지 않고 상태는 결정론적이다', () => {
     const make = () => {
       const w = world(); put(w, 1, SHAFT_X - 10);
       const e = createEnemy(w, { floor: 1, x: SHAFT_X + 10, facing: -1 });
@@ -143,8 +149,8 @@ describe('깔림', () => {
       return { w, tickP, tickE };
     };
     const a = make(), b = make();
-    expect(a.tickP).toBeGreaterThan(0);
-    expect(a.tickP).toBe(a.tickE);
+    expect(a.tickP).toBe(-1);
+    expect(a.tickE).toBe(-1);
     expect(worldHash(a.w)).toBe(worldHash(b.w));
   });
 });

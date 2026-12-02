@@ -52,7 +52,8 @@ describe('호출 버튼 기록(화살표 표시용, 호출 규칙은 그대로)'
   test('화살표 기록(callPress)과 탑승자의 탭 기록은 서로 섞이지 않는다', () => {
     const w = setup(2);                                   // car here: ▲ opens it
     step(w, BTN.UP); expect(w.elevators[0].callPress.btn).toBe('up');
-    for (let i = 0; i < 40 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+    for (let i = 0; i < 40 && Math.abs(w.player.x - (5 * COL_PX + COL_PX / 2)) >= 27; i++) step(w, BTN.RIGHT);
+    step(w, 0);
     expect(w.player.state).toBe('ride');
     for (let i = 0; i < 40; i++) step(w, 0);              // doors stay open with the rider; let go of ▶
     for (let i = 0; i < 3; i++) step(w, BTN.DOWN);         // a short tap: exactly one floor down

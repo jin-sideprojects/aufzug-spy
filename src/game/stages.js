@@ -23,10 +23,16 @@ export function nextStage(name) {
   const list = campaign(), i = list.indexOf(name);
   return i >= 0 && i < list.length - 1 ? list[i + 1] : null;
 }
-// level: the game difficulty from Settings ('easy' = as tuned)
+// level: the game difficulty from Settings ('easy' = as tuned; cameras & bombs start at stage 3)
 export function loadStage(name, level = 'easy') {
   const def = STAGES[name];
   if (!def) throw new Error(`unknown stage "${name}"`);
   const difficultyName = typeof def.difficulty === 'string' ? def.difficulty : null;
-  return { ...def, difficultyName, difficulty: applyLevel(resolveDifficulty(def.difficulty, presets), level) };
+  const hideEarly = level === 'easy' && (name === 'stage01' || name === 'stage02');
+  return {
+    ...def,
+    ...(hideEarly ? { cameras: [], bombs: [] } : {}),
+    difficultyName,
+    difficulty: applyLevel(resolveDifficulty(def.difficulty, presets), level),
+  };
 }

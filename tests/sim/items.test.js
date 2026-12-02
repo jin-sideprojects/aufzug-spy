@@ -15,7 +15,7 @@ const run = (w, n, cmd = 0) => { const evs = []; for (let i = 0; i < n; i++) { s
 
 describe('바닥 아이템', () => {
   test('종류 표: armor가 첫 종류', () => {
-    expect(Object.keys(ITEM_KINDS)).toEqual(['armor']);
+    expect(Object.keys(ITEM_KINDS)).toEqual(['armor', 'card']);
   });
 
   test('검증: 통로 칸·호출 범위 안, 모르는 종류, 같은 층 같은 칸 중복은 오류', () => {

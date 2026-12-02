@@ -30,7 +30,8 @@ describe('엘리베이터 안에서 적이 죽으면 차가 정상으로 돌아�
     const { w, el, e } = rider(2, 'open', { floor: 0, speed: 1.8, enemy: true });
     Object.assign(w.player, { floor: 2, x: 5 * 90 - 30 });
     killEnemy(w, e, 'shot');
-    for (let i = 0; i < 10 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+    for (let i = 0; i < 10 && Math.abs(w.player.x - (5 * 90 + 45)) >= 27; i++) step(w, BTN.RIGHT);
+    step(w, 0);
     expect(w.player.state).toBe('ride');
     expect(el.rider).toBe('player');
   });

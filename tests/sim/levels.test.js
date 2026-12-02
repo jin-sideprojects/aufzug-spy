@@ -40,6 +40,17 @@ describe('게임 난이도 쉬움 / 중간 / 어려움 (설정 메뉴)', () => {
     expect(n.level).toBe('normal'); expect(h.level).toBe('hard');
   });
 
+  test('쉬움(easy)에서는 1·2스테이지에 감시카메라·폭탄이 없고 3스테이지부터 나온다', () => {
+    for (const n of ['stage01', 'stage02']) {
+      const e = loadStage(n, 'easy'), nm = loadStage(n, 'normal');
+      expect(e.cameras).toEqual([]); expect(e.bombs).toEqual([]);
+      expect(nm.cameras.length).toBeGreaterThan(0); expect(nm.bombs.length).toBeGreaterThan(0);
+    }
+    const s3 = loadStage('stage03', 'easy');
+    expect(s3.cameras.length).toBeGreaterThan(0);
+    expect(s3.bombs.length).toBeGreaterThan(0);
+  });
+
   test('모르는 난이도는 오류, 난이도는 월드 해시에 들어간다', () => {
     expect(() => applyLevel(base, 'nightmare')).toThrow();
     expect(worldHash(createWorld(loadStage('stage01', 'easy'), 1))).not.toBe(worldHash(createWorld(loadStage('stage01', 'hard'), 1)));

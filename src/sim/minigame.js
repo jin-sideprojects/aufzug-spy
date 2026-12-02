@@ -14,9 +14,11 @@
 //                      start, the second fails
 //   pins  LOCKPICK     4 pins bounce at different speeds; FIRE when the current pin is up at the shear
 //                      line; a miss drops the last set pin; 3 misses = the pick breaks
-// Every game: 10-12 s limit, then a result banner for RESULT_TICKS before the hero steps back out.
-// Win: +MINIGAME_BONUS, timed armor refilled and an armor item.
-import { ARMOR_TICKS, JUMP_HEIGHT_PX } from './constants.js';
+// Every game: level-scaled limit (shorter on higher levels), unlimited retries while time remains,
+// then a result banner for RESULT_TICKS before the hero steps back out.
+// Win: +MINIGAME_BONUS, +1 life, 30s timed shield refilled (no armor item). Lose: triggers alarm.
+import { ARMOR_TICKS, JUMP_HEIGHT_PX, CARD_TICKS } from './constants.js';
+import { raiseAlarm } from './cameras.js';
 import { BTN } from './input.js';
 
 export const MINIGAME_KINDS = ['dial', 'wire', 'code', 'dodge', 'pins'];
@@ -35,25 +37,36 @@ export function angleDist(a, b) { const d = Math.abs(a - b) % 1; return d > 0.5 
 const tri = (p) => 1 - Math.abs(2 * wrap(p) - 1);           // 0 → 1 → 0 once per unit
 export const jumpPxOf = (jumpT, n = DODGE_JUMP_TICKS) => (jumpT > 0 ? 4 * JUMP_HEIGHT_PX * (jumpT / n) * (1 - jumpT / n) : 0);
 
+function stageLevel(stageId) {
+  const m = typeof stageId === 'string' && stageId.match(/^stage(\d+)$/);
+  return m ? Math.max(1, Math.min(10, Number(m[1]))) : 1;
+}
+const levelTicks = (world, base) => base - (stageLevel(world.stageId) - 1) * 60;
+
 function build(world, kind) {
   const rng = world.rng;
   const base = { kind, phase: 'play', result: null, resultT: 0, mistakes: 0, flash: null, flashT: 0 };
   if (kind === 'dial') {
     const pos = rng.int(0, 99) / 100;
-    return { ...base, maxTicks: 660, maxMistakes: 2, stage: 0, stages: 3, dir: 1, speed: DIAL.speeds[0], halfW: DIAL.halfW[0], pos, target: wrap(pos + 0.3 + rng.int(0, 40) / 100) };
+    return { ...base, maxTicks: levelTicks(world, 1320), maxMistakes: 2, stage: 0, stages: 3, dir: 1, speed: DIAL.speeds[0], halfW: DIAL.halfW[0], pos, target: wrap(pos + 0.3 + rng.int(0, 40) / 100) };
   }
   if (kind === 'wire') {
+    const lv = stageLevel(world.stageId), t = (lv - 1) / 9;
+    const total = lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 8 ? 6 : 7;
+    const decoyCount = lv <= 5 ? 1 : 2;
+    const baseSpeed = 0.0084 + t * 0.0036, stepSpeed = 0.0008 + t * 0.0006;
+    const gap = 0.42 - t * 0.14, halfW = 0.095 - t * 0.03;
     const decoys = new Set();
-    while (decoys.size < 2) decoys.add(rng.int(1, 6));
-    const pulses = Array.from({ length: 7 }, (_, i) => ({ ch: rng.int(0, 2), y: -0.1 - i * 0.28, speed: 0.0085 + i * 0.0012, decoy: decoys.has(i), hit: false, gone: false }));
-    return { ...base, maxTicks: 720, maxMistakes: 2, pulses, targetY: 0.82, halfW: 0.065, cleared: 0 };
+    while (decoys.size < decoyCount) decoys.add(rng.int(1, total - 1));
+    const pulses = Array.from({ length: total }, (_, i) => ({ ch: rng.int(0, 2), y: -0.1 - i * gap, speed: baseSpeed + i * stepSpeed, decoy: decoys.has(i), hit: false, gone: false }));
+    return { ...base, maxTicks: levelTicks(world, 1440), maxMistakes: 2, pulses, targetY: 0.82, halfW, cleared: 0 };
   }
   if (kind === 'code') {
-    return { ...base, maxTicks: 720, maxMistakes: 2, seq: Array.from({ length: 5 }, () => CODE_DIRS[rng.int(0, 3)]), index: 0, showing: true, showT: 0, lit: 0 };
+    return { ...base, maxTicks: levelTicks(world, 1440), maxMistakes: 2, seq: Array.from({ length: 5 }, () => CODE_DIRS[rng.int(0, 3)]), index: 0, showing: true, showT: 0, lit: 0 };
   }
   if (kind === 'dodge') {
     return {
-      ...base, maxTicks: 720, maxMistakes: 2, startX: -0.85, x: -0.85, goalX: 0.82, jumpT: 0, duck: false, facing: 1, step: 0,
+      ...base, maxTicks: levelTicks(world, 1440), maxMistakes: 2, startX: -0.85, x: -0.85, goalX: 0.82, jumpT: 0, duck: false, facing: 1, step: 0,
       lasers: [
         { type: 'low', x: -0.55, speed: 0, minX: -0.55, maxX: -0.55 },
         { type: 'high', x: -0.1, speed: 0.004, minX: -0.16, maxX: -0.04 },
@@ -66,7 +79,7 @@ function build(world, kind) {
   const speeds = [0.008, 0.010, 0.012, 0.014];
   for (let i = speeds.length - 1; i > 0; i--) { const j = rng.int(0, i); [speeds[i], speeds[j]] = [speeds[j], speeds[i]]; }
   const pins = speeds.map((speed) => { const phase = rng.int(0, 99) / 100; return { speed, phase, h: tri(phase), set: false }; });
-  return { ...base, maxTicks: 720, maxMistakes: 3, pins, index: 0, band: [0.8, 1.0] };
+  return { ...base, maxTicks: levelTicks(world, 1440), maxMistakes: 3, pins, index: 0, band: [0.8, 1.0] };
 }
 
 // kind: optional (tests, stills); otherwise world.rng picks one
@@ -82,18 +95,21 @@ function finish(world, won) {
   const mg = world.minigame, p = world.player;
   mg.phase = 'result'; mg.result = won ? 'win' : 'lose'; mg.resultT = RESULT_TICKS;
   if (won) {
-    p.armorT = ARMOR_TICKS; p.armorItem = true;
+    p.armorT = ARMOR_TICKS; p.cardT = CARD_TICKS;
     world.score += MINIGAME_BONUS;
+    world.lives += 1;
     world.events.push({ type: 'minigameWin', kind: mg.kind });
-  } else world.events.push({ type: 'minigameLose', kind: mg.kind });
+  } else {
+    raiseAlarm(world, 'minigame');
+    world.events.push({ type: 'minigameLose', kind: mg.kind });
+  }
 }
 
-// a mistake; returns true when it ended the game
+// a mistake; time limit alone ends the game so the player can retry while time remains
 function mistake(world) {
   const mg = world.minigame;
   mg.mistakes += 1; flash(mg, 'bad');
   world.events.push({ type: 'minigameMiss', kind: mg.kind });
-  if (mg.mistakes >= mg.maxMistakes) { finish(world, false); return true; }
   return false;
 }
 function good(world) { flash(world.minigame, 'good'); world.events.push({ type: 'minigameHit', kind: world.minigame.kind }); }
@@ -136,7 +152,10 @@ const STEP = {
       if (live) live.hit = true;
       if (!live || live.decoy) { if (mistake(world)) return; } else { mg.cleared += 1; good(world); }
     }
-    if (mg.pulses.every((p) => p.decoy || p.hit || p.gone)) finish(world, true);
+    if (mg.pulses.every((p) => p.decoy || p.hit || p.gone)) {
+      if (mg.pulses.every((p) => p.decoy || p.hit)) finish(world, true);
+      else { mg.pulses = build(world, 'wire').pulses; mg.cleared = 0; }
+    }
   },
 
   code(world, mg, cmd, pressed) {

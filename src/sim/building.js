@@ -2,6 +2,7 @@
 import { COLS, COL_PX, DOORWAY_MARGIN_PX, CALL_RANGE_PX } from './constants.js';
 import { ITEM_KINDS } from './items.js';
 import { validateMissions } from './missions.js';
+import { HAZARD_KINDS } from './hazards.js';
 
 const KINDS = ['manual', 'auto', 'cargo'];
 
@@ -82,8 +83,44 @@ export function createBuilding(def) {
     if (def.spawn && def.spawn.floor === bm.floor && def.spawn.col === bm.col) bad('on the spawn');
     return { floor: bm.floor, col: bm.col };
   });
+  // jump hazards (round 5): every column they cover follows the bomb rules, and not on a bomb
+  const spotProblem = (f, c) => {
+    if (!inCol(c)) return 'out of range';
+    for (const s of shafts) if (servesFloor(s, f) && Math.abs(c - s.col) <= 1) return `at shaft ${s.id}`;
+    for (const s of shafts) if (c === s.col && f >= s.minFloor && f <= s.maxFloor) return `in shaft ${s.id}'s column`;
+    if (doors.some((d) => d.floor === f && d.col === c)) return 'on a door';
+    if (items.some((i) => i.floor === f && i.col === c)) return 'on an item';
+    if (bombs.some((b) => b.floor === f && b.col === c)) return 'on a bomb';
+    if (def.exit && def.exit.floor === f && def.exit.col === c) return 'on the exit';
+    if (def.spawn && def.spawn.floor === f && def.spawn.col === c) return 'on the spawn';
+    return null;
+  };
+  const seenHazard = new Set();
+  const hazards = (def.hazards || []).map((h) => {
+    const bad = (why) => fail(`bad hazard ${JSON.stringify(h)}: ${why}`);
+    if (!HAZARD_KINDS.includes(h.kind)) bad('unknown kind');
+    if (!inFloor(h.floor)) bad('out of range');
+    let cols;
+    if (h.kind === 'drone') {
+      if (!inCol(h.from) || !inCol(h.to) || h.from === h.to) bad('needs two different columns');
+      cols = Array.from({ length: Math.abs(h.to - h.from) + 1 }, (_, i) => Math.min(h.from, h.to) + i);
+    } else cols = [h.col];
+    for (const c of cols) {
+      const why = spotProblem(h.floor, c); if (why) bad(why);
+      const key = `${h.floor}:${c}`; if (seenHazard.has(key)) bad('overlaps another hazard'); seenHazard.add(key);
+    }
+    return h.kind === 'drone' ? { kind: h.kind, floor: h.floor, from: h.from, to: h.to } : { kind: h.kind, floor: h.floor, col: h.col };
+  });
+  // security cameras: the light rests first on a red door (`from`) and sweeps to `to`
+  const cameras = (def.cameras || []).map((c) => {
+    const bad = (why) => fail(`bad camera ${JSON.stringify(c)}: ${why}`);
+    if (!inFloor(c.floor) || !inCol(c.from) || !inCol(c.to)) bad('out of range');
+    if (c.from === c.to) bad('from and to must differ');
+    if (!doors.some((d) => d.kind === 'red' && d.floor === c.floor && d.col === c.from)) bad('from must be a red door');
+    return { floor: c.floor, from: c.from, to: c.to };
+  });
   const missions = validateMissions(def.missions || [], doors, fail);
   if (!def.spawn || !inFloor(def.spawn.floor) || !inCol(def.spawn.col)) fail('bad spawn');
   if (!def.exit || def.exit.floor !== 0 || !inCol(def.exit.col)) fail('exit must be on floor 0');
-  return { id: def.id, floors, shafts, doors, lights, items, bombs, missions, spawn: { ...def.spawn }, exit: { ...def.exit } };
+  return { id: def.id, floors, shafts, doors, lights, items, bombs, hazards, cameras, missions, spawn: { ...def.spawn }, exit: { ...def.exit } };
 }

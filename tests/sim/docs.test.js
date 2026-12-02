@@ -79,12 +79,14 @@ describe('탈출', () => {
     expect(w.events.some((e) => e.type === 'escape')).toBe(false);
   });
 
-  test('다 모으고 0층 탈출 칸에 도달하면 status=won', () => {
+  test('다 모으고 0층 탈출 칸에서 ▲를 누르면 status=won', () => {
     const w = at(1, RED_X);
     step(w, BTN.UP); repeat(w, 0, DOOR_ENTER_TICKS + 1);
     Object.assign(w.player, { floor: 0, x: EXIT_X - 100 });
-    let escaped = false;
-    for (let i = 0; i < 40 && w.status === 'playing'; i++) { step(w, BTN.RIGHT); escaped ||= w.events.some((e) => e.type === 'escape'); }
+    for (let i = 0; i < 20; i++) step(w, BTN.RIGHT);
+    expect(w.status).toBe('playing');                 // walking onto exit alone does not escape
+    step(w, BTN.UP);
+    const escaped = w.events.some((e) => e.type === 'escape');
     expect(w.status).toBe('won');
     expect(escaped).toBe(true);
     const t = w.tick; step(w, BTN.RIGHT);

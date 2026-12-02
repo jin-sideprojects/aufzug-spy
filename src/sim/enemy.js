@@ -5,14 +5,16 @@
 // Any other car (closed, moving, occupied) is a wall to them.
 import { COL_PX, COLS, TICK_HZ, ENEMY_SPEED, ENEMY_EMERGE_TICKS, ENEMY_AIM_TICKS, ENEMY_SIGHT_PX, ENEMY_KEEP_PX, ENEMY_HIGH_SHOT,
   ENEMY_FIRE_COOLDOWN, ENEMY_SPAWN_TICKS, MAX_ENEMIES, DOORWAY_MARGIN_PX, SHOOT_POSE_TICKS, ENEMY_RIDE_SPEED,
-  DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX, FAST_SPEED, FAST_AIM, SHIELD_SPEED } from './constants.js';
-import { alignedFloor } from './elevator.js';
+  DOOR_SPAWN_COOLDOWN, SPAWN_NEAR_FLOORS, SPAWN_MIN_PX, FAST_SPEED, FAST_AIM, SHIELD_SPEED,
+  ALARM_SPAWN_FACTOR, ALARM_EXTRA_ENEMIES } from './constants.js';
+import { alignedFloor, requestCall } from './elevator.js';
 import { shaftStops, servesFloor } from './building.js';
 import { fireBullet } from './combat.js';
 
 const X_MIN = COL_PX / 2, X_MAX = COLS * COL_PX - COL_PX / 2, HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const centre = (col) => col * COL_PX + COL_PX / 2;
 export const enemyAlive = (e) => e.state !== 'dead';
+const canRide = (world, e) => world.difficulty.ridesElevators !== false && (world.alarmT > 0 ? e.id % 2 === 1 : e.id % 3 === 1);
 
 // Variants: 'basic'; 'fast' walks FAST_SPEED× and aims FAST_AIM× as long; 'shield' walks
 // SHIELD_SPEED× and its shield stops the player's shots from the front, except while it aims/fires.
@@ -57,10 +59,13 @@ function chooseAim(world) {
 export function stepSpawner(world) {
   for (const d of world.doors) if (d.spawnRest > 0) d.spawnRest -= 1;
   if (world.spawnT > 0) { world.spawnT -= 1; return; }
+  // alarm (cameras, lasers): sooner, more of them, from doors right around the player, several per floor
+  const alarm = world.alarmT > 0;
   world.spawnT = world.rng.int(world.difficulty.spawnTicks[0], world.difficulty.spawnTicks[1]);
-  if (world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies) return;
+  if (alarm) world.spawnT = Math.max(1, Math.round(world.spawnT * ALARM_SPAWN_FACTOR));
+  if (world.enemies.filter(enemyAlive).length >= world.difficulty.maxEnemies + (alarm ? ALARM_EXTRA_ENEMIES : 0)) return;
   const p = world.player, pf = Math.round(p.floor);
-  const occupied = new Set(world.enemies.filter((e) => enemyAlive(e) && e.state !== 'ride').map((e) => e.floor));
+  const occupied = new Set(alarm ? [] : world.enemies.filter((e) => enemyAlive(e) && e.state !== 'ride').map((e) => e.floor));
   const usable = [], manyBlue = world.doors.filter((d) => d.kind === 'blue').length > 1;
   world.doors.forEach((d, i) => {
     if (d.kind !== 'blue' || d.sealed || d.spawnRest > 0 || (i === world.lastSpawnDoor && manyBlue) || occupied.has(d.floor)) return;
@@ -68,7 +73,8 @@ export function stepSpawner(world) {
     usable.push(i);
   });
   const near = usable.filter((i) => Math.abs(world.doors[i].floor - pf) <= SPAWN_NEAR_FLOORS);
-  const pool = near.length ? near : usable;
+  const close = alarm ? usable.filter((i) => Math.abs(world.doors[i].floor - pf) <= 1) : [];
+  const pool = close.length ? close : near.length ? near : usable;
   if (!pool.length) return;
   const di = pool[world.rng.int(0, pool.length - 1)], d = world.doors[di];
   d.spawnRest = DOOR_SPAWN_COOLDOWN; world.lastSpawnDoor = di;
@@ -79,16 +85,12 @@ export function stepSpawner(world) {
 
 const playerVisibleTo = (world, e) => {
   const p = world.player;
-  return p.state !== 'dead' && p.state !== 'door' && p.floor === e.floor && Math.abs(p.x - e.x) <= world.difficulty.sightPx;
+  return p.state !== 'dead' && p.state !== 'door' && p.floor === e.floor && (world.alarmT > 0 || Math.abs(p.x - e.x) <= world.difficulty.sightPx);
 };
 
-// would stepping to nx walk into a shaft column that has a car on this floor?
+// enemies walk freely back and forth regardless of elevator movement
 function blocked(world, e, nx) {
-  if (nx < X_MIN || nx > X_MAX) return true;
-  return world.building.shafts.some((s, i) => {
-    const c = centre(s.col), el = world.elevators[i];
-    return Math.abs(el.y - e.floor) < 1 && Math.abs(nx - c) < HALF_ZONE && Math.abs(e.x - c) >= HALF_ZONE;
-  });
+  return nx < X_MIN || nx > X_MAX;
 }
 
 // floor an enemy rides to: the player's floor if this shaft reaches it, else another floor at random
@@ -140,10 +142,54 @@ function stepRide(world, e) {
 
 function walk(world, e, dir, canBoard = false) {
   const nx = e.x + (dir * speedOf(world, e)) / TICK_HZ;
-  if (canBoard && world.difficulty.ridesElevators !== false && tryBoard(world, e, nx)) return;
+  if (canBoard && canRide(world, e) && tryBoard(world, e, nx)) return;
   if (blocked(world, e, nx)) { e.facing = -dir; return; }
   e.x = nx; e.facing = dir;
   e.animPhase = (e.animPhase + 1 / (0.9 * TICK_HZ)) % 1;
+}
+
+function callForEnemy(el, shaft, floor) {
+  if (el.kind === 'auto' || el.rider !== null || el.call || el.vy !== 0) return false;
+  if (alignedFloor(el) === floor && el.doors !== 'closed') return false;
+  const r = requestCall(el, floor, shaft);
+  if (r === 'accepted' && el.call) el.call.enemy = true;
+  return r === 'accepted' || r === 'opened';
+}
+
+// alarm: come for the player. Same floor → walk toward them; another floor → walk to the nearest shaft
+// stopping here that also reaches the player's floor (else any shaft stopping here), call if manual, and ride it
+function hunt(world, e) {
+  const p = world.player, pf = Math.round(p.floor);
+  if (pf === e.floor && p.state !== 'dead') { const dx = p.x - e.x; if (Math.abs(dx) > (world.difficulty.keepPx ?? ENEMY_KEEP_PX)) walk(world, e, dx < 0 ? -1 : 1); return; }
+  if (!canRide(world, e)) { walk(world, e, e.facing, false); return; }
+  const here = world.building.shafts.filter((s) => servesFloor(s, e.floor));
+  const both = here.filter((s) => servesFloor(s, pf));
+  const cands = both.length ? both : here;
+  if (!cands.length) { walk(world, e, e.facing, true); return; }
+  const s = cands.sort((a, b) => Math.abs(centre(a.col) - e.x) - Math.abs(centre(b.col) - e.x))[0];
+  const i = world.building.shafts.indexOf(s), el = world.elevators[i], c = centre(s.col);
+  const carOpen = alignedFloor(el) === e.floor && el.doors !== 'closed' && el.rider === null;
+  if (carOpen) { walk(world, e, c === e.x ? e.facing : c < e.x ? -1 : 1, true); return; }
+  const side = e.x < c ? -1 : 1;
+  const waitX = Math.max(X_MIN, Math.min(X_MAX, c + side * (HALF_ZONE + 12)));
+  if (Math.abs(e.x - waitX) > 4) walk(world, e, waitX < e.x ? -1 : 1, false);
+  else {
+    e.facing = -side;
+    if (world.difficulty.ridesElevators !== false) callForEnemy(el, s, e.floor);
+  }
+}
+
+function tryNormalCall(world, e) {
+  if (!canRide(world, e) || e.stateT < 30) return false;
+  const pf = Math.round(world.player.floor);
+  if (pf === e.floor) return false;
+  for (let i = 0; i < world.building.shafts.length; i++) {
+    const s = world.building.shafts[i], el = world.elevators[i], c = centre(s.col);
+    if (!servesFloor(s, e.floor) || !servesFloor(s, pf) || Math.abs(e.x - c) > HALF_ZONE + 20) continue;
+    if (el.call?.enemy && el.call.floor === e.floor) { e.facing = c < e.x ? -1 : 1; return true; }
+    if (Math.abs(e.x - c) >= HALF_ZONE && callForEnemy(el, s, e.floor)) { e.facing = c < e.x ? -1 : 1; return true; }
+  }
+  return false;
 }
 
 export function stepEnemy(world, e) {
@@ -160,7 +206,8 @@ export function stepEnemy(world, e) {
         e.facing = dx < 0 ? -1 : 1;
         if (e.cooldown === 0) { e.state = 'aim'; e.stateT = 0; e.aimHigh = chooseAim(world); break; }
         if (Math.abs(dx) > (world.difficulty.keepPx ?? ENEMY_KEEP_PX)) walk(world, e, e.facing);
-      } else walk(world, e, e.facing, true);
+      } else if (world.alarmT > 0) hunt(world, e);
+      else if (!tryNormalCall(world, e)) walk(world, e, e.facing, true);
       break;
     case 'ride':
       stepRide(world, e);

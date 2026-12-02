@@ -56,7 +56,8 @@
   ],
   "items": [
     { "floor": 14, "col": 1, "kind": "armor" },
-    { "floor": 7, "col": 0, "kind": "armor" }
+    { "floor": 7, "col": 0, "kind": "armor" },
+    { "floor": 3, "col": 11, "kind": "card" }
   ],
   "bombs": [
     { "floor": 17, "col": 6 },
@@ -64,6 +65,20 @@
     { "floor": 12, "col": 6 },
     { "floor": 5, "col": 1 },
     { "floor": 1, "col": 5 }
+  ],
+  "hazards": [
+    { "kind": "laser", "floor": 15, "col": 8 },
+    { "kind": "laser", "floor": 11, "col": 5 },
+    { "kind": "drone", "floor": 10, "from": 8, "to": 9 },
+    { "kind": "drone", "floor": 9, "from": 8, "to": 9 },
+    { "kind": "shock", "floor": 6, "col": 1 },
+    { "kind": "shock", "floor": 3, "col": 9 },
+    { "kind": "shock", "floor": 2, "col": 1 }
+  ],
+  "cameras": [
+    { "floor": 15, "from": 5, "to": 8 },
+    { "floor": 9, "from": 3, "to": 6 },
+    { "floor": 1, "from": 3, "to": 0 }
   ],
   "missions": [
     { "type": "hidden" },

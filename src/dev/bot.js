@@ -8,6 +8,7 @@ import { alignedFloor } from '../sim/elevator.js';
 import { shaftStops, servesFloor } from '../sim/building.js';
 import { angleDist, WIRE_BTNS, DODGE_HIT, DODGE_SPEED, DODGE_JUMP_TICKS } from '../sim/minigame.js';
 import { shieldUp } from '../sim/enemy.js';
+import { droneX } from '../sim/hazards.js';
 import { COL_PX, DOORWAY_MARGIN_PX, ELEV_BRAKE } from '../sim/constants.js';
 
 const centre = (col) => col * COL_PX + COL_PX / 2;
@@ -170,15 +171,11 @@ export function createBot(opts = {}) {
         dest = hops.find((h) => h.shaft === i)?.floor ?? shaftStops(shaft).reduce((a, b) => (Math.abs(b - g.floor) < Math.abs(a - g.floor) ? b : a));
       }
       const here = alignedFloor(el);
-      // auto car with open doors: duck under a high shot coming in (▼ only ducks in an auto car)
-      if (el.kind === 'auto' && here !== null && el.doors !== 'closed'
-        && w.bullets.some((b) => b.owner === 'enemy' && b.high && b.floor === here && Math.sign(p.x - b.x) === Math.sign(b.vx) && Math.abs(p.x - b.x) < 300)) return BTN.DOWN;
       // doors open on a floor with an enemy: shoot from the car if facing it, else step out toward it
       if (here !== null && el.doors === 'open') {
         const foe = w.enemies.find((e) => e.state !== 'dead' && e.state !== 'ride' && e.floor === here && Math.abs(e.x - p.x) < 650);
         if (foe) {
           const facingOk = (foe.x > p.x ? 1 : -1) === p.facing;
-          if (el.kind === 'auto' && foe.state === 'aim' && foe.aimHigh) return BTN.DOWN | (facingOk ? BTN.FIRE : 0);
           if (facingOk) return BTN.FIRE;
           return (w.prevCmd & (BTN.LEFT | BTN.RIGHT)) ? 0 : toward(p.x, foe.x);
         }
@@ -187,7 +184,6 @@ export function createBot(opts = {}) {
         const next = hops.length && hops[0].shaft !== i ? centre(w.building.shafts[hops[0].shaft].col) : g.x;
         return (w.prevCmd & (BTN.LEFT | BTN.RIGHT)) ? 0 : toward(p.x, next);
       }
-      if (el.kind === 'auto') return 0;
       if (el.doors !== 'closed' && el.doors !== 'open') return 0;
       return drive(w, el, dest);
     }
@@ -204,7 +200,7 @@ export function createBot(opts = {}) {
           if ((g.lightX > p.x ? 1 : -1) === p.facing) return pressOnce(w, BTN.JUMP);
           return d >= 75 ? toward(p.x, g.lightX) : toward(g.lightX, p.x);   // too close to turn: step away first
         }
-      } else if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
+      } else if (Math.abs(p.x - g.x) <= 18) return g.kind === 'door' || g.kind === 'exit' ? pressOnce(w, BTN.UP) : toward(p.x, g.x);
       // a parked closed car is in the way: at its doorway, ▲ opens it; walking in boards, and the ride
       // branch steps out on the far side toward the goal
       const wi = carWallBetween(w, p.floor, p.x, g.x);
@@ -219,7 +215,7 @@ export function createBot(opts = {}) {
     const i = hops[0].shaft, shaft = w.building.shafts[i], el = w.elevators[i], c = centre(shaft.col);
     const side = p.x < c ? -1 : 1, door = c + side * (HALF_ZONE + 8);
     const boardable = alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null;
-    if (boardable) return toward(p.x, c);
+    if (boardable) return Math.abs(p.x - c) < BOARD_REACH_PX ? 0 : toward(p.x, c);
     if (Math.abs(p.x - door) > 4) {
       const inside = Math.abs(p.x - c) < HALF_ZONE + 2;            // never wait inside a shaft
       return inside ? toward(c, p.x) || BTN.LEFT : toward(p.x, door);
@@ -231,6 +227,11 @@ export function createBot(opts = {}) {
   }
   // walking toward an armed bomb on this floor: jump 50-100 px before it (the jump is high enough over
   // it from 44 to 136 px out); never walk onto one without jumping
+  // things to jump over on a floor: armed bombs, shock plates (live or not), lasers, drones (where they are now)
+  const jumpSpots = (w, floor) => [
+    ...(w.bombs || []).filter((b) => b.armed && b.floor === floor).map((b) => centre(b.col)),
+    ...(w.hazards || []).filter((h) => h.floor === floor).map((h) => (h.kind === 'drone' ? droneX(h, w.tick) : centre(h.col))),
+  ];
   let bombDir = 0;                                 // keep walking through a jump started for a bomb
   function cmd(w) {
     const p = w.player;
@@ -239,7 +240,7 @@ export function createBot(opts = {}) {
     const c = plan(w);
     if (!['idle', 'walk'].includes(p.state) || !(c & (BTN.LEFT | BTN.RIGHT))) return c;
     const dir = c & BTN.RIGHT ? 1 : -1;
-    const ahead = (w.bombs || []).some((b) => b.armed && b.floor === p.floor && (() => { const d = (centre(b.col) - p.x) * dir; return d >= 50 && d <= 100; })());
+    const ahead = jumpSpots(w, p.floor).some((x) => { const d = (x - p.x) * dir; return d >= 50 && d <= 100; });
     if (!ahead || (w.prevCmd & BTN.JUMP)) return c;
     bombDir = dir;
     return c | BTN.JUMP;

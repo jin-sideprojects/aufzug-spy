@@ -46,22 +46,22 @@ describe('히든문', () => {
     expect(hidden(w).revealed).toBe(false);
   });
 
-  test('드러난 히든문: ▲로 들어가면 방탄 30초 + 보너스, 문서는 그대로, 한 번만', () => {
+  test('드러난 히든문: ▲로 들어가면 보너스 + 미니게임 시작, 실패 시 방탄 미적용, 한 번만', () => {
     const w = world();
     shootLight(w);
     const score0 = w.score;
     enter(w);
     expect(w.player.state).toBe('door');
     expect(w.events.some((e) => e.type === 'hiddenDoor')).toBe(true);
-    expect(w.player.armorT).toBe(ARMOR_TICKS);
+    expect(w.player.armorT).toBe(0);
     expect(w.score - score0).toBe(SCORE.hidden);
     expect(w.docs.collected).toBe(0);
     expect(w.minigame).not.toBeNull();
-    // 미니게임을 그냥 두면 제한 시간(최대 720틱) + 결과 화면 뒤에 안전하게 복도로 나온다
-    for (let i = 0; i < 900 && w.minigame; i++) step(w, 0);
+    // 미니게임을 그냥 두면 제한 시간(최대 1440틱) + 결과 화면 뒤에 방탄 없이 복도로 나온다
+    for (let i = 0; i < 1600 && w.minigame; i++) step(w, 0);
     expect(w.player.state).toBe('idle');
     expect(w.minigame).toBeNull();
-    w.player.armorT = 0;
+    expect(w.player.armorT).toBe(0);
     enter(w);
     expect(w.player.state).not.toBe('door');
     expect(w.player.armorT).toBe(0);

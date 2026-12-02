@@ -8,7 +8,7 @@ import { getTheme, setTheme, DEFAULT_THEME } from '../../src/render/theme.js';
 
 afterEach(() => setTheme(DEFAULT_THEME));
 // stage01: spawn floor 14 col 0, shaft A (manual, col 2) serves 8-14; floor 13: lamp col 8, bomb col 4
-const W = (stage = 'stage01') => { const w = createWorld(loadStage(stage), 1); w.spawnT = 1e9; return w; };
+const W = (stage = 'stage01') => { const w = createWorld(loadStage(stage, 'normal'), 1); w.spawnT = 1e9; return w; };
 const cam = (w) => ({ y: w.player.floor });
 const bubbles = (w) => recordCalls((g) => drawWorld(g, w, cam(w))).filter((c) => c.op === 'stroke' && c.style === getTheme().hint.edge).length;
 

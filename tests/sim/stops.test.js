@@ -96,8 +96,8 @@ describe('통로 정차 층(stops)', () => {
     expect(w.player.floor).toBe(3);
     run(w, 30, 0);
     Object.assign(w.player, { x: KX + 63, facing: -1 }); w.prevCmd = 0;
-    for (let i = 0; i < 300 && w.player.state !== 'ride'; i++) step(w, i % 2 ? 0 : BTN.UP);   // car closed and parked here: ▲ opens it
-    if (w.player.state !== 'ride') ride(w, KX);
+    for (let i = 0; i < 300 && w.player.state !== 'ride'; i++) step(w, i % 2 ? 0 : BTN.UP);   // car closed and parked here: ▲ opens and boards it
+    if (w.player.state !== 'ride') { Object.assign(w.player, { x: KX }); step(w, 0); }
     expect(w.player.state).toBe('ride');
     run(w, 3, BTN.DOWN); settle(w, w.elevators[1]); run(w, 3, BTN.DOWN); settle(w, w.elevators[1]);
     expect(w.elevators[1].y).toBe(1);

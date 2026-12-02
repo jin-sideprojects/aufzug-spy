@@ -16,6 +16,7 @@ test('임무 라벨: SEAL 0/1, HIDDEN DOOR, HITS 0/2 (allow 0이면 NO HIT), EXI
   const w = W();
   expect(w.missions.map(missionLabel)).toEqual([`${t('mission.seal')} 0/1`, t('mission.hidden'), `${t('mission.hits')} 0/2`, `${t('mission.time')} 2:00`]);
   expect(missionLabel({ type: 'noHit', allow: 0, progress: 0 })).toBe(t('mission.noHit'));
+  expect(missionLabel({ type: 'seal', doors: [{ floor: 5, col: 0 }], progress: 0, target: 1 })).toBe(`${t('mission.seal')} F5 0/1`);
 });
 
 for (const theme of ['dark', 'light']) {

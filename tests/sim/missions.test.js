@@ -14,7 +14,7 @@ const run = (w, n, cmd = 0) => { const evs = []; for (let i = 0; i < n; i++) { s
 const at = (w, floor, x) => { Object.assign(w.player, { floor, x, state: 'idle', facing: 1 }); w.prevCmd = 0; };
 const takeDoc = (w) => { at(w, 1, 135); step(w, BTN.UP); run(w, 40); };
 const seal = (w) => { at(w, 1, 945); step(w, BTN.UP); run(w, 40); };
-const walkOut = (w) => { at(w, 0, 860); return run(w, 30, BTN.RIGHT); };
+const walkOut = (w) => { at(w, 0, 860); return [...run(w, 17, BTN.RIGHT), ...run(w, 1, BTN.UP)]; };
 
 describe('스테이지 임무: 검증', () => {
   test('모르는 종류·잘못된 값은 오류', () => {
@@ -76,7 +76,7 @@ describe('달성형 임무와 탈출', () => {
     const evs = run(w, 2);
     expect(w.missions[0].state).toBe('done');
     expect(evs.concat(w.events).some((e) => e.type === 'missionDone') || w.missions[0].state === 'done').toBe(true);
-    for (let i = 0; i < 900 && w.minigame; i++) step(w, 0);   // leave the hidden-room mini-game (time-out + result)
+    for (let i = 0; i < 1600 && w.minigame; i++) step(w, 0);   // leave the hidden-room mini-game (time-out + result)
     expect(walkOut(w).some((e) => e.type === 'escape')).toBe(true);
   });
 });
@@ -107,18 +107,22 @@ describe('유지형 임무', () => {
     expect(w.status).toBe('lost');
   });
 
-  test('남은 시간(time): 기준보다 적어지면 실패, 그 전에 탈출하면 성공', () => {
-    const ok = W([{ type: 'time', seconds: 290 }]);
+  test('남은 시간(time): 조건 시간으로 표시되고, 다 지나면 사망/실패, 그 전에 탈출하면 성공', () => {
+    const ok = W([{ type: 'time', seconds: 10 }]);
+    expect(ok.timeLeft).toBe(10);
     takeDoc(ok);
     expect(walkOut(ok).some((e) => e.type === 'escape')).toBe(true);
     expect(ok.status).toBe('won');
 
-    const late = W([{ type: 'time', seconds: 299 }]);
+    const late = W([{ type: 'time', seconds: 2 }]);
+    expect(late.timeLeft).toBe(2);
     at(late, 2, 200);
     const evs = run(late, 2 * TICK_HZ);
+    expect(late.timeLeft).toBe(0);
     expect(late.missions[0].state).toBe('failed');
     expect(evs.some((e) => e.type === 'missionFailed')).toBe(true);
     expect(late.status).toBe('lost');
+    expect(late.player.state).toBe('dead');
   });
 });
 

@@ -11,41 +11,27 @@ const repeat = (w, cmd, n) => { for (let i = 0; i < n; i++) step(w, cmd); };
 const world = () => { const w = createWorld(mini, 1); w.spawnT = 1e9; return w; };
 const el = (w) => w.elevators[0];
 
-describe('2. 깔림: 플레이어는 내려오는 차에만, 올라오는 차는 복도로 밀어냄', () => {
-  test('아래서 올라오는 차는 통로 안의 플레이어를 가까운 복도로 밀어낸다', () => {
+describe('2. 깔림 없음: 플레이어와 적 모두 엘리베이터에 치이거나 밀리지 않는다', () => {
+  test('아래서 올라오는 차가 통로 안의 플레이어를 지나가도 죽거나 밀려나지 않는다', () => {
     const w = world();
     Object.assign(w.player, { floor: 1, x: C + 10, state: 'idle' });
     Object.assign(el(w), { y: 0, vy: 0, doors: 'closed', parked: false, call: { floor: 2 } });
-    let pushed = null;
-    for (let i = 0; i < 150 && !pushed; i++) { step(w, 0); pushed = w.events.find((e) => e.type === 'playerPushed'); }
-    expect(pushed).toBeTruthy();
+    for (let i = 0; i < 150; i++) step(w, 0);
     expect(w.player.state).not.toBe('dead');
-    expect(w.player.x).toBeGreaterThanOrEqual(C + HALF_ZONE);   // nearest side (it stood right of centre)
-    repeat(w, 0, 150);
-    expect(w.player.state).not.toBe('dead');
+    expect(w.player.x).toBe(C + 10);
   });
 
-  test('왼쪽에 서 있었으면 왼쪽 복도로', () => {
-    const w = world();
-    Object.assign(w.player, { floor: 1, x: C - 10, state: 'idle' });
-    Object.assign(el(w), { y: 0, vy: 0, doors: 'closed', parked: false, call: { floor: 2 } });
-    let died = false;
-    for (let i = 0; i < 150; i++) { step(w, 0); died ||= w.events.some((e) => e.type === 'playerDown'); }
-    expect(died).toBe(false);
-    expect(w.player.floor).toBe(1);
-    expect(w.player.x).toBeLessThanOrEqual(C - HALF_ZONE);
-  });
-
-  test('위에서 내려오는 차에는 깔린다', () => {
+  test('위에서 내려오는 차도 플레이어를 깔지 않는다', () => {
     const w = world(); w.lives = 1;
     Object.assign(w.player, { floor: 1, x: C, state: 'idle' });
     Object.assign(el(w), { y: 2, vy: 0, doors: 'closed', parked: false, call: { floor: 0 } });
     let down = null;
     for (let i = 0; i < 150 && !down; i++) { step(w, 0); down = w.events.find((e) => e.type === 'playerDown'); }
-    expect(down).toMatchObject({ cause: 'crush' });
+    expect(down).toBeUndefined();
+    expect(w.player.state).not.toBe('dead');
   });
 
-  test('적도 플레이어와 같다: 올라오는 차에는 깔리지 않고 밀려난다(2026-11-27, 내려오는 차 아래일 때만 죽음)', () => {
+  test('적은 엘리베이터에 깔리거나 밀려나지 않고 통로를 지나다닌다', () => {
     const w = world();
     Object.assign(w.player, { floor: 2, x: 100 });
     const e = createEnemy(w, { floor: 1, x: C, facing: 1 }); e.stateT = -1000;
@@ -53,7 +39,7 @@ describe('2. 깔림: 플레이어는 내려오는 차에만, 올라오는 차는
     let down = null;
     for (let i = 0; i < 150 && !down; i++) { step(w, 0); down = w.events.find((x) => x.type === 'enemyDown'); }
     expect(down).toBe(undefined);
-    expect(Math.abs(e.x - C)).toBeGreaterThanOrEqual(COL_PX / 2);
+    expect(e.x).toBe(C);
   });
 });
 
@@ -62,7 +48,7 @@ describe('3. lateBoard 보너스는 한 번 탈 때 한 번만(내렸다 다시 
     Object.assign(el(w), { y: floor, vy: 0, doors: 'closing', doorT: 9 });
     Object.assign(w.player, { floor, x: 5 * COL_PX + COL_PX / 2 - 30, state: 'idle' });   // one step before the 28 px pull point
     w.prevCmd = 0;
-    step(w, BTN.RIGHT);
+    step(w, BTN.RIGHT); step(w, 0);
     return w.events.filter((e) => e.type === 'lateBoard').length;
   };
   test('같은 차에서 내렸다가 같은 층에서 다시 늦게 타면 보너스 없음', () => {
@@ -110,25 +96,24 @@ describe('자동 엘리베이터 안에서 ▼는 엎드리기(운전할 게 없
   const autoWorld = () => {
     const def = { ...mini, shafts: [{ ...mini.shafts[0], kind: 'auto' }] };
     const w = createWorld(def, 1); w.spawnT = 1e9;
-    Object.assign(el(w), { y: 1, vy: 0, doors: 'open', rider: 'player', waitT: -1000 });
+    Object.assign(el(w), { y: 1, vy: 0, doors: 'open', rider: 'player' });
     Object.assign(w.player, { state: 'ride', ridingShaft: 'A', floor: 1, x: C, facing: 1 });
     return w;
   };
-  test('▼를 누르는 동안 ducking, high 총알을 피한다', () => {
+  test('탑승 중에는 ▼/▲로 직접 운전할 수 있다(엎드리지 않음)', () => {
     const w = autoWorld();
-    w.bullets.push({ floor: 1, x: 800, vx: -900, owner: 'enemy', high: true });
-    for (let i = 0; i < 30; i++) step(w, BTN.DOWN);
+    for (let i = 0; i < 20; i++) step(w, BTN.DOWN);
     expect(w.player.state).toBe('ride');
-    expect(w.player.ducking).toBe(true);
-    expect(w.events.some((e) => e.type === 'playerDown')).toBe(false);
-  });
-  test('▼를 떼면 다시 서고 high 총알에 맞는다', () => {
-    const w = autoWorld(); w.lives = 1;
-    step(w, BTN.DOWN); step(w, 0);
     expect(w.player.ducking).toBe(false);
-    w.bullets.push({ floor: 1, x: 800, vx: -900, owner: 'enemy', high: true });
-    for (let i = 0; i < 30; i++) step(w, 0);
-    expect(w.player.state).toBe('dead');
+    expect(el(w).y).toBeLessThan(1);
+  });
+  test('내리고 나면 자동 엘리베이터가 다시 루틴대로 움직인다', () => {
+    const w = autoWorld();
+    for (let i = 0; i < 20; i++) step(w, BTN.RIGHT);
+    expect(w.player.state).not.toBe('ride');
+    const y0 = el(w).y;
+    for (let i = 0; i < 150 && el(w).y === y0; i++) step(w, 0);
+    expect(el(w).y).not.toBe(y0);
   });
   test('일반 엘리베이터 안의 ▼는 여전히 운전(엎드리지 않음)', () => {
     const w = world();

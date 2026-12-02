@@ -13,8 +13,10 @@ function boardFrom(shafts, target, x0) {
   const w = createWorld(def, 1); w.spawnT = 1e9;
   w.elevators.forEach((el, i) => { if (shafts[i].id !== target) Object.assign(el, { y: 0, doors: 'closed', parked: true }); else Object.assign(el, { y: 2, doors: 'open' }); });
   w.player.x = x0;
-  const dir = x0 < centre(shafts.find((s) => s.id === target).col) ? BTN.RIGHT : BTN.LEFT;
-  for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, dir);
+  const tx = centre(shafts.find((s) => s.id === target).col);
+  const dir = x0 < tx ? BTN.RIGHT : BTN.LEFT;
+  for (let i = 0; i < 200 && Math.abs(w.player.x - tx) >= 27; i++) step(w, dir);
+  step(w, 0);
   expect(w.player.state).toBe('ride');
   return { cp: w.checkpoint, def };
 }
@@ -35,7 +37,8 @@ test('옆 칸이 다른 통로면 반대쪽 출입구 앞으로', () => {
   Object.assign(w.elevators[0], { y: 0, doors: 'closed', parked: true });   // L away → its column is walkable
   Object.assign(w.elevators[1], { y: 2, doors: 'open' });
   w.player.x = 200;
-  for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+  for (let i = 0; i < 200 && Math.abs(w.player.x - centre(4)) >= 27; i++) step(w, BTN.RIGHT);
+  step(w, 0);
   expect(w.player.ridingShaft).toBe('R');
   expect(valid(w.checkpoint.x, 2, s)).toBe(true);
   expect(w.checkpoint.x).toBeGreaterThan(centre(4));
@@ -50,7 +53,8 @@ test('양쪽이 다 막히면(통로 셋이 붙어 있음) 이전 체크포인�
   Object.assign(w.elevators[1], { y: 2, doors: 'open' });
   Object.assign(w.elevators[2], { y: 0, doors: 'closed', parked: true });
   w.player.x = 200;
-  for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+  for (let i = 0; i < 200 && Math.abs(w.player.x - centre(4)) >= 27; i++) step(w, BTN.RIGHT);
+  step(w, 0);
   expect(w.player.ridingShaft).toBe('M');
   expect(w.checkpoint).toEqual(before);
 });
@@ -63,6 +67,7 @@ test('그 층을 다니지 않는 통로 칸은 막힌 것으로 보지 않는�
   Object.assign(w.elevators[0], { y: 0, doors: 'closed', parked: true });
   Object.assign(w.elevators[1], { y: 2, doors: 'open' });
   w.player.x = 200;
-  for (let i = 0; i < 200 && w.player.state !== 'ride'; i++) step(w, BTN.RIGHT);
+  for (let i = 0; i < 200 && Math.abs(w.player.x - centre(4)) >= 27; i++) step(w, BTN.RIGHT);
+  step(w, 0);
   expect(w.checkpoint.x).toBe(centre(4) - HALF_ZONE - 5);
 });

@@ -14,7 +14,7 @@ const HALF_ZONE = COL_PX / 2 + DOORWAY_MARGIN_PX;
 const shaftCenter = (shaft) => shaft.col * COL_PX + COL_PX / 2;
 
 export function createPlayer(spawn) {
-  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false, armorT: 0, armorItem: false };
+  return { floor: spawn.floor, x: spawn.col * COL_PX + COL_PX / 2, vx: 0, state: 'idle', facing: 1, ridingShaft: null, animPhase: 0, jumpT: 0, exitLock: false, doorT: 0, fireCd: 0, shootT: 0, deadT: 0, running: false, lastExit: null, ducking: false, armorT: 0, armorItem: false, cardT: 0 };
 }
 
 // parabola instead of sin: plain arithmetic is bit-identical on every JS engine (ghosts, replays)
@@ -41,7 +41,7 @@ function board(world, p, el, shaft) {
   }
   p.state = 'ride'; p.ridingShaft = shaft.id; p.x = shaftCenter(shaft); p.vx = 0; p.floor = el.y;
   p.exitLock = true;                               // the ◀/▶ that walked you in must be released before it can walk you out
-  el.rider = 'player'; el.holdT = -1; el.parked = false;
+  el.rider = 'player'; el.holdT = -1; el.parked = false; el.call = null; el.assist = null;
   const reboard = p.lastExit && p.lastExit.shaftId === shaft.id && p.lastExit.floor === el.y;   // stepped out and back in: no bonus
   if (!reboard && el.doors === 'closing' && el.doorT / DOOR_TICKS >= 1 - LATE_BOARD_WINDOW) world.events.push({ type: 'lateBoard', shaftId: shaft.id });
   p.lastExit = null;
@@ -51,13 +51,13 @@ function stepRide(world, p, cmd) {
   const i = world.building.shafts.findIndex((s) => s.id === p.ridingShaft);
   const el = world.elevators[i], shaft = world.building.shafts[i];
   p.floor = el.y; p.x = shaftCenter(shaft);
-  p.ducking = el.kind === 'auto' && dirY(cmd) < 0;     // nothing to drive in an auto car: ▼ ducks
+  p.ducking = false;
   const dx = dirX(cmd);
   if (dx) p.facing = dx;
   if (!dx) p.exitLock = false;
   const f = alignedFloor(el);
   if (dx && !p.exitLock && f !== null && el.doors === 'open') {      // step out
-    el.rider = null;
+    el.rider = null; el.call = null; el.assist = null; el.press = null; el.parked = false; el.waitT = 0;
     p.lastExit = { shaftId: shaft.id, floor: f };
     Object.assign(p, { state: 'walk', ridingShaft: null, exitLock: false, ducking: false, floor: f, x: shaftCenter(shaft) + dx * (HALF_ZONE + 1), vx: dx * WALK_SPEED });
   }
@@ -65,37 +65,9 @@ function stepRide(world, p, cmd) {
 
 const openFor = (el, p) => alignedFloor(el) === p.floor && el.doors !== 'closed' && el.rider === null;
 
-// move along the corridor, resolving shaft columns crossed on the way. An open car's doorway can be
-// walked into; the player is pulled in only within BOARD_REACH_PX of the shaft centre (half the old
-// pull, which was the whole doorway). Jumping past an open car never boards it. Any other car
-// standing here blocks like a wall at the doorway edge.
+// move along the corridor; never board while the player is holding ◀/▶ to keep walking past.
 function walkTo(world, p, nx) {
-  const { shafts } = world.building;
-  for (let i = 0; i < shafts.length; i++) {
-    const shaft = shafts[i], el = world.elevators[i], c = shaftCenter(shaft);
-    const inside = (x) => Math.abs(x - c) < HALF_ZONE;
-    const entering = !inside(p.x) && (inside(nx) || Math.sign(nx - c) !== Math.sign(p.x - c));
-    if (Math.abs(el.y - p.floor) >= 1) continue;                                          // no car on this floor
-    if (openFor(el, p)) {
-      if (p.state !== 'jump' && Math.abs(nx - c) < BOARD_REACH_PX) { board(world, p, el, shaft); return; }
-      continue;                                                                            // in the doorway / jumping past
-    }
-    if (!entering) continue;
-    nx = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;                                          // blocked by the car
-  }
   p.x = Math.min(X_MAX, Math.max(X_MIN, nx));
-}
-
-// standing in a doorway whose car is no longer open for us (doors shut, taken, leaving): step back
-// out to the corridor edge, so the player is never left inside the shaft column
-function leaveDoorway(world, p) {
-  world.building.shafts.forEach((shaft, i) => {
-    const el = world.elevators[i], c = shaftCenter(shaft);
-    // only a car standing still at this floor with doors shut (or taken); a moving car keeps the
-    // crush / push-out rules
-    if (Math.abs(p.x - c) >= HALF_ZONE || el.vy !== 0 || Math.abs(el.y - p.floor) > 0.06 || openFor(el, p)) return;
-    p.x = p.x < c ? c - HALF_ZONE : c + HALF_ZONE;
-  });
 }
 
 // index of a callable (non-auto) shaft whose doorway the player stands in front of, or -1
@@ -131,7 +103,12 @@ export function stepPlayer(world, cmd) {
 function stepPlayerMove(world, p, cmd) {
   if (p.state === 'ride') { stepRide(world, p, cmd); advanceAnim(p); return; }
   if (p.state === 'door') { stepInDoor(p); advanceAnim(p); return; }
-  if (p.state !== 'jump') leaveDoorway(world, p);
+  if (p.state !== 'jump' && dirX(cmd) === 0) {
+    for (let i = 0; i < world.building.shafts.length; i++) {
+      const shaft = world.building.shafts[i], el = world.elevators[i];
+      if (openFor(el, p) && Math.abs(p.x - shaftCenter(shaft)) < BOARD_REACH_PX) { board(world, p, el, shaft); advanceAnim(p); return; }
+    }
+  }
   const pressedUp = (cmd & BTN.UP) & ~world.prevCmd;
   if (pressedUp && p.state !== 'jump' && tryEnterDoor(world)) { advanceAnim(p); return; } // a red door beats calling an elevator
   const dx = dirX(cmd), pressedJump = has(cmd, BTN.JUMP) && !has(world.prevCmd, BTN.JUMP);
@@ -139,6 +116,12 @@ function stepPlayerMove(world, p, cmd) {
   // in front of a shaft, ▲/▼ call the elevator instead of ducking
   const callIdx = p.state === 'jump' ? -1 : callableShaftAt(world, p);
   const pressedUpDown = (cmd & (BTN.UP | BTN.DOWN)) & ~world.prevCmd;
+  if (p.state !== 'jump' && pressedUpDown) {
+    for (let i = 0; i < world.building.shafts.length; i++) {
+      const shaft = world.building.shafts[i], el = world.elevators[i];
+      if (openFor(el, p) && Math.abs(p.x - shaftCenter(shaft)) < HALF_ZONE) { board(world, p, el, shaft); advanceAnim(p); return; }
+    }
+  }
   if (callIdx >= 0 && pressedUpDown) {
     const shaft = world.building.shafts[callIdx];
     const inColumn = Math.abs(p.x - shaftCenter(shaft)) < HALF_ZONE;          // standing in the shaft: a call would crush you
@@ -150,7 +133,7 @@ function stepPlayerMove(world, p, cmd) {
     if (r === 'accepted' || r === 'opened') world.events.push({ type: 'call', shaftId: shaft.id, floor: p.floor });
     if (r === 'refused') world.events.push({ type: 'callRefused', shaftId: shaft.id, floor: p.floor });
   }
-  const wantsDuck = dirY(cmd) < 0 && callIdx < 0;
+  const wantsDuck = dirY(cmd) < 0 && (callIdx < 0 || openFor(world.elevators[callIdx], p));
   if (p.state === 'jump') {
     p.jumpT += 1;
     if (p.jumpT >= JUMP_TICKS) { p.state = 'idle'; p.jumpT = 0; }

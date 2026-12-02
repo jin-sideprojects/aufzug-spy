@@ -48,33 +48,50 @@ describe('히든방 미니게임 5종: 공통', () => {
   for (const kind of ['dial', 'wire', 'code', 'dodge', 'pins']) {
     test(`${kind}: 제대로 풀면 성공 → 결과 화면(RESULT_TICKS) 동안 보상이 보이고, 끝나면 복도로`, () => {
       const w = withKind(kind);
-      const score0 = w.score;
+      const score0 = w.score, lives0 = w.lives;
       expect(w.minigame.phase).toBe('play');
       expect(playOut(w)).toBe('win');
       expect(w.minigame.phase).toBe('result');
-        expect(w.player.armorItem).toBe(true);
+      expect(w.player.armorItem).toBe(false);
       expect(w.player.armorT).toBe(ARMOR_TICKS);
       expect(w.score).toBe(score0 + MINIGAME_BONUS);
+      expect(w.lives).toBe(lives0 + 1);
       idle(w, RESULT_TICKS + 1);
       expect(w.minigame).toBeNull();
       expect(w.player.state).toBe('idle');
     });
 
-    test(`${kind}: 아무것도 안 하면 실패(시간 또는 실수) → 보상 없이 안전하게 복도로`, () => {
+    test(`${kind}: 아무것도 안 하면 실패(시간 종료) → 알람 발동 후 보상 없이 복도로`, () => {
       const w = withKind(kind);
-      const score0 = w.score;
+      const score0 = w.score, lives0 = w.lives;
       idle(w, w.minigame.maxTicks + 5);
       expect(w.minigame?.result ?? 'gone').not.toBe('win');
+      expect(w.alarmT).toBeGreaterThan(0);
       idle(w, RESULT_TICKS + 2);
       expect(w.minigame).toBeNull();
       expect(w.player.state).toBe('idle');
       expect(w.player.armorItem).toBe(false);
+      expect(w.player.armorT).toBe(0);
       expect(w.score).toBe(score0);
+      expect(w.lives).toBe(lives0);
     });
   }
 
-  test('제한 시간은 10~12초(600~720틱), 이전(8초)보다 길지만 단계·실수 제한으로 더 어렵다', () => {
-    for (const kind of MINIGAME_KINDS) { const w = withKind(kind); expect(w.minigame.maxTicks).toBeGreaterThanOrEqual(600); expect(w.minigame.maxTicks).toBeLessThanOrEqual(720); }
+  test('제한 시간은 20~24초(1200~1440틱), 두 배로 늘어난 도전 시간', () => {
+    for (const kind of MINIGAME_KINDS) { const w = withKind(kind); expect(w.minigame.maxTicks).toBeGreaterThanOrEqual(1200); expect(w.minigame.maxTicks).toBeLessThanOrEqual(1440); }
+  });
+
+  test('레벨 1~10마다 히든룸 제한 시간이 다르고 레벨이 올라갈수록 짧아진다', () => {
+    for (const kind of MINIGAME_KINDS) {
+      const times = [];
+      for (let lv = 1; lv <= 10; lv++) {
+        const w = createWorld({ ...def, id: `stage${String(lv).padStart(2, '0')}` }, 3);
+        startMinigame(w, kind);
+        times.push(w.minigame.maxTicks);
+      }
+      expect(new Set(times).size).toBe(10);
+      for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThan(times[i - 1]);
+    }
   });
 });
 
@@ -91,7 +108,7 @@ describe('SAFE CRACK(dial)', () => {
     expect(seen[1].speed).toBeGreaterThan(seen[0].speed); expect(seen[2].speed).toBeGreaterThan(seen[1].speed);
     expect(seen[1].halfW).toBeLessThan(seen[0].halfW); expect(seen[2].halfW).toBeLessThan(seen[1].halfW);
   });
-  test('빗나가면 실수 + 다이얼이 튄다, 2번 빗나가면 경보(실패)', () => {
+  test('빗나가면 실수 + 다이얼이 튀지만, 시간이 남아 있으면 2번 이상 빗나가도 계속 시도할 수 있다', () => {
     const w = withKind('dial');
     const away = () => { const mg = w.minigame; let d = Math.abs(mg.pos - mg.target) % 1; d = d > 0.5 ? 1 - d : d; return d > mg.halfW + 0.05; };
     for (let i = 0; i < 300 && !away(); i++) step(w, 0);
@@ -101,29 +118,40 @@ describe('SAFE CRACK(dial)', () => {
     expect(Math.abs(w.minigame.pos - pos0)).toBeGreaterThan(0.1);
     for (let i = 0; i < 300 && !away(); i++) step(w, 0);
     step(w, 0); press(w, BTN.FIRE);
-    expect(w.minigame.result).toBe('lose');
+    expect(w.minigame.mistakes).toBe(2);
+    expect(w.minigame.phase).toBe('play');
+    expect(w.minigame.ticks).toBeGreaterThan(0);
   });
 });
 
 describe('CIRCUIT TAP(wire)', () => {
-  test('불꽃 7개 중 빨간 미끼 2개; 미끼를 누르면 실수, 그냥 보내면 괜찮다', () => {
+  test('레벨에 따라 불꽃 수·미끼 수·속도가 상승하고, 미끼를 누르면 실수, 그냥 보내면 괜찮다', () => {
     const w = withKind('wire'), mg = w.minigame;
-    expect(mg.pulses.length).toBe(7);
-    expect(mg.pulses.filter((p) => p.decoy).length).toBe(2);
+    expect(mg.pulses.length).toBe(4);
+    expect(mg.pulses.filter((p) => p.decoy).length).toBe(1);
     expect(mg.pulses[0].decoy).toBe(false);
-    const decoy = mg.pulses.find((p) => p.decoy), bot = createBot();
-    // let the bot handle the real sparks (it never taps decoys) until the decoy reaches the fuse line
-    for (let i = 0; i < 1000 && w.minigame.phase === 'play' && Math.abs(decoy.y - mg.targetY) > mg.halfW * 0.5; i++) step(w, bot.cmd(w));
+    const w10 = createWorld({ ...def, id: 'stage10' }, 3);
+    startMinigame(w10, 'wire');
+    expect(w10.minigame.pulses.length).toBe(7);
+    expect(w10.minigame.pulses.filter((p) => p.decoy).length).toBe(2);
+    expect(w10.minigame.pulses[0].speed).toBeGreaterThan(mg.pulses[0].speed);
+    expect(w10.minigame.halfW).toBeLessThan(mg.halfW);
+    const decoy = mg.pulses.find((p) => p.decoy);
+    decoy.y = mg.targetY;
     const before = w.minigame.mistakes;
     press(w, [BTN.LEFT, BTN.UP, BTN.RIGHT][decoy.ch]);
     expect(w.minigame.mistakes).toBe(before + 1);
   });
-  test('진짜 불꽃을 놓치면 실수(2번이면 실패), 미끼가 지나가는 건 실수가 아니다', () => {
+  test('진짜 불꽃을 놓치면 실수하고 시간이 남으면 회로를 다시 시도한다, 미끼가 지나가는 건 실수가 아니다', () => {
     const w = withKind('wire');
     const reals = () => w.minigame.pulses.filter((p) => !p.decoy && p.gone).length;
-    for (let i = 0; i < 2000 && w.minigame.phase === 'play' && reals() < 1; i++) step(w, 0);
+    for (let i = 0; i < 600 && w.minigame.phase === 'play' && reals() < 1; i++) step(w, 0);
     expect(w.minigame.mistakes).toBe(1);
-    idle(w, 2000);
+    expect(w.minigame.phase).toBe('play');
+    for (let i = 0; i < 600 && w.minigame.phase === 'play' && w.minigame.mistakes < 2; i++) step(w, 0);
+    expect(w.minigame.mistakes).toBeGreaterThanOrEqual(2);
+    expect(w.minigame.phase).toBe('play');
+    idle(w, w.minigame.maxTicks + 5);
     expect(w.minigame?.result ?? 'lose').toBe('lose');
   });
 });
@@ -137,7 +165,7 @@ describe('CODE SCAN(code)', () => {
     const order = lit.filter((x, i) => x !== null && x !== lit[i - 1]);
     expect(order).toEqual([0, 1, 2, 3, 4]);
   });
-  test('한 번 틀리면 코드를 다시 보여 주고 처음부터, 두 번 틀리면 실패', () => {
+  test('틀리면 코드를 다시 보여 주고 처음부터, 시간이 남아 있으면 여러 번 틀려도 계속 시도 가능', () => {
     const w = withKind('code');
     for (let i = 0; i < 400 && w.minigame.showing; i++) step(w, 0);
     const wrong = (b) => (b === BTN.LEFT ? BTN.RIGHT : BTN.LEFT);
@@ -148,7 +176,9 @@ describe('CODE SCAN(code)', () => {
     expect(w.minigame.showing).toBe(true);
     for (let i = 0; i < 400 && w.minigame.showing; i++) step(w, 0);
     press(w, wrong(w.minigame.seq[0]));
-    expect(w.minigame.result).toBe('lose');
+    expect(w.minigame.mistakes).toBe(2);
+    expect(w.minigame.phase).toBe('play');
+    expect(w.minigame.showing).toBe(true);
   });
 });
 
@@ -162,13 +192,15 @@ describe('LASER GRAB(dodge)', () => {
     expect([...states].sort()).toEqual([false, true]);
     expect(curtain).toBeTruthy();
   });
-  test('첫 번째로 맞으면 출발점으로 밀려나고, 두 번째에 실패', () => {
+  test('레이저에 맞으면 출발점으로 밀려나며, 시간이 남아 있으면 여러 번 맞아도 계속 시도 가능', () => {
     const w = withKind('dodge'), start = w.minigame.startX;
     for (let i = 0; i < 400 && w.minigame.mistakes === 0; i++) step(w, BTN.RIGHT);
     expect(w.minigame.mistakes).toBe(1);
     expect(w.minigame.x).toBe(start);
-    for (let i = 0; i < 400 && w.minigame.phase === 'play'; i++) step(w, BTN.RIGHT);
-    expect(w.minigame.result).toBe('lose');
+    for (let i = 0; i < 400 && w.minigame.mistakes === 1; i++) step(w, BTN.RIGHT);
+    expect(w.minigame.mistakes).toBe(2);
+    expect(w.minigame.phase).toBe('play');
+    expect(w.minigame.x).toBe(start);
   });
 });
 

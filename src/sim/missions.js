@@ -40,7 +40,7 @@ export function validateMissions(list = [], doors, fail) {
 }
 
 const targetOf = (m) => (m.type === 'seal' ? (m.doors ? m.doors.length : m.count) : m.type === 'hidden' ? 1 : m.type === 'noHit' ? m.allow : m.seconds);
-export const createMissions = (building) => (building.missions || []).map((m) => ({ ...m, state: 'pending', progress: m.type === 'time' ? STAGE_SECONDS : 0, target: targetOf(m) }));
+export const createMissions = (building) => (building.missions || []).map((m) => ({ ...m, state: 'pending', progress: m.type === 'time' ? m.seconds : 0, target: targetOf(m) }));
 
 function sealedCount(world, m) {
   if (m.doors) return m.doors.filter((t) => world.doors.some((d) => d.kind === 'blue' && d.sealed && d.floor === t.floor && d.col === t.col)).length;
@@ -56,9 +56,10 @@ export function stepMissions(world) {
     else if (m.type === 'noHit') m.progress += world.events.filter((e) => e.type === 'playerDown' || e.type === 'armorBlock').length;
     else m.progress = world.timeLeft;
     if (ACHIEVE.has(m.type) && m.progress >= m.target) { m.state = 'done'; world.events.push({ type: 'missionDone', index, mission: m.type }); }
-    const failed = (m.type === 'noHit' && m.progress > m.allow) || (m.type === 'time' && m.progress < m.seconds);
+    const failed = (m.type === 'noHit' && m.progress > m.allow) || (m.type === 'time' && m.progress <= 0);
     if (failed && world.status === 'playing') {
       m.state = 'failed'; world.status = 'lost';
+      if (m.type === 'time') world.player.state = 'dead';
       world.events.push({ type: 'missionFailed', index, mission: m.type });
     }
   });

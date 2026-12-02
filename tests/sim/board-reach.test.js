@@ -18,29 +18,49 @@ describe('엘리베이터로 빨려 들어가는 거리(자석) 절반', () => {
     expect(BOARD_REACH_PX).toBe(Math.round(HALF / 2));
   });
 
-  test('열린 차: 예전 거리(55px)에서는 아직 안 타고 문간으로 걸어 들어가며, 중심에서 BOARD_REACH 안에 들어서야 탄다', () => {
+  test('열린 차: 계속 누르고 걸어가면 멈추지 않고 통과하며, 중심에서 BOARD_REACH 안에 멈추면 탄다', () => {
     const w = world();
-    let boardedAt = null;
-    for (let i = 0; i < 60 && w.player.state !== 'ride'; i++) { const x0 = w.player.x; step(w, BTN.RIGHT); if (w.player.state === 'ride') boardedAt = x0; }
-    expect(w.player.state).toBe('ride');
-    expect(C - boardedAt).toBeLessThan(BOARD_REACH_PX + 6);          // last corridor position before the snap
-    expect(C - boardedAt).toBeGreaterThan(BOARD_REACH_PX - 6);
+    for (let i = 0; i < 60; i++) step(w, BTN.RIGHT);
+    expect(w.player.state).not.toBe('ride');
+    expect(w.player.x).toBeGreaterThan(C + HALF);
+
+    const w2 = world();
+    for (let i = 0; i < 60 && Math.abs(w2.player.x - C) >= BOARD_REACH_PX; i++) step(w2, BTN.RIGHT);
+    expect(w2.player.state).not.toBe('ride');
+    step(w2, 0);
+    expect(w2.player.state).toBe('ride');
   });
 
-  test('닫힌 차는 예전처럼 문간 앞(55px)에서 벽처럼 막는다', () => {
+  test('닫힌 채 서 있는 차는 타지 않고 걸어서 통과한다', () => {
     const w = world('closed'); w.elevators[0].parked = true;
     for (let i = 0; i < 60; i++) step(w, BTN.RIGHT);
     expect(w.player.state).not.toBe('ride');
-    expect(w.player.x).toBe(C - HALF);
+    expect(w.player.x).toBeGreaterThan(C + HALF);
   });
 
-  test('문간에 서 있는데 문이 닫히기 시작하면 복도로 한 걸음 물러난다(통로에 갇히지 않음)', () => {
-    const w = world();
-    for (let i = 0; i < 60 && C - w.player.x > BOARD_REACH_PX + 8; i++) step(w, BTN.RIGHT);
-    expect(C - w.player.x).toBeLessThan(HALF);                        // standing in the doorway
-    Object.assign(w.elevators[0], { doors: 'closed', doorT: 0, parked: true, holdT: -1 });   // shut and parked
-    step(w, 0);
-    expect(C - w.player.x).toBeGreaterThanOrEqual(HALF);
+  test('문 닫고 운행 중인 차는 플레이어의 이동을 막지 않고 지나갈 수 있다', () => {
+    const w = world('closed');
+    Object.assign(w.elevators[0], { y: 1.5, vy: 1.5, doors: 'closed', doorT: 0, call: { floor: 2 } });
+    for (let i = 0; i < 60; i++) step(w, BTN.RIGHT);
     expect(w.player.state).not.toBe('ride');
+    expect(w.player.x).toBeGreaterThan(C + HALF);
+  });
+
+  test('아머 보호막이 있는 상태에서 문 안쪽 탑승 범위에 서 있으면 바로 탑승한다', () => {
+    const w = world('open');
+    w.player.armorT = 600;
+    w.player.armorItem = true;
+    w.player.x = C - 10;
+    step(w, 0);
+    expect(w.player.state).toBe('ride');
+  });
+
+  test('경보 중 열린 엘리베이터 문간(HALF_ZONE 안)에서 ▲/▼를 누르면 거절되지 않고 탑승한다', () => {
+    const w = world('open');
+    w.alarmT = 300;
+    w.player.x = C - 40;
+    step(w, BTN.UP);
+    expect(w.player.state).toBe('ride');
+    expect(w.events.some((e) => e.type === 'callRefused')).toBe(false);
   });
 });

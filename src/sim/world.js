@@ -13,12 +13,15 @@ import { createItems, stepItems } from './items.js';
 import { createBombs, stepBombs } from './bombs.js';
 import { createMissions, stepMissions } from './missions.js';
 import { stepMinigame } from './minigame.js';
+import { createHazards, stepHazards } from './hazards.js';
+import { stepSecurity } from './cameras.js';
 import { worldDifficulty } from './difficulty.js';
 
 export function createWorld(def, seed) {
   const building = createBuilding(def);
   const rng = createRng(seed);
   const difficulty = worldDifficulty(def.difficulty);
+  const timeLimit = (building.missions || []).find((m) => m.type === 'time')?.seconds ?? STAGE_SECONDS;
   return {
     stageId: def.id,
     tick: 0,
@@ -34,6 +37,8 @@ export function createWorld(def, seed) {
     docs: createDocs(building),
     items: createItems(building),
     bombs: createBombs(building),
+    hazards: createHazards(building),
+    alarmT: 0,                                   // round 5: ticks of alarm left (cameras, lasers)
     missions: createMissions(building),
     minigame: null,
     lights: building.lights.map((l) => ({ ...l, state: 'hanging', fallT: 0 })),
@@ -46,7 +51,8 @@ export function createWorld(def, seed) {
     prevCmd: 0,
     lives: LIVES,
     score: 0,
-    timeLeft: STAGE_SECONDS,
+    timeLimit,
+    timeLeft: timeLimit,
     checkpoint: { floor: building.spawn.floor, x: building.spawn.col * COL_PX + COL_PX / 2, facing: 1 },
     events: [],
   };
@@ -61,7 +67,7 @@ export function step(world, cmd) {
   stepLights(world);
   if (world.minigame) {
     stepMinigame(world, cmd);
-    checkEscape(world);
+    checkEscape(world, cmd);
     stepScore(world);
     stepMissions(world);
     world.prevCmd = cmd;
@@ -71,13 +77,15 @@ export function step(world, cmd) {
   stepPlayer(world, cmd);
   stepItems(world);
   stepBombs(world);
+  stepSecurity(world);
+  stepHazards(world);
   stepSpawner(world);
   for (const e of world.enemies) stepEnemy(world, e);
   stepBullets(world);
   stepCrush(world);
   stepKicks(world);
   stepDeaths(world);
-  checkEscape(world);
+  checkEscape(world, cmd);
   stepScore(world);
   stepMissions(world);
   world.prevCmd = cmd;

@@ -111,7 +111,7 @@ describe('캠페인 10스테이지', () => {
   });
 
   describe.each(CAMPAIGN)('%s', (name) => {
-    const def = loadStage(name);
+    const def = loadStage(name, 'normal');
     test('id·옥상 시작·1층 탈출, createWorld가 받아들인다', () => {
       expect(def.id).toBe(name);
       expect(def.spawn.floor).toBe(def.floors - 1);
@@ -134,21 +134,22 @@ describe('캠페인 10스테이지', () => {
       const r = reachableFloors({ ...def, shafts: def.shafts.filter((s) => s.kind !== 'auto') });
       for (let f = 0; f < def.floors; f++) expect(r.has(f), `${name} floor ${f}`).toBe(true);
     });
+    test('히든문 1개, 그 층에 전등이 있고 문서 층·1층이 아니다', () => {
+      const hidden = def.doors.filter((d) => d.kind === 'hidden');
+      expect(hidden.length).toBe(1);
+      const h = hidden[0];
+      expect(def.lights.some((l) => l.floor === h.floor)).toBe(true);
+      expect(def.lights.some((l) => l.floor === h.floor && l.col === h.col)).toBe(false);
+      expect(def.doors.some((d) => d.kind === 'red' && d.floor === h.floor)).toBe(false);
+      expect(h.floor).toBeGreaterThan(0);
+    });
     if (name !== 'stage01') {
-      test('히든문 1개, 그 층에 전등이 있고 문서 층·1층이 아니다', () => {
-        const hidden = def.doors.filter((d) => d.kind === 'hidden');
-        expect(hidden.length).toBe(1);
-        const h = hidden[0];
-        expect(def.lights.some((l) => l.floor === h.floor)).toBe(true);
-        expect(def.lights.some((l) => l.floor === h.floor && l.col === h.col)).toBe(false);
-        expect(def.doors.some((d) => d.kind === 'red' && d.floor === h.floor)).toBe(false);
-        expect(h.floor).toBeGreaterThan(0);
-      });
-      test('바닥 아이템 1~2개(방탄), 문 칸과 겹치지 않는다', () => {
-        expect(def.items.length).toBeGreaterThanOrEqual(1);
-        expect(def.items.length).toBeLessThanOrEqual(2);
+      test('바닥 아이템: 방탄 1~2개 + 직원 카드 1장(5라운드), 문 칸과 겹치지 않는다', () => {
+        const armor = def.items.filter((i) => i.kind === 'armor');
+        expect(armor.length).toBeGreaterThanOrEqual(1);
+        expect(armor.length).toBeLessThanOrEqual(2);
+        expect(def.items.filter((i) => i.kind !== 'armor').map((i) => i.kind)).toEqual(['card']);
         for (const it of def.items) {
-          expect(it.kind).toBe('armor');
           expect(def.doors.some((d) => d.floor === it.floor && d.col === it.col), JSON.stringify(it)).toBe(false);
         }
       });

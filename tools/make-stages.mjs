@@ -131,12 +131,68 @@ function build(s) {
     take(f, c); bombs.push({ floor: f, col: c });
   }
   bombs.sort((a, b) => b.floor - a.floor || a.col - b.col);
+  // ---- round 5 (own rng, so everything above stays exactly as before) ----
+  const r5 = createRng(5000 + s.n);
+  const pick = (arr) => arr[r5.int(0, arr.length - 1)];
+  // security cameras: 1 (stages 2-4), 2 (5-7), 3 (8-10), on document floors. The light rests on the red
+  // door and sweeps 3 columns away from the side a shaft serving that floor comes in from.
+  const nCams = s.n <= 4 ? 1 : s.n <= 7 ? 2 : 3, cameras = [];
+  const camCands = [];
+  for (const d of reds) for (const dir of [1, -1]) {
+    const to = d.col + 3 * dir;
+    if (to < 0 || to >= COLS) continue;
+    if (!s.shafts.some((x) => servesFloor(x, d.floor) && Math.sign(x.col - d.col) === -dir)) continue;
+    camCands.push({ floor: d.floor, from: d.col, to });
+  }
+  while (cameras.length < nCams && camCands.length) {
+    const c = pick(camCands);
+    camCands.splice(camCands.indexOf(c), 1);
+    if (!cameras.some((k) => k.floor === c.floor)) cameras.push(c);
+  }
+  cameras.sort((a, b) => b.floor - a.floor);
+  // jump hazards: shock plates, patrol drones, ankle lasers (same spot rules as the bombs), first on the
+  // walk between a document's red door and a shaft serving that floor, then anywhere on floors 1..top-1
+  const hazards = [];
+  const walkCols = (f) => { const out = []; for (const d of reds.filter((r) => r.floor === f)) for (const x of s.shafts) if (servesFloor(x, f)) { for (let c = Math.min(x.col, d.col) + 1; c < Math.max(x.col, d.col); c++) if (legal(f, c)) out.push(c); } return out; };
+  const anyCols = (f) => { const out = []; for (let c = 0; c < COLS; c++) if (legal(f, c)) out.push(c); return out; };
+  const want = [['shock', 1 + (s.n >= 6 ? 1 : 0)], ['laser', 1 + (s.n >= 7 ? 1 : 0)], ['drone', (s.n >= 3 ? 1 : 0) + (s.n >= 8 ? 1 : 0)]];
+  for (const [kind, n] of want) {
+    for (let k = 0, guard = 0; k < n && guard < 300; guard++) {
+      const onWalk = guard < 100, f = onWalk ? pick(reds).floor : r5.int(1, top - 1);
+      if (hazards.some((h) => h.floor === f) || bombs.some((b) => b.floor === f)) continue;
+      if (kind === 'drone') {
+        // a 3-column patrol where there is room, else 2 columns
+        const runsOf = (len) => { const r = []; for (let c = 0; c + len - 1 < COLS; c++) if (Array.from({ length: len }, (_, i) => legal(f, c + i)).every(Boolean)) r.push(c); return r; };
+        const len = runsOf(3).length ? 3 : 2, runs = runsOf(len);
+        const ok = onWalk ? runs.filter((c) => walkCols(f).some((w) => w >= c && w < c + len)) : runs;
+        if (!ok.length) continue;
+        const c = pick(ok); for (let i = 0; i < len; i++) take(f, c + i);
+        hazards.push({ kind, floor: f, from: c, to: c + len - 1 });
+      } else {
+        const cands = onWalk ? walkCols(f) : anyCols(f);
+        if (!cands.length) continue;
+        const c = pick(cands); take(f, c); hazards.push({ kind, floor: f, col: c });
+      }
+      k += 1;
+    }
+  }
+  // the employee keycard: at an end of a corridor, behind a shock plate (hard to get)
+  const cardSpots = [];
+  for (let f = 1; f < top; f++) {
+    if (reds.some((d) => d.floor === f) || hazards.some((h) => h.floor === f)) continue;
+    for (const [c, g] of [[0, 1], [0, 2], [11, 10], [11, 9]]) if (legal(f, c) && legal(f, g)) cardSpots.push({ f, c, g });
+  }
+  const cs = pick(cardSpots);
+  take(cs.f, cs.c); take(cs.f, cs.g);
+  items.push({ floor: cs.f, col: cs.c, kind: 'card' });
+  hazards.push({ kind: 'shock', floor: cs.f, col: cs.g });
+  hazards.sort((a, b) => b.floor - a.floor || (a.col ?? a.from) - (b.col ?? b.from));
   const id = `stage${String(s.n).padStart(2, '0')}`;
   const out = { id, floors: s.floors, difficulty: s.difficulty, theme: s.theme };
   if (s.free) out.free = true;
   const sealDoor = s.spur && doors.find((d) => d.kind === 'blue' && d.floor === s.spur.seal);
   const missions = (s.missions || []).map((m) => (m.type === 'sealSpur' ? { type: 'seal', doors: [{ floor: sealDoor.floor, col: sealDoor.col }] } : m));
-  Object.assign(out, { shafts: s.shafts, doors, lights, items, bombs, missions, spawn, exit });
+  Object.assign(out, { shafts: s.shafts, doors, lights, items, bombs, hazards, cameras, missions, spawn, exit });
   return out;
 }
 
@@ -146,5 +202,5 @@ const fmt = (o) => JSON.stringify(o, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s+
 for (const s of STAGES) {
   const def = build(s);
   fs.writeFileSync(new URL(`../stages/${def.id}.json`, import.meta.url), `${fmt(def)}\n`);
-  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights, hidden on ${def.doors.find((d) => d.kind === 'hidden').floor}, items ${def.items.map((i) => `${i.floor}:${i.col}`).join(' ')}, bombs ${def.bombs.map((b) => `${b.floor}:${b.col}`).join(' ')}`);
+  console.log(`${def.id}: ${def.floors} floors, ${def.shafts.length} shafts, ${def.doors.filter((d) => d.kind === 'red').length} docs, ${def.doors.filter((d) => d.kind === 'blue').length} blue, ${def.lights.length} lights, hidden on ${def.doors.find((d) => d.kind === 'hidden').floor}, items ${def.items.map((i) => `${i.floor}:${i.col}`).join(' ')}, bombs ${def.bombs.map((b) => `${b.floor}:${b.col}`).join(' ')}, cams ${def.cameras.map((c) => `${c.floor}:${c.from}>${c.to}`).join(' ')}, hazards ${def.hazards.map((h) => `${h.kind[0]}${h.floor}:${h.col ?? `${h.from}-${h.to}`}`).join(' ')}`);
 }
