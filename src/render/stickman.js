@@ -130,7 +130,10 @@ export function drawStickman(ctx, pose, opts) {
   const s = opts.scale ?? 1;
   const enemy = opts.role === 'enemy';
   const tinted = !sil && typeof opts.tint === 'string';
-  const silOutfit = enemy ? undefined : { head: 'fedora', headColor: T.darkFloor.silhouette };
+  const headMap = { none: 'none', cap: 'cap', beanie: 'beanie', fedora: 'fedora', balaclava: 'none' };
+  const silOutfit = enemy ? undefined : (opts.loadout
+    ? { head: headMap[opts.loadout.headgear] ?? 'none', headColor: T.darkFloor.silhouette }
+    : { head: 'fedora', headColor: T.darkFloor.silhouette });
   const fig = {
     x: opts.x, y: opts.y, s, facing: f, pose: p,
     outfit: tinted ? undefined : sil ? silOutfit : (opts.outfit ?? (enemy ? enemyOutfit(T) : heroOutfit(T, opts.loadout))),
@@ -148,7 +151,9 @@ export function drawStickman(ctx, pose, opts) {
   if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = opts.ghost ? opts.tint : shade(opts.tint, -0.2); fig.rim = false; }
   if (opts.ghost) fig.shadow = false;               // a ghost casts no shadow
   drawFigure(ctx, fig);
-  if (!enemy && !sil && !tinted) drawCosmeticLayer(ctx, p, opts.x, opts.y, s, f, opts.cosmeticTier ?? 1, T.cosmetic, action, pose.phase ?? 0, opts.loadout);
+  if (!enemy && !tinted && (!sil || opts.loadout)) {
+    drawCosmeticLayer(ctx, p, opts.x, opts.y, s, f, opts.cosmeticTier ?? 1, T.cosmetic, action, pose.phase ?? 0, opts.loadout, sil ? T.darkFloor.silhouette : null, sil ? T.darkFloor.rimHero : null);
+  }
   if (GUN_ACTIONS.includes(action)) {
     ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
     drawPistol(ctx, p, opts.x, opts.y, s, f, ink);
@@ -158,7 +163,7 @@ export function drawStickman(ctx, pose, opts) {
 }
 
 // tiered hero cosmetics & custom outfit sets drawn purely as an adapter layer over the unmodified rig
-function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase = 0, loadout) {
+function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase = 0, loadout, silColor = null, silRim = null) {
   if (!C || tier < 1) return;
   ctx.save();
   ctx.translate(x, y); ctx.scale(f * s, s);
@@ -168,15 +173,29 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
   const outfit = loadout?.outfit ?? loadout?.coat ?? ['suit', 'tactical', 'tactical', 'stealth', 'cape'][Math.min(4, tier - 1)];
   const head = loadout?.headgear ?? ['fedora', 'shades', 'headset', 'goggles', 'visor'][Math.min(4, tier - 1)];
   const faceShape = loadout?.faceShape ?? 'round';
-  const baseC = resolveColor(loadout?.outfitColor ?? loadout?.coatColor, C.vest);
-  const darkC = shade(baseC, -0.28);
-  const hiC = shade(baseC, 0.28);
-  const trimC = shade(baseC, 0.48);
-  const headC = resolveColor(loadout?.headColor, C.shades);
-  const headDark = shade(headC, -0.26);
-  const headHi = shade(headC, 0.28);
-  const skinC = resolveColor(loadout?.faceColor, D.skinDefault);
-  const accent = tier >= 5 ? (tier % 2 === 1 ? C.holo : C.goggle) : C.trim;
+  const rawBase = resolveColor(loadout?.outfitColor ?? loadout?.coatColor, C.vest);
+  const baseC = silColor ?? rawBase;
+  const darkC = silColor ?? shade(rawBase, -0.28);
+  const hiC = silColor ?? shade(rawBase, 0.28);
+  const trimC = silColor ?? shade(rawBase, 0.48);
+  const rawHead = resolveColor(loadout?.headColor, C.shades);
+  const headC = silColor ?? rawHead;
+  const headDark = silColor ?? shade(rawHead, -0.26);
+  const headHi = silColor ?? shade(rawHead, 0.28);
+  const skinC = silColor ?? resolveColor(loadout?.faceColor, D.skinDefault);
+  const accent = silColor ?? (tier >= 5 ? (tier % 2 === 1 ? C.holo : C.goggle) : C.trim);
+  if (silColor && silRim) { ctx.strokeStyle = silRim; ctx.shadowColor = silRim; ctx.shadowBlur = 4; }
+  const shirtC = silColor ?? D.shirt;
+  const denimC = silColor ?? D.denim;
+  const denimDarkC = silColor ?? D.denimDark;
+  const denimStitchC = silColor ?? D.denimStitch;
+  const denimKneeC = silColor ?? D.denimKnee;
+  const denimCuffC = silColor ?? D.denimCuff;
+  const chainC = silColor ?? D.chain;
+  const eyeInkC = silColor ?? D.eyeInk;
+  const maskFillC = silColor ?? D.maskFill;
+  const maskEdgeC = silColor ?? D.maskEdge;
+  const tieC = silColor ?? C.tie;
 
   const drawLegPath = (pts, color, width) => {
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -193,9 +212,9 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     ctx.fillStyle = darkC; ctx.fillRect(sx - 15, sy + 10, 8, 54);
     ctx.fillStyle = hiC; ctx.fillRect(sx + 8, sy + 10, 6, 54);
     // crisp shirt V + tie
-    ctx.fillStyle = D.shirt;
+    ctx.fillStyle = shirtC;
     ctx.beginPath(); ctx.moveTo(sx - 6, sy + 2); ctx.lineTo(sx + 10, sy + 2); ctx.lineTo(sx + 2, sy + 28); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.tie;
+    ctx.fillStyle = tieC;
     ctx.beginPath(); ctx.moveTo(sx, sy + 6); ctx.lineTo(sx + 5, sy + 6); ctx.lineTo(sx + 5 - moveSway * 0.4, sy + 34); ctx.lineTo(sx - moveSway * 0.4, sy + 36); ctx.closePath(); ctx.fill();
     // jacket lapels & buttons
     ctx.strokeStyle = trimC; ctx.lineWidth = 2;
@@ -203,7 +222,7 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     ctx.fillStyle = trimC;
     ctx.beginPath(); ctx.arc(sx + 2, sy + 40, 2.2, 0, TAU); ctx.arc(sx + 2, sy + 52, 2.2, 0, TAU); ctx.fill();
     // pocket square
-    ctx.fillStyle = D.shirt; ctx.fillRect(sx + 7, sy + 22, 6, 3);
+    ctx.fillStyle = shirtC; ctx.fillRect(sx + 7, sy + 22, 6, 3);
     // slacks pressed crease lines
     drawLegPath([p.hip, p.kB, p.fB], darkC, 11);
     drawLegPath([p.hip, p.kF, p.fF], baseC, 12);
@@ -214,7 +233,7 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     ctx.fillStyle = darkC; ctx.fillRect(sx - 16, sy + 12, 8, 48);
     // high athletic collar + zipper
     ctx.fillStyle = hiC; rr(ctx, sx - 11, sy - 4, 22, 9, 4); ctx.fill();
-    ctx.strokeStyle = D.shirt; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = shirtC; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(sx + 3, sy + 4); ctx.lineTo(sx + 3, sy + 62); ctx.stroke();
     // side racing stripes on jacket
     ctx.fillStyle = trimC;
@@ -222,7 +241,7 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     // track pants with bold dual side stripes
     drawLegPath([p.hip, p.kB, p.fB], darkC, 13);
     drawLegPath([p.hip, p.kF, p.fF], baseC, 14);
-    drawLegPath([[hipX - 4, hipY + 2], [p.kF[0] - 4, p.kF[1]], [p.fF[0] - 4, p.fF[1] - 3]], D.shirt, 2.4);
+    drawLegPath([[hipX - 4, hipY + 2], [p.kF[0] - 4, p.kF[1]], [p.fF[0] - 4, p.fF[1] - 3]], shirtC, 2.4);
     drawLegPath([[hipX + 1, hipY + 2], [p.kF[0] + 1, p.kF[1]], [p.fF[0] + 1, p.fF[1] - 3]], trimC, 2.4);
     // ribbed waistband & cuffs
     ctx.fillStyle = darkC; rr(ctx, sx - 17, sy + 58, 34, 8, 3); ctx.fill();
@@ -232,23 +251,23 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     ctx.fillStyle = darkC; rr(ctx, sx - 15, sy + 36, 30, 18, 5); ctx.fill(); // kangaroo pocket
     ctx.strokeStyle = hiC; ctx.lineWidth = 2; ctx.strokeRect(sx - 14, sy + 37, 28, 16);
     // drawstrings
-    ctx.strokeStyle = D.shirt; ctx.lineWidth = 2;
+    ctx.strokeStyle = shirtC; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(sx - 3, sy + 6); ctx.lineTo(sx - 5, sy + 24);
     ctx.moveTo(sx + 5, sy + 6); ctx.lineTo(sx + 7, sy + 24); ctx.stroke();
     // denim textured pants
-    drawLegPath([p.hip, p.kB, p.fB], D.denimDark, 14);
-    drawLegPath([p.hip, p.kF, p.fF], D.denim, 15);
+    drawLegPath([p.hip, p.kB, p.fB], denimDarkC, 14);
+    drawLegPath([p.hip, p.kF, p.fF], denimC, 15);
     // subtle diagonal weave & knee highlight
-    ctx.strokeStyle = D.denimStitch; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = denimStitchC; ctx.lineWidth = 1.6;
     for (let i = 0; i < 4; i++) {
       const t = 0.18 + i * 0.18;
       const lx = hipX + (p.kF[0] - hipX) * t, ly = hipY + (p.kF[1] - hipY) * t;
       ctx.beginPath(); ctx.moveTo(lx - 5, ly - 2); ctx.lineTo(lx + 5, ly + 2); ctx.stroke();
     }
-    ctx.fillStyle = D.denimKnee;
+    ctx.fillStyle = denimKneeC;
     ctx.beginPath(); ctx.ellipse(p.kF[0] + 1, p.kF[1] - 2, 4, 7, 0.1, 0, TAU); ctx.fill();
     // cuffed ankle hem
-    ctx.fillStyle = D.denimCuff; ctx.fillRect(p.fF[0] - 8, p.fF[1] - 9, 16, 4);
+    ctx.fillStyle = denimCuffC; ctx.fillRect(p.fF[0] - 8, p.fF[1] - 9, 16, 4);
   } else if (outfit === 'hiphop') {
     // oversized boxy tee/hoodie
     ctx.fillStyle = baseC; rr(ctx, sx - 23, sy + 1, 46, 68, 9); ctx.fill();
@@ -256,7 +275,7 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     // chest trim stripe + chain highlight
     ctx.fillStyle = trimC; ctx.fillRect(sx - 22, sy + 22, 44, 7);
     ctx.fillStyle = hiC; ctx.fillRect(sx - 22, sy + 58, 44, 6);
-    ctx.strokeStyle = D.chain; ctx.lineWidth = 3;
+    ctx.strokeStyle = chainC; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(sx + 2, sy + 8, 10, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
     // wide baggy cargo pants
     drawLegPath([p.hip, p.kB, p.fB], darkC, 19);
@@ -298,22 +317,28 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
   // ---- FACE SHAPE layer (contour + subtle jaw/mask silhouette) ----
   if (faceShape === 'square') {
     ctx.fillStyle = skinC; rr(ctx, hx - 24, hy - 24, 48, 48, 9); ctx.fill();
-    ctx.fillStyle = shade(skinC, -0.14); ctx.fillRect(hx - 22, hy + 12, 44, 9);
-    ctx.fillStyle = D.eyeInk; ctx.beginPath(); ctx.arc(hx + 3, hy - 5, 3, 0, TAU); ctx.arc(hx + 16, hy - 5, 3, 0, TAU); ctx.fill();
-    ctx.strokeStyle = D.eyeInk; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(hx + 2, hy + 9); ctx.lineTo(hx + 16, hy + 9); ctx.stroke();
+    if (!silColor) {
+      ctx.fillStyle = shade(skinC, -0.14); ctx.fillRect(hx - 22, hy + 12, 44, 9);
+      ctx.fillStyle = eyeInkC; ctx.beginPath(); ctx.arc(hx + 3, hy - 5, 3, 0, TAU); ctx.arc(hx + 16, hy - 5, 3, 0, TAU); ctx.fill();
+      ctx.strokeStyle = eyeInkC; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(hx + 2, hy + 9); ctx.lineTo(hx + 16, hy + 9); ctx.stroke();
+    }
   } else if (faceShape === 'slim') {
     ctx.fillStyle = skinC;
     ctx.beginPath(); ctx.ellipse(hx, hy + 1, 20, 27, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = shade(skinC, -0.2); ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = D.eyeInk; ctx.beginPath(); ctx.arc(hx + 3, hy - 5, 2.8, 0, TAU); ctx.arc(hx + 13, hy - 5, 2.8, 0, TAU); ctx.fill();
-    ctx.strokeStyle = D.eyeInk; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hx + 3, hy + 9); ctx.lineTo(hx + 13, hy + 8); ctx.stroke();
+    if (!silColor) {
+      ctx.strokeStyle = shade(skinC, -0.2); ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = eyeInkC; ctx.beginPath(); ctx.arc(hx + 3, hy - 5, 2.8, 0, TAU); ctx.arc(hx + 13, hy - 5, 2.8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = eyeInkC; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(hx + 3, hy + 9); ctx.lineTo(hx + 13, hy + 8); ctx.stroke();
+    }
   } else if (faceShape === 'mask') {
     ctx.fillStyle = skinC; ctx.beginPath(); ctx.arc(hx, hy, 25, 0, TAU); ctx.fill();
-    ctx.fillStyle = D.maskFill;
-    ctx.beginPath(); ctx.moveTo(hx - 25, hy - 1); ctx.lineTo(hx + 26, hy + 2);
-    ctx.arc(hx, hy, 25, 0.08, Math.PI - 0.04); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = D.maskEdge; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - 23, hy - 1); ctx.lineTo(hx + 24, hy + 2); ctx.stroke();
-    ctx.fillStyle = D.eyeInk; ctx.beginPath(); ctx.arc(hx + 4, hy - 7, 3, 0, TAU); ctx.arc(hx + 16, hy - 7, 3, 0, TAU); ctx.fill();
+    if (!silColor) {
+      ctx.fillStyle = maskFillC;
+      ctx.beginPath(); ctx.moveTo(hx - 25, hy - 1); ctx.lineTo(hx + 26, hy + 2);
+      ctx.arc(hx, hy, 25, 0.08, Math.PI - 0.04); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = maskEdgeC; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx - 23, hy - 1); ctx.lineTo(hx + 24, hy + 2); ctx.stroke();
+      ctx.fillStyle = eyeInkC; ctx.beginPath(); ctx.arc(hx + 4, hy - 7, 3, 0, TAU); ctx.arc(hx + 16, hy - 7, 3, 0, TAU); ctx.fill();
+    }
   }
 
   // ---- HEADGEAR layer (distinct silhouettes) ----
@@ -321,24 +346,27 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
     ctx.fillStyle = headC;
     ctx.beginPath(); ctx.ellipse(hx, hy - 17, 38, 7, 0, 0, TAU); ctx.fill();
     rr(ctx, hx - 21, hy - 42, 42, 26, 8); ctx.fill();
-    ctx.fillStyle = headDark; ctx.fillRect(hx - 21, hy - 23, 42, 6);
-    ctx.fillStyle = headHi; ctx.fillRect(hx - 14, hy - 38, 12, 4);
+    if (!silColor) { ctx.fillStyle = headDark; ctx.fillRect(hx - 21, hy - 23, 42, 6); ctx.fillStyle = headHi; ctx.fillRect(hx - 14, hy - 38, 12, 4); }
   } else if (head === 'beanie') {
     ctx.fillStyle = headC;
     ctx.beginPath(); ctx.arc(hx, hy - 10, 26, Math.PI, TAU); ctx.fill();
     rr(ctx, hx - 27, hy - 17, 54, 12, 5); ctx.fill();
-    ctx.strokeStyle = headDark; ctx.lineWidth = 2;
-    for (let dx = -18; dx <= 18; dx += 9) { ctx.beginPath(); ctx.moveTo(hx + dx, hy - 16); ctx.lineTo(hx + dx, hy - 6); ctx.stroke(); }
-    ctx.fillStyle = headHi; ctx.beginPath(); ctx.arc(hx - 8, hy - 25, 5, 0, TAU); ctx.fill();
+    if (!silColor) {
+      ctx.strokeStyle = headDark; ctx.lineWidth = 2;
+      for (let dx = -18; dx <= 18; dx += 9) { ctx.beginPath(); ctx.moveTo(hx + dx, hy - 16); ctx.lineTo(hx + dx, hy - 6); ctx.stroke(); }
+      ctx.fillStyle = headHi; ctx.beginPath(); ctx.arc(hx - 8, hy - 25, 5, 0, TAU); ctx.fill();
+    }
   } else if (head === 'balaclava') {
     ctx.fillStyle = headC;
     ctx.beginPath(); ctx.arc(hx, hy, 28, 0, TAU); ctx.fill();
     rr(ctx, hx - 22, hy + 16, 44, 18, 6); ctx.fill();
-    ctx.strokeStyle = headDark; ctx.lineWidth = 2;
-    for (let dx = -16; dx <= 16; dx += 8) { ctx.beginPath(); ctx.moveTo(hx + dx, hy + 16); ctx.lineTo(hx + dx, hy + 32); ctx.stroke(); }
-    ctx.fillStyle = skinC; rr(ctx, hx - 6, hy - 13, 30, 13, 6); ctx.fill();
-    ctx.strokeStyle = headDark; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = D.eyeInk; ctx.beginPath(); ctx.arc(hx + 3, hy - 6, 3, 0, TAU); ctx.arc(hx + 15, hy - 6, 3, 0, TAU); ctx.fill();
+    if (!silColor) {
+      ctx.strokeStyle = headDark; ctx.lineWidth = 2;
+      for (let dx = -16; dx <= 16; dx += 8) { ctx.beginPath(); ctx.moveTo(hx + dx, hy + 16); ctx.lineTo(hx + dx, hy + 32); ctx.stroke(); }
+      ctx.fillStyle = skinC; rr(ctx, hx - 6, hy - 13, 30, 13, 6); ctx.fill();
+      ctx.strokeStyle = headDark; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = eyeInkC; ctx.beginPath(); ctx.arc(hx + 3, hy - 6, 3, 0, TAU); ctx.arc(hx + 15, hy - 6, 3, 0, TAU); ctx.fill();
+    }
   } else if (head === 'cap') {
     ctx.fillStyle = headC;
     ctx.beginPath(); ctx.arc(hx, hy - 10, 26, Math.PI, TAU); ctx.fill();

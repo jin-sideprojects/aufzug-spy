@@ -82,4 +82,18 @@ describe('drawStickman', () => {
     const hats = ['none', 'fedora', 'beanie', 'balaclava', 'cap'].map((headgear) => draw({ faceShape: 'round', headgear, outfit: 'suit', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#2c3444' }));
     expect(new Set(hats).size).toBe(5);
   });
+
+  test('암전 실루엣(silhouette: true)에서도 커스텀 외형(faceShape/headgear/outfit)이 반영되며 기본 색이 새지 않는다', () => {
+    const T = getTheme();
+    const drawSil = (loadout, facing = 1) => recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing }, { ...at(), role: 'hero', silhouette: true, loadout }));
+    const a = JSON.stringify(drawSil({ faceShape: 'round', headgear: 'fedora', outfit: 'suit', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#d4a234' }));
+    const b = JSON.stringify(drawSil({ faceShape: 'square', headgear: 'balaclava', outfit: 'hiphop', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#d4a234' }));
+    const c = JSON.stringify(drawSil({ faceShape: 'square', headgear: 'balaclava', outfit: 'hiphop', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#d4a234' }, -1));
+    expect(a).not.toBe(b);
+    expect(b).not.toBe(c);
+    expect(b).toContain(T.darkFloor.silhouette);
+    expect(b).not.toContain('#f4c29f');
+    expect(b).not.toContain('#6a2434');
+    expect(b).not.toContain('#d4a234');
+  });
 });
