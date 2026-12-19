@@ -3,8 +3,8 @@
 // difficulty: game difficulty (src/sim/difficulty.js LEVELS); the light theme was dropped from the menu
 export const DEFAULT_SETTINGS = { tilt: false, tiltSensitivity: 1, difficulty: 'easy', controlsSide: 'left', muted: false };
 const LEVEL_ORDER = ['easy', 'normal', 'hard'];
-export const SETTINGS_ENTRY = { x: 340, y: 1180, w: 400, h: 110 };   // "Settings" button on the title screen
-export const INTRO_ENTRY = { x: 340, y: 1315, w: 400, h: 96 };       // "Watch intro" button under it
+export const SETTINGS_ENTRY = { x: 340, y: 1060, w: 400, h: 96 };    // "Settings" button on the title screen
+export const INTRO_ENTRY = { x: 340, y: 1180, w: 400, h: 96 };       // "Watch intro" button under it
 export const SETTINGS_LAYOUT = {
   tiltToggle: { x: 140, y: 320, w: 800, h: 120 },
   sensDown: { x: 140, y: 500, w: 240, h: 120 },

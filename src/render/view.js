@@ -573,7 +573,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
     if (stageNumber(world.stageId)) line(`${t('hud.stage')} ${stageNumber(world.stageId)}`, GAME_H * 0.47, 54, T.hud.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
-    button(g, T, SETTINGS_ENTRY, t('title.settings'));
+    button(g, T, SETTINGS_ENTRY, t('title.settings'), 34);
     button(g, T, INTRO_ENTRY, t('title.intro'), 34);
     button(g, T, TITLE_CUSTOMIZE_BTN, t('custom.entry'), 34);
     return;

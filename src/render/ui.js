@@ -235,7 +235,7 @@ export function drawLeaderboard(g, T, model = {}) {
 
 // ---- agent customization screen ------------------------------------------------------------------
 export const PROMO_CUSTOMIZE_BTN = { x: 340, y: 1345, w: 400, h: 76 };
-export const TITLE_CUSTOMIZE_BTN = { x: 340, y: 1410, w: 400, h: 86 };
+export const TITLE_CUSTOMIZE_BTN = { x: 340, y: 1300, w: 400, h: 96 };
 
 const SLOTS = ['headgear', 'coat', 'accessory'];
 export const CUSTOMIZE_LAYOUT = {

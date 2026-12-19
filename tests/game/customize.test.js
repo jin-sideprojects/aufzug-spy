@@ -4,7 +4,9 @@ import mini from '../fixtures/mini.json';
 import { createWorld, step, worldHash } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
 import { defaultLoadout, normalizeLoadout, cycleLoadoutSlot } from '../../src/game/customize.js';
-import { CUSTOMIZE_LAYOUT, drawCustomize, customizeHit } from '../../src/render/ui.js';
+import { CUSTOMIZE_LAYOUT, TITLE_CUSTOMIZE_BTN, drawCustomize, customizeHit } from '../../src/render/ui.js';
+import { SETTINGS_ENTRY, INTRO_ENTRY } from '../../src/game/settingsScreen.js';
+import { GAME_H } from '../../src/render/view.js';
 import { getTheme, setTheme, DEFAULT_THEME } from '../../src/render/theme.js';
 import { t } from '../../src/i18n/index.js';
 
@@ -42,4 +44,14 @@ test('커스터마이징 로드아웃은 src/sim/step()과 worldHash 결정론�
   for (let i = 0; i < 30; i++) { step(a, BTN.RIGHT); step(b, BTN.RIGHT); }
   expect(worldHash(a)).toBe(worldHash(b));
   expect(worldHash(a)).not.toBe(h0);
+});
+
+test('타이틀 메뉴 3개 버튼(Settings / Watch intro / CUSTOMIZE)은 동일 높이·균등 간격이며 조작부 구분선(GAME_H) 위에 위치한다', () => {
+  expect(SETTINGS_ENTRY.h).toBe(INTRO_ENTRY.h);
+  expect(INTRO_ENTRY.h).toBe(TITLE_CUSTOMIZE_BTN.h);
+  const gap1 = INTRO_ENTRY.y - (SETTINGS_ENTRY.y + SETTINGS_ENTRY.h);
+  const gap2 = TITLE_CUSTOMIZE_BTN.y - (INTRO_ENTRY.y + INTRO_ENTRY.h);
+  expect(gap1).toBeGreaterThan(0);
+  expect(gap1).toBe(gap2);
+  expect(TITLE_CUSTOMIZE_BTN.y + TITLE_CUSTOMIZE_BTN.h).toBeLessThanOrEqual(GAME_H - 20);
 });
