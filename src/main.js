@@ -171,15 +171,13 @@ function startGame() {
       if (!hit) return;
       sfx.play('ui_tap');
       if (hit.type === 'back') { scenes.go(customReturn); return; }
-      if (hit.type === 'colorTab') { settings = { ...settings, customColorTab: hit.tab }; return; }
       const maxTier = Math.max(settings.cosmeticTier ?? 1, world?.cosmeticTier ?? 1);
       const cur = normalizeLoadout(settings.loadout, maxTier);
-      const tab = settings.customColorTab ?? 'coatColor';
       let next = cur;
       if (hit.type === 'slot') next = cycleLoadoutSlot(cur, hit.slot, hit.dir, maxTier);
-      else if (hit.type === 'swatch') next = { ...cur, [tab]: hit.color };
-      else if (hit.type === 'hue') { const { l } = hexToHsl(cur[tab]); next = { ...cur, [tab]: hslToHex(Math.round(hit.ratio * 360), 85, Math.max(15, Math.min(85, l || 50))) }; }
-      else if (hit.type === 'light') { const { h } = hexToHsl(cur[tab]); next = { ...cur, [tab]: hslToHex(h, 85, Math.round(15 + hit.ratio * 70)) }; }
+      else if (hit.type === 'swatch') next = { ...cur, [hit.colorKey]: hit.color };
+      else if (hit.type === 'hue') { const { l } = hexToHsl(cur[hit.colorKey]); next = { ...cur, [hit.colorKey]: hslToHex(Math.round(hit.ratio * 360), 85, Math.max(15, Math.min(85, l || 50))) }; }
+      else if (hit.type === 'light') { const { h } = hexToHsl(cur[hit.colorKey]); next = { ...cur, [hit.colorKey]: hslToHex(h, 85, Math.round(15 + hit.ratio * 70)) }; }
       settings = { ...settings, loadout: next }; save(settings);
       return;
     }

@@ -1,16 +1,17 @@
 // Pure agent cosmetic loadout state & helpers. Stored only in client settings (localStorage);
 // never enters src/sim/step() or worldHash.
-export const FACES = [
-  { id: 'smile', tier: 1, key: 'custom.face.smile' },
-  { id: 'cool', tier: 1, key: 'custom.face.cool' },
-  { id: 'wink', tier: 1, key: 'custom.face.wink' },
-  { id: 'stern', tier: 1, key: 'custom.face.stern' },
+export const FACE_SHAPES = [
+  { id: 'round', tier: 1, key: 'custom.face.round' },
+  { id: 'square', tier: 1, key: 'custom.face.square' },
+  { id: 'slim', tier: 1, key: 'custom.face.slim' },
+  { id: 'mask', tier: 1, key: 'custom.face.mask' },
 ];
 
 export const HEADGEARS = [
   { id: 'none', tier: 1, key: 'custom.head.none' },
-  { id: 'earpiece', tier: 1, key: 'custom.head.earpiece' },
   { id: 'fedora', tier: 1, key: 'custom.head.fedora' },
+  { id: 'beanie', tier: 1, key: 'custom.head.beanie' },
+  { id: 'balaclava', tier: 1, key: 'custom.head.balaclava' },
   { id: 'cap', tier: 1, key: 'custom.head.cap' },
   { id: 'shades', tier: 2, key: 'custom.head.shades' },
   { id: 'headset', tier: 3, key: 'custom.head.headset' },
@@ -18,32 +19,24 @@ export const HEADGEARS = [
   { id: 'visor', tier: 5, key: 'custom.head.visor' },
 ];
 
-export const COATS = [
-  { id: 'tie', tier: 1, key: 'custom.coat.tie' },
-  { id: 'trench', tier: 1, key: 'custom.coat.trench' },
-  { id: 'hoodie', tier: 1, key: 'custom.coat.hoodie' },
-  { id: 'vest', tier: 1, key: 'custom.coat.vest' },
-  { id: 'stealth', tier: 2, key: 'custom.coat.stealth' },
-  { id: 'pack', tier: 4, key: 'custom.coat.pack' },
-  { id: 'cape', tier: 5, key: 'custom.coat.cape' },
+export const OUTFITS = [
+  { id: 'suit', tier: 1, key: 'custom.outfit.suit' },
+  { id: 'tracksuit', tier: 1, key: 'custom.outfit.tracksuit' },
+  { id: 'casual', tier: 1, key: 'custom.outfit.casual' },
+  { id: 'hiphop', tier: 1, key: 'custom.outfit.hiphop' },
+  { id: 'tactical', tier: 2, key: 'custom.outfit.tactical' },
+  { id: 'stealth', tier: 4, key: 'custom.outfit.stealth' },
+  { id: 'cape', tier: 5, key: 'custom.outfit.cape' },
 ];
 
-export const ACCESSORIES = [
-  { id: 'none', tier: 1, key: 'custom.acc.none' },
-  { id: 'sunglasses', tier: 1, key: 'custom.acc.sunglasses' },
-  { id: 'scarf', tier: 1, key: 'custom.acc.scarf' },
-  { id: 'briefcase', tier: 1, key: 'custom.acc.briefcase' },
-  { id: 'collar', tier: 2, key: 'custom.acc.collar' },
-  { id: 'pads', tier: 3, key: 'custom.acc.pads' },
-  { id: 'thruster', tier: 4, key: 'custom.acc.thruster' },
-  { id: 'aura', tier: 5, key: 'custom.acc.aura' },
-];
-
-export const SLOT_ITEMS = { face: FACES, headgear: HEADGEARS, coat: COATS, accessory: ACCESSORIES };
-export const COLOR_SLOTS = ['coatColor', 'accentColor', 'faceColor', 'headColor', 'accColor'];
+export const SLOTS = ['faceShape', 'headgear', 'outfit'];
+export const SLOT_ITEMS = { faceShape: FACE_SHAPES, headgear: HEADGEARS, outfit: OUTFITS };
+export const COLOR_FOR_SLOT = { faceShape: 'faceColor', headgear: 'headColor', outfit: 'outfitColor' };
 
 export const CUSTOM_PALETTE = [
-  '#d4a234', // Amber Trench
+  '#e6eef8', // Frost White
+  '#f4c29f', // Warm Skin
+  '#d4a234', // Amber Gold
   '#2c3444', // Midnight Navy
   '#38424d', // Slate Charcoal
   '#6a2434', // Burgundy
@@ -51,12 +44,24 @@ export const CUSTOM_PALETTE = [
   '#563468', // Royal Plum
   '#d9534f', // Crimson Accent
   '#35c9b8', // Cyber Teal
-  '#f0b429', // Gold Trim
-  '#8c6239', // Espresso Leather
-  '#e6eef8', // Frost White
-  '#f4c29f', // Warm Skin
 ];
 export const SWATCH_COUNT = CUSTOM_PALETTE.length;
+
+// Shared detail/texture colours for custom outfits (kept out of theme.js so render tests stay unambiguous).
+export const OUTFIT_DETAIL = {
+  shirt: '#f2f5fa',
+  skinDefault: '#e6eef8',
+  denim: '#2f4d73',
+  denimLeg: '#2c4260',
+  denimDark: '#1d324d',
+  denimStitch: '#7fa2cc',
+  denimKnee: '#a5c2e6',
+  denimCuff: '#c9d8eb',
+  chain: '#f0c84b',
+  eyeInk: '#18202c',
+  maskFill: '#1c2430',
+  maskEdge: '#4a5a70',
+};
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -93,19 +98,15 @@ export function resolveColor(val, fallback) {
 
 export function defaultLoadout(tier = 1) {
   const t = Math.max(1, Math.min(5, Math.floor(tier)));
-  const headByTier = ['earpiece', 'shades', 'headset', 'goggles', 'visor'];
-  const coatByTier = ['tie', 'trench', 'vest', 'pack', 'cape'];
-  const accByTier = ['none', 'collar', 'pads', 'thruster', 'aura'];
+  const headByTier = ['fedora', 'shades', 'headset', 'goggles', 'visor'];
+  const outfitByTier = ['suit', 'tactical', 'tactical', 'stealth', 'cape'];
   return {
-    face: 'cool',
+    faceShape: 'round',
     headgear: headByTier[t - 1],
-    coat: coatByTier[t - 1],
-    accessory: accByTier[t - 1],
-    coatColor: '#d4a234',
-    accentColor: '#35c9b8',
+    outfit: outfitByTier[t - 1],
     faceColor: '#e6eef8',
-    headColor: '#8c6239',
-    accColor: '#d9534f',
+    headColor: '#38424d',
+    outfitColor: '#2c3444',
   };
 }
 
@@ -118,15 +119,12 @@ export function normalizeLoadout(raw, maxTier = 1) {
     return found ? found.id : fallback;
   };
   return {
-    face: pick(FACES, raw.face, base.face),
+    faceShape: pick(FACE_SHAPES, raw.faceShape, base.faceShape),
     headgear: pick(HEADGEARS, raw.headgear, base.headgear),
-    coat: pick(COATS, raw.coat, base.coat),
-    accessory: pick(ACCESSORIES, raw.accessory, base.accessory),
-    coatColor: resolveColor(raw.coatColor, base.coatColor),
-    accentColor: resolveColor(raw.accentColor, base.accentColor),
+    outfit: pick(OUTFITS, raw.outfit ?? raw.coat, base.outfit),
     faceColor: resolveColor(raw.faceColor, base.faceColor),
     headColor: resolveColor(raw.headColor, base.headColor),
-    accColor: resolveColor(raw.accColor, base.accColor),
+    outfitColor: resolveColor(raw.outfitColor ?? raw.coatColor, base.outfitColor),
   };
 }
 

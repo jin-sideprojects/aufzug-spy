@@ -3,7 +3,7 @@ import { recordCalls } from '../helpers/fakeCtx.js';
 import mini from '../fixtures/mini.json';
 import { createWorld, step, worldHash } from '../../src/sim/world.js';
 import { BTN } from '../../src/sim/input.js';
-import { SLOT_ITEMS, CUSTOM_PALETTE, COLOR_SLOTS, defaultLoadout, normalizeLoadout, cycleLoadoutSlot, hslToHex, hexToHsl } from '../../src/game/customize.js';
+import { SLOTS, SLOT_ITEMS, HEADGEARS, CUSTOM_PALETTE, defaultLoadout, normalizeLoadout, cycleLoadoutSlot, hslToHex, hexToHsl } from '../../src/game/customize.js';
 import { CUSTOMIZE_LAYOUT, TITLE_CUSTOMIZE_BTN, drawCustomize, customizeHit } from '../../src/render/ui.js';
 import { SETTINGS_ENTRY, INTRO_ENTRY } from '../../src/game/settingsScreen.js';
 import { GAME_H } from '../../src/render/view.js';
@@ -12,33 +12,28 @@ import { t } from '../../src/i18n/index.js';
 
 afterEach(() => setTheme(DEFAULT_THEME));
 
-test('customize: Lv.1 기본 4종(face/headgear/coat/accessory)이 즉시 사용 가능하며 잠긴 티어는 클램프된다', () => {
-  for (const slot of ['face', 'headgear', 'coat', 'accessory']) {
-    expect(SLOT_ITEMS[slot].filter((x) => x.tier === 1).length).toBe(4);
-  }
-  expect(CUSTOM_PALETTE.length).toBeGreaterThanOrEqual(12);
-  expect(COLOR_SLOTS).toEqual(['coatColor', 'accentColor', 'faceColor', 'headColor', 'accColor']);
+test('customize: 3개 슬롯(faceShape/headgear/outfit)만 유지하고 earpiece는 제거되며 balaclava·4종 세트가 Lv.1에 제공된다', () => {
+  expect(SLOTS).toEqual(['faceShape', 'headgear', 'outfit']);
+  expect(HEADGEARS.some((h) => h.id === 'earpiece')).toBe(false);
+  expect(HEADGEARS.some((h) => h.id === 'balaclava' && h.tier === 1)).toBe(true);
+  expect(SLOT_ITEMS.faceShape.map((x) => x.id)).toEqual(['round', 'square', 'slim', 'mask']);
+  expect(SLOT_ITEMS.outfit.filter((x) => x.tier === 1).map((x) => x.id)).toEqual(['suit', 'tracksuit', 'casual', 'hiphop']);
+  expect(CUSTOM_PALETTE.length).toBeGreaterThanOrEqual(10);
 
   const d1 = defaultLoadout(1);
-  expect(d1.face).toBe('cool');
-  expect(normalizeLoadout({ face: 'wink', headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: '#123456', faceColor: 10 }, 1)).toEqual({
-    face: 'wink',
-    headgear: 'earpiece',
-    coat: 'tie',
-    accessory: 'none',
-    coatColor: '#123456',
-    accentColor: d1.accentColor,
-    faceColor: CUSTOM_PALETTE[10],
+  expect(normalizeLoadout({ faceShape: 'mask', headgear: 'visor', outfit: 'cape', faceColor: '#f4c29f', outfitColor: '#123456' }, 1)).toEqual({
+    faceShape: 'mask',
+    headgear: d1.headgear,
+    outfit: d1.outfit,
+    faceColor: '#f4c29f',
     headColor: d1.headColor,
-    accColor: d1.accColor,
+    outfitColor: '#123456',
   });
 
-  const f1 = cycleLoadoutSlot(d1, 'face', 1, 1);
-  expect(f1.face).toBe('wink');
-  const h1 = cycleLoadoutSlot(d1, 'headgear', 1, 1);
-  expect(h1.headgear).toBe('fedora');
-  const h3 = cycleLoadoutSlot({ ...d1, headgear: 'cap' }, 'headgear', 1, 3);
-  expect(h3.headgear).toBe('shades');
+  const nextFace = cycleLoadoutSlot(d1, 'faceShape', 1, 1);
+  expect(nextFace.faceShape).toBe('square');
+  const nextOutfit = cycleLoadoutSlot(d1, 'outfit', 1, 1);
+  expect(nextOutfit.outfit).toBe('tracksuit');
 });
 
 test('hslToHex / hexToHsl 자유 색상 변환이 정확하다', () => {
@@ -49,22 +44,31 @@ test('hslToHex / hexToHsl 자유 색상 변환이 정확하다', () => {
   expect(Math.abs(back.l - 50)).toBeLessThanOrEqual(2);
 });
 
-test('customizeHit / drawCustomize: 4개 슬롯, 5개 색상 탭, 12개 스와치, HSL 피커, 뒤로 버튼이 9:16 화면 안에 배치된다', () => {
+test('customizeHit / drawCustomize: 탭 없이 각 슬롯 직하단 인라인 스와치·HSL 바가 겹침 없이 GAME_H 안에 배치된다', () => {
   const T = getTheme();
-  const calls = recordCalls((g) => drawCustomize(g, T, { loadout: defaultLoadout(3), colorTab: 'faceColor', drawHero: () => {} }));
+  const calls = recordCalls((g) => drawCustomize(g, T, { loadout: defaultLoadout(3), drawHero: () => {} }));
   const tx = calls.filter((c) => c.op === 'fillText').map((c) => String(c.args[0]));
   expect(tx).toContain(t('custom.title'));
-  expect(tx).toContain(t('custom.face'));
+  expect(tx).toContain(t('custom.faceShape'));
   expect(tx).toContain(t('custom.headgear'));
-  expect(tx).toContain(t('custom.tab.faceColor'));
-  expect(CUSTOMIZE_LAYOUT.swatches.length).toBeGreaterThanOrEqual(12);
+  expect(tx).toContain(t('custom.outfit'));
+  expect(CUSTOMIZE_LAYOUT.slots.length).toBe(3);
   expect(CUSTOMIZE_LAYOUT.back.y + CUSTOMIZE_LAYOUT.back.h).toBeLessThanOrEqual(GAME_H);
 
-  expect(customizeHit(CUSTOMIZE_LAYOUT.slots[0].next.x + 10, CUSTOMIZE_LAYOUT.slots[0].next.y + 10)).toEqual({ type: 'slot', slot: 'face', dir: 1 });
-  expect(customizeHit(CUSTOMIZE_LAYOUT.colorTabs[2].x + 10, CUSTOMIZE_LAYOUT.colorTabs[2].y + 10)).toEqual({ type: 'colorTab', tab: 'faceColor' });
-  expect(customizeHit(CUSTOMIZE_LAYOUT.swatches[7].x + 10, CUSTOMIZE_LAYOUT.swatches[7].y + 10)).toEqual({ type: 'swatch', color: CUSTOM_PALETTE[7] });
-  expect(customizeHit(CUSTOMIZE_LAYOUT.hueBar.x + CUSTOMIZE_LAYOUT.hueBar.w / 2, CUSTOMIZE_LAYOUT.hueBar.y + 10)).toEqual({ type: 'hue', ratio: 0.5 });
-  expect(customizeHit(CUSTOMIZE_LAYOUT.lightBar.x + CUSTOMIZE_LAYOUT.lightBar.w / 2, CUSTOMIZE_LAYOUT.lightBar.y + 10)).toEqual({ type: 'light', ratio: 0.5 });
+  // Check each slot row sits cleanly below previous row without overlapping
+  for (let i = 1; i < CUSTOMIZE_LAYOUT.slots.length; i++) {
+    const prev = CUSTOMIZE_LAYOUT.slots[i - 1];
+    const cur = CUSTOMIZE_LAYOUT.slots[i];
+    expect(cur.y).toBeGreaterThan(prev.hueBar.y + prev.hueBar.h);
+  }
+  const last = CUSTOMIZE_LAYOUT.slots[2];
+  expect(CUSTOMIZE_LAYOUT.back.y).toBeGreaterThan(last.hueBar.y + last.hueBar.h);
+
+  const r0 = CUSTOMIZE_LAYOUT.slots[0], r1 = CUSTOMIZE_LAYOUT.slots[1], r2 = CUSTOMIZE_LAYOUT.slots[2];
+  expect(customizeHit(r0.next.x + 10, r0.next.y + 10)).toEqual({ type: 'slot', slot: 'faceShape', dir: 1 });
+  expect(customizeHit(r1.swatches[3].x + 10, r1.swatches[3].y + 10)).toEqual({ type: 'swatch', colorKey: 'headColor', color: CUSTOM_PALETTE[3] });
+  expect(customizeHit(r2.hueBar.x + r2.hueBar.w / 2, r2.hueBar.y + 10)).toEqual({ type: 'hue', colorKey: 'outfitColor', ratio: 0.5 });
+  expect(customizeHit(r2.lightBar.x + r2.lightBar.w / 2, r2.lightBar.y + 10)).toEqual({ type: 'light', colorKey: 'outfitColor', ratio: 0.5 });
   expect(customizeHit(CUSTOMIZE_LAYOUT.back.x + 10, CUSTOMIZE_LAYOUT.back.y + 10)).toEqual({ type: 'back' });
 });
 

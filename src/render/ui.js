@@ -4,7 +4,7 @@
 import { t } from '../i18n/index.js';
 import { stageAccent } from './theme.js';
 import { campaign, loadStage } from '../game/stages.js';
-import { SLOT_ITEMS, CUSTOM_PALETTE, COLOR_SLOTS, hslToHex, hexToHsl, resolveColor } from '../game/customize.js';
+import { SLOTS, SLOT_ITEMS, COLOR_FOR_SLOT, CUSTOM_PALETTE, hslToHex, hexToHsl, resolveColor } from '../game/customize.js';
 
 // Shrink the font until `text` fits in maxW (never below min). Returns the size used; g.font is set.
 export function fitFont(g, T, text, maxW, size, min = 18, weight = 900) {
@@ -237,68 +237,71 @@ export function drawLeaderboard(g, T, model = {}) {
 export const PROMO_CUSTOMIZE_BTN = { x: 340, y: 1345, w: 400, h: 76 };
 export const TITLE_CUSTOMIZE_BTN = { x: 340, y: 1300, w: 400, h: 96 };
 
-const SLOTS = ['face', 'headgear', 'coat', 'accessory'];
 export const CUSTOMIZE_LAYOUT = {
   slots: SLOTS.map((slot, i) => {
-    const y = 545 + i * 88;
-    return { slot, y, prev: { x: 90, y, w: 110, h: 74 }, box: { x: 220, y, w: 640, h: 74 }, next: { x: 880, y, w: 110, h: 74 } };
+    const y = 555 + i * 240;
+    const colorKey = COLOR_FOR_SLOT[slot];
+    return {
+      slot,
+      colorKey,
+      y,
+      prev: { x: 80, y, w: 110, h: 74 },
+      box: { x: 210, y, w: 660, h: 74 },
+      next: { x: 890, y, w: 110, h: 74 },
+      swatches: CUSTOM_PALETTE.map((color, j) => ({ x: 80 + j * 82, y: y + 88, w: 72, h: 48, color, idx: j })),
+      preview: { x: 912, y: y + 88, w: 88, h: 48 },
+      hueBar: { x: 80, y: y + 148, w: 620, h: 38 },
+      lightBar: { x: 720, y: y + 148, w: 280, h: 38 },
+    };
   }),
-  colorTabs: COLOR_SLOTS.map((tab, i) => ({ tab, x: 70 + i * 190, y: 910, w: 180, h: 56 })),
-  swatches: CUSTOM_PALETTE.map((color, i) => ({ x: 120 + (i % 6) * 144, y: 990 + Math.floor(i / 6) * 76, w: 120, h: 62, color, idx: i })),
-  hueBar: { x: 120, y: 1166, w: 680, h: 48 },
-  lightBar: { x: 120, y: 1238, w: 680, h: 48 },
-  previewBox: { x: 825, y: 1166, w: 135, h: 120 },
-  back: { x: 340, y: 1330, w: 400, h: 90 },
+  back: { x: 340, y: 1310, w: 400, h: 96 },
 };
 
-export function drawCustomize(g, T, { loadout = {}, colorTab = 'coatColor', drawHero }) {
+export function drawCustomize(g, T, { loadout = {}, drawHero }) {
   const U = T.ui, L = CUSTOMIZE_LAYOUT;
-  const tab = COLOR_SLOTS.includes(colorTab) ? colorTab : 'coatColor';
-  const curHex = resolveColor(loadout[tab], CUSTOM_PALETTE[0]);
-  const hsl = hexToHsl(curHex);
   g.fillStyle = U.screen; g.fillRect(0, 0, 1080, 1920);
-  fitText(g, T, t('custom.title'), 540, 95, 960, 62, U.text);
-  g.save(); roundRect(g, 360, 155, 360, 360, 28); g.fillStyle = U.panel; g.fill();
+  fitText(g, T, t('custom.title'), 540, 88, 960, 62, U.text);
+  g.save(); roundRect(g, 340, 140, 400, 380, 28); g.fillStyle = U.panel; g.fill();
   g.strokeStyle = U.btnEdge; g.lineWidth = 4; g.stroke(); g.restore();
   drawHero?.(540, 485);
+
   for (const row of L.slots) {
+    const curHex = resolveColor(loadout[row.colorKey], CUSTOM_PALETTE[0]);
+    const hsl = hexToHsl(curHex);
     drawButton(g, T, row.prev, '◀', { size: 34 });
     drawButton(g, T, row.next, '▶', { size: 34 });
     const item = SLOT_ITEMS[row.slot].find((x) => x.id === loadout[row.slot]) ?? SLOT_ITEMS[row.slot][0];
     g.save(); roundRect(g, row.box.x, row.box.y, row.box.w, row.box.h, 18); g.fillStyle = U.panel; g.fill();
     g.strokeStyle = U.btnEdge; g.lineWidth = 3; g.stroke(); g.restore();
     fitText(g, T, t(`custom.${row.slot}`), row.box.x + row.box.w / 2, row.y + 22, row.box.w - 40, 20, U.dim, 'center', 14);
-    fitText(g, T, t(item.key), row.box.x + row.box.w / 2, row.y + 52, row.box.w - 40, 30, U.text);
-  }
-  for (const tb of L.colorTabs) {
-    drawButton(g, T, tb, t(`custom.tab.${tb.tab}`), { size: 26, on: tb.tab === tab });
-  }
-  for (const r of L.swatches) {
-    const active = curHex === r.color.toLowerCase();
-    g.save(); roundRect(g, r.x, r.y, r.w, r.h, 14); g.fillStyle = r.color; g.fill();
-    g.strokeStyle = active ? U.btnOnEdge : U.btnEdge; g.lineWidth = active ? 6 : 3; g.stroke(); g.restore();
-  }
-  // Free color picker: Hue rainbow bar + Tone/Lightness bar + Hex preview
-  const hueGrad = g.createLinearGradient(L.hueBar.x, 0, L.hueBar.x + L.hueBar.w, 0);
-  for (let i = 0; i <= 6; i++) hueGrad.addColorStop(i / 6, hslToHex(i * 60, 85, 55));
-  g.save(); roundRect(g, L.hueBar.x, L.hueBar.y, L.hueBar.w, L.hueBar.h, 14); g.fillStyle = hueGrad; g.fill();
-  g.strokeStyle = U.btnEdge; g.lineWidth = 3; g.stroke();
-  const hx = L.hueBar.x + (hsl.h / 360) * L.hueBar.w;
-  g.fillStyle = U.text; g.fillRect(hx - 4, L.hueBar.y - 4, 8, L.hueBar.h + 8); g.restore();
+    fitText(g, T, t(item.key), row.box.x + row.box.w / 2, row.y + 52, row.box.w - 40, 32, U.text);
 
-  const lightGrad = g.createLinearGradient(L.lightBar.x, 0, L.lightBar.x + L.lightBar.w, 0);
-  lightGrad.addColorStop(0, hslToHex(hsl.h, 85, 15));
-  lightGrad.addColorStop(0.5, hslToHex(hsl.h, 85, 50));
-  lightGrad.addColorStop(1, hslToHex(hsl.h, 85, 85));
-  g.save(); roundRect(g, L.lightBar.x, L.lightBar.y, L.lightBar.w, L.lightBar.h, 14); g.fillStyle = lightGrad; g.fill();
-  g.strokeStyle = U.btnEdge; g.lineWidth = 3; g.stroke();
-  const lx = L.lightBar.x + Math.max(0, Math.min(1, (hsl.l - 15) / 70)) * L.lightBar.w;
-  g.fillStyle = U.text; g.fillRect(lx - 4, L.lightBar.y - 4, 8, L.lightBar.h + 8); g.restore();
+    // Inline color swatches right under the slot selector
+    for (const r of row.swatches) {
+      const active = curHex === r.color.toLowerCase();
+      g.save(); roundRect(g, r.x, r.y, r.w, r.h, 10); g.fillStyle = r.color; g.fill();
+      g.strokeStyle = active ? U.btnOnEdge : U.btnEdge; g.lineWidth = active ? 5 : 2; g.stroke(); g.restore();
+    }
+    g.save(); roundRect(g, row.preview.x, row.preview.y, row.preview.w, row.preview.h, 10); g.fillStyle = curHex; g.fill();
+    g.strokeStyle = U.btnOnEdge; g.lineWidth = 3; g.stroke(); g.restore();
 
-  const pv = L.previewBox;
-  g.save(); roundRect(g, pv.x, pv.y, pv.w, pv.h, 16); g.fillStyle = curHex; g.fill();
-  g.strokeStyle = U.btnOnEdge; g.lineWidth = 4; g.stroke(); g.restore();
-  fitText(g, T, curHex.toUpperCase(), pv.x + pv.w / 2, pv.y + pv.h - 20, pv.w - 12, 20, U.text, 'center', 14);
+    // Inline Hue + Tone free color bars
+    const hueGrad = g.createLinearGradient(row.hueBar.x, 0, row.hueBar.x + row.hueBar.w, 0);
+    for (let i = 0; i <= 6; i++) hueGrad.addColorStop(i / 6, hslToHex(i * 60, 85, 55));
+    g.save(); roundRect(g, row.hueBar.x, row.hueBar.y, row.hueBar.w, row.hueBar.h, 12); g.fillStyle = hueGrad; g.fill();
+    g.strokeStyle = U.btnEdge; g.lineWidth = 2; g.stroke();
+    const hx = row.hueBar.x + (hsl.h / 360) * row.hueBar.w;
+    g.fillStyle = U.text; g.fillRect(hx - 4, row.hueBar.y - 3, 8, row.hueBar.h + 6); g.restore();
+
+    const lightGrad = g.createLinearGradient(row.lightBar.x, 0, row.lightBar.x + row.lightBar.w, 0);
+    lightGrad.addColorStop(0, hslToHex(hsl.h, 85, 15));
+    lightGrad.addColorStop(0.5, hslToHex(hsl.h, 85, 50));
+    lightGrad.addColorStop(1, hslToHex(hsl.h, 85, 85));
+    g.save(); roundRect(g, row.lightBar.x, row.lightBar.y, row.lightBar.w, row.lightBar.h, 12); g.fillStyle = lightGrad; g.fill();
+    g.strokeStyle = U.btnEdge; g.lineWidth = 2; g.stroke();
+    const lx = row.lightBar.x + Math.max(0, Math.min(1, (hsl.l - 15) / 70)) * row.lightBar.w;
+    g.fillStyle = U.text; g.fillRect(lx - 4, row.lightBar.y - 3, 8, row.lightBar.h + 6); g.restore();
+  }
   drawButton(g, T, L.back, t('settings.back'), { size: 38 });
 }
 
@@ -308,11 +311,10 @@ export function customizeHit(x, y) {
   for (const row of CUSTOMIZE_LAYOUT.slots) {
     if (inR(row.prev)) return { type: 'slot', slot: row.slot, dir: -1 };
     if (inR(row.next)) return { type: 'slot', slot: row.slot, dir: 1 };
+    for (const r of row.swatches) if (inR(r)) return { type: 'swatch', colorKey: row.colorKey, color: r.color };
+    if (inR(row.hueBar)) return { type: 'hue', colorKey: row.colorKey, ratio: clamp01((x - row.hueBar.x) / row.hueBar.w) };
+    if (inR(row.lightBar)) return { type: 'light', colorKey: row.colorKey, ratio: clamp01((x - row.lightBar.x) / row.lightBar.w) };
   }
-  for (const tb of CUSTOMIZE_LAYOUT.colorTabs) if (inR(tb)) return { type: 'colorTab', tab: tb.tab };
-  for (const r of CUSTOMIZE_LAYOUT.swatches) if (inR(r)) return { type: 'swatch', color: r.color };
-  if (inR(CUSTOMIZE_LAYOUT.hueBar)) return { type: 'hue', ratio: clamp01((x - CUSTOMIZE_LAYOUT.hueBar.x) / CUSTOMIZE_LAYOUT.hueBar.w) };
-  if (inR(CUSTOMIZE_LAYOUT.lightBar)) return { type: 'light', ratio: clamp01((x - CUSTOMIZE_LAYOUT.lightBar.x) / CUSTOMIZE_LAYOUT.lightBar.w) };
   if (inR(CUSTOMIZE_LAYOUT.back)) return { type: 'back' };
   return null;
 }

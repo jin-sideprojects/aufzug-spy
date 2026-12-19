@@ -73,9 +73,13 @@ describe('drawStickman', () => {
     expect(sil1).toEqual(sil4);
   });
 
-  test('loadout 옵션(슬롯·얼굴·자유 색상)을 주면 커스터마이징된 장비·표정·색으로 그려진다', () => {
-    const a = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { face: 'cool', headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: '#d4a234', accentColor: '#35c9b8' } })));
-    const b = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { face: 'wink', headgear: 'cap', coat: 'hoodie', accessory: 'briefcase', coatColor: '#2c3444', accentColor: '#d9534f', faceColor: '#f4c29f', headColor: '#563468', accColor: '#f0b429' } })));
-    expect(a).not.toBe(b);
+  test('faceShape / headgear(balaclava·beanie) / outfit 세트(suit·tracksuit·casual·hiphop)가 모두 서로 다르게 렌더링된다', () => {
+    const draw = (loadout) => JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout })));
+    const outfits = ['suit', 'tracksuit', 'casual', 'hiphop'].map((outfit) => draw({ faceShape: 'round', headgear: 'none', outfit, faceColor: '#e6eef8', headColor: '#38424d', outfitColor: '#2c3444' }));
+    expect(new Set(outfits).size).toBe(4);
+    const faces = ['round', 'square', 'slim', 'mask'].map((faceShape) => draw({ faceShape, headgear: 'none', outfit: 'suit', faceColor: '#f4c29f', headColor: '#38424d', outfitColor: '#2c3444' }));
+    expect(new Set(faces).size).toBe(4);
+    const hats = ['none', 'fedora', 'beanie', 'balaclava', 'cap'].map((headgear) => draw({ faceShape: 'round', headgear, outfit: 'suit', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#2c3444' }));
+    expect(new Set(hats).size).toBe(5);
   });
 });
