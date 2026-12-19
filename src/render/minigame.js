@@ -19,7 +19,7 @@ function arrowIcon(g, x, y, s, btn, fill) {
   g.fillStyle = fill; g.beginPath(); g.moveTo(x + pts[0] * s, y + pts[1] * s); g.lineTo(x + pts[2] * s, y + pts[3] * s); g.lineTo(x + pts[4] * s, y + pts[5] * s); g.closePath(); g.fill();
 }
 
-export function drawMinigame(g, world) {
+export function drawMinigame(g, world, opts = {}) {
   const mg = world.minigame;
   if (!mg) return;
   const T = getTheme(), M = T.mg, F = MG_FRAME;
@@ -28,7 +28,7 @@ export function drawMinigame(g, world) {
   const shake = mg.flash === 'bad' ? (mg.flashT % 2 ? 7 : -7) : 0;
   g.translate(shake, 0);
   drawFrame(g, T, mg);
-  DEVICE[mg.kind](g, T, mg);
+  DEVICE[mg.kind](g, T, mg, { cosmeticTier: opts.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: opts.loadout });
   fitText(g, T, t(`mg.${mg.kind}.hint`), CX, F.y + F.h - 62, F.w - 120, 32, M.text);
   if (mg.flash === 'bad') { g.fillStyle = M.badGlow; g.fillRect(F.x, F.y, F.w, F.h); }
   if (mg.flash === 'good') { g.save(); roundRect(g, F.x - 6, F.y - 6, F.w + 12, F.h + 12, 46); g.strokeStyle = M.goodGlow; g.lineWidth = 16; g.stroke(); g.restore(); }
@@ -146,7 +146,7 @@ const DEVICE = {
   },
 
   // laser vault: tiled floor, beams with emitters and sweep tracks, a blinking curtain, the hero (real rig), the briefcase
-  dodge(g, T, mg) {
+  dodge(g, T, mg, look = {}) {
     const M = T.mg, rx = 100, ry = 330, rw = 880, floorY = 1010, toX = (nx) => CX + nx * 400;
     g.fillStyle = M.wall; g.fillRect(rx, ry, rw, floorY - ry);
     for (let x = rx + 40; x + 90 <= rx + rw - 20; x += 160) { g.fillStyle = M.bezelLo; g.fillRect(x, ry + 30, 90, 140); }
@@ -180,7 +180,7 @@ const DEVICE = {
     g.fillStyle = M.caseDark; g.fillRect(gx - 44, floorY - 110, 88, 6);
     const action = mg.jumpT > 0 ? 'jump' : mg.duck ? 'duck' : mg.step % 2 === 1 || mg.step > 0 ? 'walk' : 'idle';
     const phase = mg.jumpT > 0 ? mg.jumpT / DODGE_JUMP_TICKS : (mg.step % 30) / 30;
-    drawStickman(g, { action, phase, facing: mg.facing }, { x: toX(mg.x), y: floorY - jumpPxOf(mg.jumpT) * 1.2, scale: 0.8, role: 'hero' });
+    drawStickman(g, { action, phase, facing: mg.facing }, { x: toX(mg.x), y: floorY - jumpPxOf(mg.jumpT) * 1.2, scale: 0.8, role: 'hero', cosmeticTier: look.cosmeticTier ?? 1, loadout: look.loadout });
   },
 
   // lock cylinder cut-away: chambers, key pins + driver pins + springs, glowing shear line, wrench and pick

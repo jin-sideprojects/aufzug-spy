@@ -531,7 +531,7 @@ export function drawWorld(g, world, cam, opts = {}) {
     g.fillText(t('hud.alarm'), W * 0.28, 80);
   }
   drawMissionChips(g, T, world);
-  drawMinigame(g, world);
+  drawMinigame(g, world, { loadout: opts.loadout, cosmeticTier: world.cosmeticTier ?? 1 });
   g.restore();
 }
 

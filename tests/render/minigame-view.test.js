@@ -106,3 +106,12 @@ test('실수 순간에는 빨간 번쩍임, 맞으면 초록 테두리', () => {
   Object.assign(w.minigame, { flash: 'good', flashT: 10 });
   expect(styles(draw(w))).toContain(T.mg.goodGlow);
 });
+
+test('LASER GRAB 미니게임은 현재 커스터마이징 외형(loadout)과 이동/좌우반전 상태를 그대로 렌더링한다', () => {
+  const w = game('dodge');
+  const a = JSON.stringify(recordCalls((g) => drawMinigame(g, w, { loadout: { faceShape: 'round', headgear: 'fedora', outfit: 'suit', faceColor: '#e6eef8', headColor: '#38424d', outfitColor: '#2c3444' } })));
+  const b = JSON.stringify(recordCalls((g) => drawMinigame(g, w, { loadout: { faceShape: 'square', headgear: 'balaclava', outfit: 'hiphop', faceColor: '#f4c29f', headColor: '#6a2434', outfitColor: '#d4a234' } })));
+  expect(a).not.toBe(b);
+  expect(b).toContain('#d4a234');
+  expect(b).toContain('#6a2434');
+});
