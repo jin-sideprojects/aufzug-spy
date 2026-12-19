@@ -11,6 +11,7 @@ import { E, setStyle, rr, shade } from '../../vendor/growkaz/core.js';
 import { STYLES } from '../../vendor/growkaz/styles.js';
 import { POSES, walkPose, blendPose, drawFigure, bigFace } from '../../vendor/growkaz/rig2d.js';
 import { getTheme } from './theme.js';
+import { resolveColor } from '../game/customize.js';
 
 export const ACTIONS = ['idle', 'walk', 'run', 'jump', 'duck', 'shoot', 'ride'];
 export const GHOST_ALPHA = 0.45;
@@ -19,10 +20,19 @@ export const COSMETIC_TIERS = 5;
 export const EXTRA_ACTIONS = ['shootLow', 'fall', 'salute', 'victory', 'inspect'];
 const GUN_ACTIONS = ['shoot', 'shootLow'];
 
-// the hero: trench coat + fedora; colours per theme (and optional loadout coatColor)
+// the hero: trench coat + fedora; colours per theme (and optional loadout overrides)
 export const heroOutfit = (T = getTheme(), loadout) => {
-  const coatC = loadout && Number.isInteger(loadout.coatColor) ? (T.cosmetic?.coatSwatches?.[loadout.coatColor] ?? T.figure.outfit.color) : T.figure.outfit.color;
-  return { top: 'trench', head: 'fedora', ...T.figure.outfit, color: coatC };
+  const coatC = resolveColor(loadout?.coatColor, T.figure.outfit.color);
+  const headC = resolveColor(loadout?.headColor, T.figure.outfit.headColor);
+  const topMap = { hoodie: 'hoodie', tie: 'suit', stealth: 'suit', vest: 'suit' };
+  const headMap = { none: 'none', cap: 'cap', fedora: 'fedora' };
+  return {
+    ...T.figure.outfit,
+    top: topMap[loadout?.coat] ?? 'trench',
+    head: headMap[loadout?.headgear] ?? 'fedora',
+    color: coatC,
+    headColor: headC,
+  };
 };
 // enemies: black suit, tie, sunglasses
 export const enemyOutfit = (T = getTheme()) => ({ top: 'suit', color: T.enemy.suit, color2: T.enemy.tie, legs: T.enemy.suit, face: 'sunglasses' });
@@ -118,14 +128,20 @@ export function drawStickman(ctx, pose, opts) {
   const enemy = opts.role === 'enemy';
   const tinted = !sil && typeof opts.tint === 'string';
   const silOutfit = enemy ? undefined : { head: 'fedora', headColor: T.darkFloor.silhouette };
+  const FACE_EXPR = { smile: 'smile', cool: 'neutral', wink: 'smirk', stern: 'determined' };
   const fig = {
     x: opts.x, y: opts.y, s, facing: f, pose: p,
     outfit: tinted ? undefined : sil ? silOutfit : (opts.outfit ?? (enemy ? enemyOutfit(T) : heroOutfit(T, opts.loadout))),
-    expr: opts.expr ?? (GUN_ACTIONS.includes(action) || enemy ? 'determined' : 'neutral'),
+    expr: opts.expr ?? (!enemy && opts.loadout?.face ? (FACE_EXPR[opts.loadout.face] ?? 'neutral') : (GUN_ACTIONS.includes(action) || enemy ? 'determined' : 'neutral')),
     alpha: opts.alpha,
     rim: { color: T.figure.rim },
   };
   let ink = E.style.ink;
+  if (!enemy && !sil && !tinted && opts.loadout?.faceColor) {
+    ink = resolveColor(opts.loadout.faceColor, ink);
+    fig.ink = ink;
+    fig.inkFar = shade(ink, -0.2);
+  }
   if (sil) { fig.rim = { color: enemy ? T.darkFloor.rimEnemy : T.darkFloor.rimHero, w: 2.5 }; fig.shadow = false; }
   if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = opts.ghost ? opts.tint : shade(opts.tint, -0.2); fig.rim = false; }
   if (opts.ghost) fig.shadow = false;               // a ghost casts no shadow
@@ -146,71 +162,103 @@ function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C, action = 'idle', phase =
   ctx.translate(x, y); ctx.scale(f * s, s);
   const hx = p.head[0], hy = p.head[1], sx = p.sh[0], sy = p.sh[1];
   const moveSway = (action === 'walk' || action === 'run' ? 6 : action === 'jump' ? 9 : 1.5) * Math.sin(phase * TAU);
-  const accent = loadout && Number.isInteger(loadout.accentColor)
-    ? (C.accentSwatches?.[loadout.accentColor] ?? C.trim)
-    : (tier >= 5 ? (tier % 2 === 1 ? C.holo : C.goggle) : C.trim);
+  const accent = resolveColor(loadout?.accentColor, tier >= 5 ? (tier % 2 === 1 ? C.holo : C.goggle) : C.trim);
+  const coatC = resolveColor(loadout?.coatColor, C.vest);
+  const headC = resolveColor(loadout?.headColor, C.shades);
+  const accC = resolveColor(loadout?.accColor, accent);
   const head = loadout?.headgear ?? ['earpiece', 'shades', 'headset', 'goggles', 'visor'][Math.min(4, tier - 1)];
   const coat = loadout?.coat ?? ['tie', 'trench', 'vest', 'pack', 'cape'][Math.min(4, tier - 1)];
   const acc = loadout?.accessory ?? ['none', 'collar', 'pads', 'thruster', 'aura'][Math.min(4, tier - 1)];
 
   // ---- coat / armor layer ----
   if (coat === 'tie') {
-    ctx.fillStyle = C.tie;
+    ctx.fillStyle = loadout?.accColor ? accC : C.tie;
     ctx.beginPath(); ctx.moveTo(sx - 2, sy + 6); ctx.lineTo(sx + 4, sy + 6);
     ctx.lineTo(sx + 5 - moveSway * 0.7, sy + 34); ctx.lineTo(sx - 1 - moveSway * 0.7, sy + 36); ctx.closePath(); ctx.fill();
   } else if (coat === 'trench') {
     const flare = action === 'run' || action === 'jump' ? 14 : action === 'walk' ? 9 : 4;
-    ctx.fillStyle = C.vest;
+    ctx.fillStyle = loadout?.coatColor ? coatC : C.vest;
     ctx.beginPath(); ctx.moveTo(sx - 12, sy + 28); ctx.lineTo(sx - 24 - flare - moveSway * 0.5, sy + 72);
     ctx.lineTo(sx + 2, sy + 68); ctx.lineTo(sx + 10, sy + 28); ctx.closePath(); ctx.fill();
+  } else if (coat === 'hoodie') {
+    ctx.fillStyle = accent;
+    rr(ctx, sx - 11, sy + 30, 22, 14, 4); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(sx - 4, sy + 6); ctx.lineTo(sx - 5, sy + 22);
+    ctx.moveTo(sx + 4, sy + 6); ctx.lineTo(sx + 5, sy + 22); ctx.stroke();
   } else if (coat === 'vest') {
-    ctx.fillStyle = C.vest;
+    ctx.fillStyle = loadout?.coatColor ? coatC : C.vest;
     ctx.beginPath(); ctx.moveTo(sx - 15, sy + 2); ctx.lineTo(sx + 15, sy + 2);
     ctx.lineTo(sx + 13, sy + 42); ctx.lineTo(sx - 13, sy + 42); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+  } else if (coat === 'stealth') {
+    ctx.fillStyle = loadout?.coatColor ? coatC : C.vest;
+    rr(ctx, sx - 14, sy + 4, 28, 40, 5); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(sx - 12, sy + 6); ctx.lineTo(sx + 12, sy + 40); ctx.stroke();
   } else if (coat === 'pack') {
-    ctx.fillStyle = C.vest; rr(ctx, sx - 25, sy + 6, 14, 34, 4); ctx.fill();
+    ctx.fillStyle = loadout?.coatColor ? coatC : C.vest; rr(ctx, sx - 25, sy + 6, 14, 34, 4); ctx.fill();
   } else if (coat === 'cape') {
     const capeSway = (action === 'run' || action === 'jump' ? 18 : 10) + moveSway;
-    ctx.fillStyle = C.vest;
+    ctx.fillStyle = loadout?.coatColor ? coatC : C.vest;
     ctx.beginPath(); ctx.moveTo(sx - 10, sy + 4); ctx.lineTo(sx - 34 - capeSway, sy + 78);
     ctx.lineTo(sx - 8 - capeSway * 0.4, sy + 82); ctx.lineTo(sx + 8, sy + 12); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
   }
 
   // ---- accessory layer ----
-  if (acc === 'collar') {
-    ctx.strokeStyle = accent; ctx.lineWidth = 3;
+  if (acc === 'sunglasses') {
+    ctx.fillStyle = loadout?.accColor ? accC : C.shades; rr(ctx, hx + 1, hy - 11, 25, 9, 2); ctx.fill();
+    ctx.fillStyle = accent; ctx.fillRect(hx + 4, hy - 8, 19, 2.5);
+  } else if (acc === 'scarf') {
+    ctx.fillStyle = accC;
+    rr(ctx, sx - 13, sy - 3, 26, 11, 4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sx - 6, sy + 6); ctx.lineTo(sx - 20 - moveSway * 0.8, sy + 32);
+    ctx.lineTo(sx - 10 - moveSway * 0.8, sy + 35); ctx.lineTo(sx + 2, sy + 8); ctx.closePath(); ctx.fill();
+  } else if (acc === 'briefcase') {
+    const bx = p.hB[0], by = p.hB[1];
+    ctx.fillStyle = accC; rr(ctx, bx - 12, by + 2, 26, 18, 3); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(bx - 5, by + 2); ctx.lineTo(bx - 5, by - 3); ctx.lineTo(bx + 5, by - 3); ctx.lineTo(bx + 5, by + 2); ctx.stroke();
+  } else if (acc === 'collar') {
+    ctx.strokeStyle = accC; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(sx - 10, sy + 4); ctx.lineTo(sx, sy + 16); ctx.lineTo(sx + 10, sy + 4); ctx.stroke();
   } else if (acc === 'pads') {
-    ctx.fillStyle = C.vest; rr(ctx, sx - 19, sy - 3, 13, 11, 3); ctx.fill(); rr(ctx, sx + 6, sy - 3, 13, 11, 3); ctx.fill();
+    ctx.fillStyle = loadout?.accColor ? accC : C.vest; rr(ctx, sx - 19, sy - 3, 13, 11, 3); ctx.fill(); rr(ctx, sx + 6, sy - 3, 13, 11, 3); ctx.fill();
   } else if (acc === 'thruster') {
-    ctx.fillStyle = accent;
+    ctx.fillStyle = accC;
     ctx.beginPath(); ctx.moveTo(sx - 23, sy + 40); ctx.lineTo(sx - 13, sy + 40);
     ctx.lineTo(sx - 19 - moveSway * 0.4, sy + 58 + (action === 'jump' ? 12 : 0)); ctx.closePath(); ctx.fill();
   } else if (acc === 'aura') {
-    ctx.strokeStyle = accent; ctx.lineWidth = 3;
+    ctx.strokeStyle = accC; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(sx, sy + 30, 34, 62, 0, 0, TAU); ctx.stroke();
-    ctx.fillStyle = accent; rr(ctx, sx - 15, sy - 3, 30, 10, 4); ctx.fill();
+    ctx.fillStyle = accC; rr(ctx, sx - 15, sy - 3, 30, 10, 4); ctx.fill();
     ctx.fillRect(sx - 16, sy + 4, 9, 28);
+  }
+
+  // ---- wink detail for 'wink' face ----
+  if (loadout?.face === 'wink') {
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(hx + 16, hy - 3, 4.5, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
   }
 
   // ---- headgear layer ----
   if (head === 'earpiece') {
-    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(hx - 11, hy + 2, 3.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = loadout?.headColor ? headC : accent; ctx.beginPath(); ctx.arc(hx - 11, hy + 2, 3.5, 0, TAU); ctx.fill();
   } else if (head === 'shades') {
-    ctx.fillStyle = C.shades; rr(ctx, hx + 1, hy - 11, 25, 9, 2); ctx.fill();
+    ctx.fillStyle = loadout?.headColor ? headC : C.shades; rr(ctx, hx + 1, hy - 11, 25, 9, 2); ctx.fill();
     ctx.fillStyle = accent; ctx.fillRect(hx + 4, hy - 8, 19, 2.5);
   } else if (head === 'headset') {
-    ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx - 11, hy, 6, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = loadout?.headColor ? headC : accent; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx - 11, hy, 6, 0, TAU); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(hx - 12, hy - 4); ctx.lineTo(hx - 16, hy - 22); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(hx - 10, hy + 4); ctx.lineTo(hx + 8, hy + 10); ctx.stroke();
   } else if (head === 'goggles') {
-    ctx.fillStyle = C.shades; rr(ctx, hx + 1, hy - 12, 26, 10, 3); ctx.fill();
+    ctx.fillStyle = loadout?.headColor ? headC : C.shades; rr(ctx, hx + 1, hy - 12, 26, 10, 3); ctx.fill();
     ctx.fillStyle = accent;
     ctx.beginPath(); ctx.arc(hx + 8, hy - 7, 4.5, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(hx + 20, hy - 7, 4.5, 0, TAU); ctx.fill();
   } else if (head === 'visor') {
-    ctx.fillStyle = accent; rr(ctx, hx + 2, hy - 11, 23, 7, 2); ctx.fill();
+    ctx.fillStyle = loadout?.headColor ? headC : accent; rr(ctx, hx + 2, hy - 11, 23, 7, 2); ctx.fill();
   }
   ctx.restore();
 }

@@ -73,9 +73,9 @@ describe('drawStickman', () => {
     expect(sil1).toEqual(sil4);
   });
 
-  test('loadout 옵션(슬롯·색상 스와치)을 주면 커스터마이징된 장비·색으로 그려진다', () => {
-    const a = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: 0, accentColor: 0 } })));
-    const b = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: 2, accentColor: 3 } })));
+  test('loadout 옵션(슬롯·얼굴·자유 색상)을 주면 커스터마이징된 장비·표정·색으로 그려진다', () => {
+    const a = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { face: 'cool', headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: '#d4a234', accentColor: '#35c9b8' } })));
+    const b = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { face: 'wink', headgear: 'cap', coat: 'hoodie', accessory: 'briefcase', coatColor: '#2c3444', accentColor: '#d9534f', faceColor: '#f4c29f', headColor: '#563468', accColor: '#f0b429' } })));
     expect(a).not.toBe(b);
   });
 });

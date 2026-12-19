@@ -581,7 +581,8 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   if (scene === 'customize') {
     drawCustomize(g, T, {
       loadout: settings.loadout ?? {},
-      drawHero: (hx, hy) => drawStickman(g, { action: 'idle', phase: (ms % 1200) / 1200, facing: 1 }, { x: hx, y: hy, scale: 1.25, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: settings.loadout }),
+      colorTab: settings.customColorTab ?? 'coatColor',
+      drawHero: (hx, hy) => drawStickman(g, { action: 'idle', phase: (ms % 1200) / 1200, facing: 1 }, { x: hx, y: hy, scale: 1.15, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: settings.loadout }),
     });
     return;
   }
