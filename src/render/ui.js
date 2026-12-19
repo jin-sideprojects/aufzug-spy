@@ -4,6 +4,7 @@
 import { t } from '../i18n/index.js';
 import { stageAccent } from './theme.js';
 import { campaign, loadStage } from '../game/stages.js';
+import { SLOT_ITEMS } from '../game/customize.js';
 
 // Shrink the font until `text` fits in maxW (never below min). Returns the size used; g.font is set.
 export function fitFont(g, T, text, maxW, size, min = 18, weight = 900) {
@@ -230,4 +231,60 @@ export function drawLeaderboard(g, T, model = {}) {
     if (r.me) fitText(g, T, t('board.you'), c.x + 140 + L.nameW + 20, y, 110, 30, U.btnOnEdge, 'left');
     fitText(g, T, fmt(r.time), c.x + c.w - 50, y, 160, 38, U.text, 'right');
   });
+}
+
+// ---- agent customization screen ------------------------------------------------------------------
+export const PROMO_CUSTOMIZE_BTN = { x: 340, y: 1345, w: 400, h: 76 };
+export const TITLE_CUSTOMIZE_BTN = { x: 340, y: 1410, w: 400, h: 86 };
+
+const SLOTS = ['headgear', 'coat', 'accessory'];
+export const CUSTOMIZE_LAYOUT = {
+  slots: SLOTS.map((slot, i) => {
+    const y = 700 + i * 130;
+    return { slot, y, prev: { x: 100, y, w: 120, h: 90 }, box: { x: 240, y, w: 600, h: 90 }, next: { x: 860, y, w: 120, h: 90 } };
+  }),
+  coatSwatches: Array.from({ length: 4 }, (_, i) => ({ x: 320 + i * 120, y: 1130, w: 86, h: 76, idx: i })),
+  accentSwatches: Array.from({ length: 4 }, (_, i) => ({ x: 320 + i * 120, y: 1260, w: 86, h: 76, idx: i })),
+  back: { x: 340, y: 1410, w: 400, h: 100 },
+};
+
+export function drawCustomize(g, T, { loadout, drawHero }) {
+  const U = T.ui, L = CUSTOMIZE_LAYOUT;
+  g.fillStyle = U.screen; g.fillRect(0, 0, 1080, 1920);
+  fitText(g, T, t('custom.title'), 540, 120, 960, 68, U.text);
+  g.save(); roundRect(g, 330, 210, 420, 430, 28); g.fillStyle = U.panel; g.fill();
+  g.strokeStyle = U.btnEdge; g.lineWidth = 4; g.stroke(); g.restore();
+  drawHero?.(540, 580);
+  for (const row of L.slots) {
+    drawButton(g, T, row.prev, '◀', { size: 36 });
+    drawButton(g, T, row.next, '▶', { size: 36 });
+    const item = SLOT_ITEMS[row.slot].find((x) => x.id === loadout[row.slot]) ?? SLOT_ITEMS[row.slot][0];
+    g.save(); roundRect(g, row.box.x, row.box.y, row.box.w, row.box.h, 20); g.fillStyle = U.panel; g.fill();
+    g.strokeStyle = U.btnEdge; g.lineWidth = 3; g.stroke(); g.restore();
+    fitText(g, T, t(`custom.${row.slot}`), row.box.x + row.box.w / 2, row.y + 26, row.box.w - 40, 24, U.dim);
+    fitText(g, T, t(item.key), row.box.x + row.box.w / 2, row.y + 62, row.box.w - 40, 34, U.text);
+  }
+  fitText(g, T, t('custom.coatColor'), 190, 1168, 220, 28, U.dim);
+  fitText(g, T, t('custom.accentColor'), 190, 1298, 220, 28, U.dim);
+  L.coatSwatches.forEach((r) => {
+    g.save(); roundRect(g, r.x, r.y, r.w, r.h, 16); g.fillStyle = T.cosmetic.coatSwatches[r.idx]; g.fill();
+    g.strokeStyle = loadout.coatColor === r.idx ? U.btnOnEdge : U.btnEdge; g.lineWidth = loadout.coatColor === r.idx ? 6 : 3; g.stroke(); g.restore();
+  });
+  L.accentSwatches.forEach((r) => {
+    g.save(); roundRect(g, r.x, r.y, r.w, r.h, 16); g.fillStyle = T.cosmetic.accentSwatches[r.idx]; g.fill();
+    g.strokeStyle = loadout.accentColor === r.idx ? U.btnOnEdge : U.btnEdge; g.lineWidth = loadout.accentColor === r.idx ? 6 : 3; g.stroke(); g.restore();
+  });
+  drawButton(g, T, L.back, t('settings.back'), { size: 40 });
+}
+
+export function customizeHit(x, y) {
+  const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  for (const row of CUSTOMIZE_LAYOUT.slots) {
+    if (inR(row.prev)) return { type: 'slot', slot: row.slot, dir: -1 };
+    if (inR(row.next)) return { type: 'slot', slot: row.slot, dir: 1 };
+  }
+  for (const r of CUSTOMIZE_LAYOUT.coatSwatches) if (inR(r)) return { type: 'coatColor', idx: r.idx };
+  for (const r of CUSTOMIZE_LAYOUT.accentSwatches) if (inR(r)) return { type: 'accentColor', idx: r.idx };
+  if (inR(CUSTOMIZE_LAYOUT.back)) return { type: 'back' };
+  return null;
 }

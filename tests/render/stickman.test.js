@@ -72,4 +72,10 @@ describe('drawStickman', () => {
     const sil4 = recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', silhouette: true, cosmeticTier: 4 }));
     expect(sil1).toEqual(sil4);
   });
+
+  test('loadout 옵션(슬롯·색상 스와치)을 주면 커스터마이징된 장비·색으로 그려진다', () => {
+    const a = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: 0, accentColor: 0 } })));
+    const b = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', loadout: { headgear: 'visor', coat: 'cape', accessory: 'aura', coatColor: 2, accentColor: 3 } })));
+    expect(a).not.toBe(b);
+  });
 });

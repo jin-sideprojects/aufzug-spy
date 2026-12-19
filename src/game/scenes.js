@@ -3,7 +3,16 @@
 // Result screens ignore "advance" for MENU_LOCK_MS so a tap or key held at the moment of
 // escape/death cannot skip the score.
 // intro: the opening cutscene (first run, or "Watch intro" on the title) → title, or → play (TAP TO START)
-const NEXT = { title: ['play', 'settings', 'intro'], intro: ['title', 'play'], settings: ['title'], play: ['title'], clear: ['title', 'play', 'promotion'], promotion: ['play', 'title'], fail: ['title'] };
+const NEXT = {
+  title: ['play', 'settings', 'intro', 'customize'],
+  intro: ['title', 'play'],
+  settings: ['title', 'customize'],
+  play: ['title'],
+  clear: ['title', 'play', 'promotion'],
+  promotion: ['play', 'title', 'customize'],
+  customize: ['title', 'promotion', 'settings'],
+  fail: ['title'],
+};
 export const MENU_LOCK_MS = 600;
 export const PROMOTION_LOCK_MS = 400;
 export const PROMOTION_DURATION_MS = 3200;

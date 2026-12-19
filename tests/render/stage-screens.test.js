@@ -28,8 +28,9 @@ test('클리어: 다음 스테이지가 있으면 다음 스테이지 안내, 20
   expect(screen('stage19', 'fail')).toContain(t('result.again'));    // failing never skips ahead
 });
 
-test('승급(promotion) 씬: 3단계 타임라인(장비·포즈·배지 스탬프)과 계급/보너스/스킵 안내가 표시된다', () => {
-  const tx = texts(recordCalls((g) => drawScene(g, 'promotion', createWorld(loadStage('stage10'), 1), { nextRank: 2 }, 2500)));
+test('승급(promotion) 씬: 3단계 타임라인(장비·포즈·배지 스탬프)과 반투명 백드롭·커스터마이징 버튼이 표시된다', () => {
+  const calls = recordCalls((g) => drawScene(g, 'promotion', createWorld(loadStage('stage10'), 1), { nextRank: 2 }, 2500));
+  const tx = texts(calls);
   expect(tx).toContain(t('promo.title'));
   expect(tx).toContain('LV.1 → LV.2');
   expect(tx).toContain(`${t('promo.agent')}2`);
@@ -37,4 +38,5 @@ test('승급(promotion) 씬: 3단계 타임라인(장비·포즈·배지 스탬�
   expect(tx).toContain(t('promo.bonus'));
   expect(tx).toContain(`${t('promo.next')} 11`);
   expect(tx).toContain(t('promo.skip'));
+  expect(tx).toContain(t('custom.entry'));
 });

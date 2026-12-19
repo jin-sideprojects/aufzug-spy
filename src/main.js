@@ -4,6 +4,7 @@
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
 import { loadStage, nextStage } from './game/stages.js';
 import { parseDevQuery } from './game/devQuery.js';
+import { normalizeLoadout, cycleLoadoutSlot } from './game/customize.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
 import { createScenes, shouldPromote, PROMOTION_DURATION_MS } from './game/scenes.js';
@@ -27,6 +28,7 @@ import { loadSettings, saveSettings } from './game/settings.js';
 import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
 import { DEFAULT_SETTINGS, settingsHit, inEntry, inIntroEntry, applySettingsAction } from './game/settingsScreen.js';
+import { PROMO_CUSTOMIZE_BTN, TITLE_CUSTOMIZE_BTN, customizeHit } from './render/ui.js';
 import { createIntro, shouldAutoIntro, markIntroSeen } from './game/intro.js';
 import { drawIntro } from './render/intro.js';
 
@@ -155,12 +157,32 @@ function startGame() {
     else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) { sfx.play('ui_tap'); advance(); }
   });
 
+  let customReturn = 'title';
+  const openCustomize = (from) => {
+    customReturn = from;
+    const maxTier = Math.max(settings.cosmeticTier ?? 1, world?.cosmeticTier ?? 1);
+    settings = { ...settings, loadout: normalizeLoadout(settings.loadout, maxTier) };
+    scenes.go('customize');
+  };
   const menuTap = (x, y) => {
     sfx.unlock();
+    if (scenes.current === 'customize') {
+      const hit = customizeHit(x, y);
+      if (!hit) return;
+      sfx.play('ui_tap');
+      if (hit.type === 'back') { scenes.go(customReturn); return; }
+      const maxTier = Math.max(settings.cosmeticTier ?? 1, world?.cosmeticTier ?? 1);
+      const cur = normalizeLoadout(settings.loadout, maxTier);
+      const next = hit.type === 'slot' ? cycleLoadoutSlot(cur, hit.slot, hit.dir, maxTier) : { ...cur, [hit.type]: hit.idx };
+      settings = { ...settings, loadout: next }; save(settings);
+      return;
+    }
     if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) { sfx.play('ui_tap'); settingsAction(a); } return; }
     if (scenes.current === 'intro') { tapIntro(); return; }
     if (scenes.current === 'title' && inEntry(x, y)) { sfx.play('ui_tap'); scenes.go('settings'); return; }
     if (scenes.current === 'title' && inIntroEntry(x, y)) { sfx.play('ui_tap'); startIntro(); return; }
+    if (scenes.current === 'title' && x >= TITLE_CUSTOMIZE_BTN.x && x <= TITLE_CUSTOMIZE_BTN.x + TITLE_CUSTOMIZE_BTN.w && y >= TITLE_CUSTOMIZE_BTN.y && y <= TITLE_CUSTOMIZE_BTN.y + TITLE_CUSTOMIZE_BTN.h) { sfx.play('ui_tap'); openCustomize('title'); return; }
+    if (scenes.current === 'promotion' && x >= PROMO_CUSTOMIZE_BTN.x && x <= PROMO_CUSTOMIZE_BTN.x + PROMO_CUSTOMIZE_BTN.w && y >= PROMO_CUSTOMIZE_BTN.y && y <= PROMO_CUSTOMIZE_BTN.y + PROMO_CUSTOMIZE_BTN.h) { sfx.play('ui_tap'); openCustomize('promotion'); return; }
     if (scenes.canAdvance()) sfx.play('ui_tap');
     advance();
   };
@@ -202,7 +224,7 @@ function startGame() {
     toLogical();
     const [sx, sy] = fx.shakeOffset();
     g.save(); g.translate(sx, sy);
-    drawWorld(g, world, cam);
+    drawWorld(g, world, cam, { loadout: settings.loadout });
     fx.draw(g, cam);
     extra?.();
     g.restore();

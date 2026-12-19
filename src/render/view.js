@@ -7,7 +7,7 @@ import { BULLET_H, FLOOR_PX, COL_PX, COLS, DOOR_TICKS, ENEMY_EMERGE_TICKS, LIGHT
 import { alignedFloor } from '../sim/elevator.js';
 import { jumpHeight } from '../sim/player.js';
 import { shieldUp } from '../sim/enemy.js';
-import { drawStickman, muzzlePoint, enemyOutfit } from './stickman.js';
+import { drawStickman, muzzlePoint, enemyOutfit, heroOutfit } from './stickman.js';
 import { getTheme, getStage } from './theme.js';
 import { drawScenery } from './scenery.js';
 import { createShatter } from './shatter.js';
@@ -19,7 +19,7 @@ import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
 import { shockOn, droneX } from '../sim/hazards.js';
 import { cameraSpot } from '../sim/cameras.js';
-import { fitFont, drawButton, drawHintBubble, HINT_BUBBLE } from './ui.js';
+import { roundRect, fitFont, drawButton, drawHintBubble, HINT_BUBBLE, PROMO_CUSTOMIZE_BTN, TITLE_CUSTOMIZE_BTN, drawCustomize } from './ui.js';
 import { drawMinigame } from './minigame.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
@@ -388,7 +388,7 @@ function drawShatter(g, x, y, seed, deadT) {
 // a figure that may be dead: grey for GREY_TICKS, then grey blocks
 function drawFigureState(g, T, { action, phase, facing, x, y, dark, role, dead, deadT, seed, alpha, outfit, shield, cosmeticTier }) {
   if (dead && deadT >= GREY_TICKS) { drawShatter(g, x, y, seed, deadT); return; }
-  drawStickman(g, { action: dead ? 'fall' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, outfit, cosmeticTier: role === 'hero' ? (cosmeticTier ?? 1) : undefined, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
+  drawStickman(g, { action: dead ? 'fall' : action, phase, facing }, { x, y, scale: FIG_SCALE, role, alpha, outfit, cosmeticTier: role === 'hero' ? (cosmeticTier ?? 1) : undefined, loadout: role === 'hero' ? outfit?.loadout : undefined, silhouette: dark && !dead, tint: dead ? T.dead.tint : undefined });
   if (shield === 'up' && !dead && !dark) rect(g, x + facing * 26 - 8, y - 150, 16, 120, T.enemy.shield);   // shield agent guarding
   else if (shield === 'down' && !dead && !dark) rect(g, x - facing * 22 - 8, y - 110, 16, 80, T.enemy.shield); // slung on the back while it aims/fires
 }
@@ -417,9 +417,9 @@ function drawArmor(g, T, p, x, y) {
   if (p.armorItem) drawShieldIcon(g, x - p.facing * 4, y - (p.state === 'duck' ? 88 : 128), 13, T.armor.item, T.armor.mark);
 }
 
-function drawPlayer(g, p, x, y, dark, alpha, cosmeticTier = 1) {
+function drawPlayer(g, p, x, y, dark, alpha, cosmeticTier = 1, loadout) {
   drawFigureState(g, getTheme(), { alpha, action: playerAction(p), phase: p.state === 'jump' ? p.animPhase : p.shootT > 0 ? 1 - p.shootT / 10 : p.animPhase,
-    facing: p.facing, x, y, dark, role: 'hero', dead: p.state === 'dead', deadT: p.deadT, seed: Math.round(p.x) * 31 + Math.round(p.floor), cosmeticTier });
+    facing: p.facing, x, y, dark, role: 'hero', dead: p.state === 'dead', deadT: p.deadT, seed: Math.round(p.x) * 31 + Math.round(p.floor), cosmeticTier, outfit: loadout ? { ...heroOutfit(getTheme(), loadout), loadout } : undefined });
   drawArmor(g, getTheme(), p, x, y);
 }
 
@@ -470,7 +470,7 @@ function drawFlash(g, T, cam, fl) {
   g.closePath(); g.fill();
 }
 
-export function drawWorld(g, world, cam) {
+export function drawWorld(g, world, cam, opts = {}) {
   const T = getTheme(), b = world.building, p = world.player;
   const silMode = silhouetteMode(T);
   g.save();
@@ -492,7 +492,7 @@ export function drawWorld(g, world, cam) {
     const dark = silMode && isFloorDark(world, Math.round(el.y));
     const box = carBox(el, shaft, cam);
     drawCarBack(g, T, el, box, dark, screenY(cam, shaft.maxFloor + 1) + SLAB + 18);
-    if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark, undefined, world.cosmeticTier ?? 1);
+    if (riding) drawPlayer(g, p, box.x + box.w / 2, box.bottom - 6, dark, undefined, world.cosmeticTier ?? 1, opts.loadout);
     const rider = (world.enemies || []).find((e) => e.state === 'ride' && e.ridingShaft === shaft.id);
     if (rider) drawStickman(g, { action: 'idle', phase: 0, facing: rider.facing }, { x: box.x + box.w / 2, y: box.bottom - 6, scale: FIG_SCALE, role: 'enemy', silhouette: dark });
     drawCarFront(g, T, el, box, riding || !!rider, dark);
@@ -501,9 +501,9 @@ export function drawWorld(g, world, cam) {
   for (const e of world.enemies || []) if (e.state !== 'ride') drawEnemy(g, T, world, cam, e);
   if (p.state === 'door') {                        // slipping into the doorway and back out
     const k = Math.min(p.doorT, DOOR_ENTER_TICKS - p.doorT) / 8;
-    if (k < 1) drawPlayer(g, p, p.x, screenY(cam, p.floor), false, 1 - k, world.cosmeticTier ?? 1);
+    if (k < 1) drawPlayer(g, p, p.x, screenY(cam, p.floor), false, 1 - k, world.cosmeticTier ?? 1, opts.loadout);
   }
-  if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)), undefined, world.cosmeticTier ?? 1);
+  if (p.state !== 'ride' && p.state !== 'door') drawPlayer(g, p, p.x, screenY(cam, p.floor) - jumpHeight(p), silMode && isFloorDark(world, Math.round(p.floor)), undefined, world.cosmeticTier ?? 1, opts.loadout);
   if (!silMode) {                                   // light theme: dim unlit floors over everything on them
     for (let f = lo; f <= hi; f++) if (isFloorDark(world, f)) rect(g, 0, screenY(cam, f + 1) + SLAB, W, screenY(cam, f) - screenY(cam, f + 1), T.darkFloor.band);
   }
@@ -568,16 +568,25 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   rect(g, 0, 0, W, GAME_H, T.banner.bg);
   const line = (txt, y, size, color) => { fitFont(g, T, txt, W - 80, size); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y, W - 80); };
   if (scene === 'title') {
-    drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1 });
+    drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: settings.loadout });
     drawFloppy(g, T, W / 2 + 120, GAME_H * 0.24, 46);
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
     if (stageNumber(world.stageId)) line(`${t('hud.stage')} ${stageNumber(world.stageId)}`, GAME_H * 0.47, 54, T.hud.text);
     line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
     button(g, T, SETTINGS_ENTRY, t('title.settings'));
     button(g, T, INTRO_ENTRY, t('title.intro'), 34);
+    button(g, T, TITLE_CUSTOMIZE_BTN, t('custom.entry'), 34);
+    return;
+  }
+  if (scene === 'customize') {
+    drawCustomize(g, T, {
+      loadout: settings.loadout ?? {},
+      drawHero: (hx, hy) => drawStickman(g, { action: 'idle', phase: (ms % 1200) / 1200, facing: 1 }, { x: hx, y: hy, scale: 1.25, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: settings.loadout }),
+    });
     return;
   }
   if (scene === 'promotion') {
+    rect(g, 0, 0, W, GAME_H, T.ui.screen);              // opaque backdrop: prevents world bleed-through/double exposure
     const n = stageNumber(world.stageId) ?? 10;
     const rank = settings.nextRank ?? Math.floor(n / 10) + 1;
     const gearKey = `promo.gear.${Math.min(5, rank)}`;
@@ -601,7 +610,6 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     g.strokeStyle = P.ring; g.lineWidth = 4;
     g.beginPath(); g.arc(cx, cy, rBase + 28, -tSec * 1.5, -tSec * 1.5 + Math.PI * 1.2); g.stroke(); g.restore();
     // animated corner brackets
-    const bk = 24 + Math.sin(tSec * 4) * 6;
     g.strokeStyle = P.bracket; g.lineWidth = 6;
     for (const [bx, by, dx, dy] of [[60, 100, 1, 1], [W - 60, 100, -1, 1], [60, 1340, 1, -1], [W - 60, 1340, -1, -1]]) {
       g.beginPath(); g.moveTo(bx, by + dy * 48); g.lineTo(bx, by); g.lineTo(bx + dx * 48, by); g.stroke();
@@ -614,7 +622,7 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     }
     const poseMap = ['salute', 'inspect', 'victory', 'salute', 'victory'];
     const poseAction = tSec < 0.8 ? 'jump' : poseMap[(rank - 1) % poseMap.length];
-    drawStickman(g, { action: poseAction, phase: (tMs % 1000) / 1000, facing: 1 }, { x: cx, y: 840, scale: 1.25 * punch, role: 'hero', cosmeticTier: rank });
+    drawStickman(g, { action: poseAction, phase: (tMs % 1000) / 1000, facing: 1 }, { x: cx, y: 840, scale: 1.25 * punch, role: 'hero', cosmeticTier: rank, loadout: settings.loadout });
     if (tSec >= 2.0) {
       const k = Math.min(1, (tSec - 2.0) / 0.25), stScale = 1.6 - 0.6 * k;
       g.save(); g.translate(cx, 895); g.scale(stScale, stScale);
@@ -629,12 +637,16 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
         g.fillRect(cx + Math.cos(a) * d - 6, cy - 80 + Math.sin(a) * d - 6, 12, 12);
       }
     }
+    // high-contrast semi-transparent backdrop behind info block
+    g.save(); roundRect(g, 90, 990, W - 180, 325, 24); g.fillStyle = T.panel.bg; g.fill();
+    g.strokeStyle = T.ui.btnEdge; g.lineWidth = 3; g.stroke(); g.restore();
     line(t('promo.title'), 155, 68, T.banner.text);
     line(`LV.${Math.max(1, rank - 1)} → LV.${rank}`, 225, 48, accent);
     line(`${t('promo.gear')}: ${t(gearKey)}`, 1040, 40, accent);
     line(t('promo.bonus'), 1110, 32, T.hud.text);
     line(`${t('promo.next')} ${n + 1}`, 1185, 38, T.hud.text);
-    line(t('promo.skip'), 1275, 30, T.ui.dim);
+    line(t('promo.skip'), 1270, 30, T.ui.dim);
+    button(g, T, PROMO_CUSTOMIZE_BTN, t('custom.entry'), 34);
     return;
   }
   if (scene === 'settings') {
