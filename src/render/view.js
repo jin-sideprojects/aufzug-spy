@@ -581,12 +581,60 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
     const n = stageNumber(world.stageId) ?? 10;
     const rank = settings.nextRank ?? Math.floor(n / 10) + 1;
     const gearKey = `promo.gear.${Math.min(5, rank)}`;
-    drawStickman(g, { action: 'idle', phase: (ms % 1200) / 1200, facing: 1 }, { x: W / 2, y: GAME_H * 0.46, scale: 1.25, role: 'hero', cosmeticTier: rank });
-    line(t('promo.title'), GAME_H * 0.16, 72, T.banner.text);
-    line(`${t('promo.rank')}${rank}`, GAME_H * 0.23, 56, T.hud.text);
-    line(`${t('promo.gear')}: ${t(gearKey)}`, GAME_H * 0.56, 38, T.cosmetic.trim);
-    line(`${t('promo.next')} ${n + 1}`, GAME_H * 0.63, 40, T.hud.text);
-    line(t('promo.skip'), GAME_H * 0.72, 32, T.ui.dim);
+    const P = T.promo, tMs = settings.promoLoop ? (ms % 3200) : Math.min(3200, ms), tSec = tMs / 1000;
+    const tierColors = [T.cosmetic.tie, T.cosmetic.trim, T.cosmetic.vest, T.cosmetic.goggle, T.cosmetic.holo];
+    const accent = tierColors[(rank - 1) % tierColors.length];
+    // scrolling arcade grid + rising light streaks
+    g.strokeStyle = P.grid; g.lineWidth = 2;
+    const scrollY = (tMs * 0.08) % 80;
+    for (let y = 260 + scrollY; y < GAME_H - 360; y += 80) { g.beginPath(); g.moveTo(60, y); g.lineTo(W - 60, y); g.stroke(); }
+    for (let x = 120; x < W; x += 140) { g.beginPath(); g.moveTo(x, 260); g.lineTo(x, GAME_H - 360); g.stroke(); }
+    g.fillStyle = P.streak;
+    for (let i = 0; i < 8; i++) { const sx = 120 + i * 120, sy = GAME_H - 400 - ((tMs * 0.35 + i * 170) % 900); g.fillRect(sx, sy, 4, 80); }
+    // vertical spotlight cone
+    g.fillStyle = P.beam;
+    g.beginPath(); g.moveTo(W / 2 - 120, 260); g.lineTo(W / 2 + 120, 260); g.lineTo(W / 2 + 300, 940); g.lineTo(W / 2 - 300, 940); g.closePath(); g.fill();
+    // rotating & expanding rings
+    const cx = W / 2, cy = 670, rBase = 170 + Math.sin(tSec * Math.PI) * 18;
+    g.save(); g.strokeStyle = accent; g.lineWidth = 5;
+    g.beginPath(); g.arc(cx, cy, rBase, tSec * 2, tSec * 2 + Math.PI * 1.4); g.stroke();
+    g.strokeStyle = P.ring; g.lineWidth = 4;
+    g.beginPath(); g.arc(cx, cy, rBase + 28, -tSec * 1.5, -tSec * 1.5 + Math.PI * 1.2); g.stroke(); g.restore();
+    // animated corner brackets
+    const bk = 24 + Math.sin(tSec * 4) * 6;
+    g.strokeStyle = P.bracket; g.lineWidth = 6;
+    for (const [bx, by, dx, dy] of [[60, 100, 1, 1], [W - 60, 100, -1, 1], [60, 1340, 1, -1], [W - 60, 1340, -1, -1]]) {
+      g.beginPath(); g.moveTo(bx, by + dy * 48); g.lineTo(bx, by); g.lineTo(bx + dx * 48, by); g.stroke();
+    }
+    // 3-phase timeline: 0..0.8s equip punch, 0.8..2.0s promo pose, 2.0..3.2s badge stamp & confetti
+    const punch = tSec < 0.8 ? 1 + Math.sin((tSec / 0.8) * Math.PI) * 0.22 : 1;
+    if (tSec < 0.8) {
+      g.fillStyle = accent;
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + tSec * 4, dist = tSec * 220; g.fillRect(cx + Math.cos(a) * dist - 5, cy + Math.sin(a) * dist - 5, 10, 10); }
+    }
+    const poseMap = ['salute', 'inspect', 'victory', 'salute', 'victory'];
+    const poseAction = tSec < 0.8 ? 'jump' : poseMap[(rank - 1) % poseMap.length];
+    drawStickman(g, { action: poseAction, phase: (tMs % 1000) / 1000, facing: 1 }, { x: cx, y: 840, scale: 1.25 * punch, role: 'hero', cosmeticTier: rank });
+    if (tSec >= 2.0) {
+      const k = Math.min(1, (tSec - 2.0) / 0.25), stScale = 1.6 - 0.6 * k;
+      g.save(); g.translate(cx, 895); g.scale(stScale, stScale);
+      rect(g, -170, -34, 340, 68, P.badge);
+      g.strokeStyle = P.stamp; g.lineWidth = 5; g.strokeRect(-170, -34, 340, 68);
+      fitFont(g, T, `${t('promo.agent')}${rank}`, 310, 40);
+      g.fillStyle = P.stamp; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${t('promo.agent')}${rank}`, 0, 0);
+      g.restore();
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2, d = (tSec - 2.0) * 280;
+        g.fillStyle = P.confetti[i % P.confetti.length];
+        g.fillRect(cx + Math.cos(a) * d - 6, cy - 80 + Math.sin(a) * d - 6, 12, 12);
+      }
+    }
+    line(t('promo.title'), 155, 68, T.banner.text);
+    line(`LV.${Math.max(1, rank - 1)} → LV.${rank}`, 225, 48, accent);
+    line(`${t('promo.gear')}: ${t(gearKey)}`, 1040, 40, accent);
+    line(t('promo.bonus'), 1110, 32, T.hud.text);
+    line(`${t('promo.next')} ${n + 1}`, 1185, 38, T.hud.text);
+    line(t('promo.skip'), 1275, 30, T.ui.dim);
     return;
   }
   if (scene === 'settings') {

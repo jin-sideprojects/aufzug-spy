@@ -126,6 +126,7 @@ function startGame() {
     else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
   };
   if (dev.rank) settings = { ...settings, nextRank: dev.rank, cosmeticTier: dev.rank, agentRank: dev.rank };
+  if (dev.scene === 'promotion') settings = { ...settings, promoLoop: true };
   if (dev.scene === 'play') scenes.go('play');
   else if (dev.scene === 'settings') scenes.go('settings');
   else if (dev.scene === 'promotion') { scenes.go('play'); scenes.update({ status: 'won' }); scenes.go('promotion'); }
@@ -141,6 +142,12 @@ function startGame() {
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
     if (scenes.current === 'intro') { if (['Space', 'Enter', 'Escape'].includes(e.code) && !e.repeat) tapIntro(); return; }
+    if (scenes.current === 'promotion' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft') && !e.repeat) {
+      const next = Math.max(1, (settings.nextRank ?? 1) + (e.code === 'ArrowRight' ? 1 : -1));
+      settings = { ...settings, nextRank: next, cosmeticTier: next, agentRank: next };
+      world.cosmeticTier = next; world.agentRank = next;
+      sfx.play('ui_tap'); return;
+    }
     if ((e.code === 'Escape' || e.code === 'KeyP') && scenes.current === 'play' && !e.repeat) { pause.key(e.code); return; }
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
     if (e.code === 'KeyS' && scenes.current === 'title') { sfx.play('ui_tap'); scenes.go('settings'); }

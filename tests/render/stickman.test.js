@@ -63,9 +63,11 @@ describe('drawStickman', () => {
     } finally { Date.now = now; }
   });
 
-  test('cosmeticTier 1~5는 단계별 의상·액세서리 레이어가 추가되고 서로 다르다(실루엣 제외)', () => {
-    const tiers = [1, 2, 3, 4, 5].map((cosmeticTier) => JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', cosmeticTier }))));
+  test('cosmeticTier 1~5는 단계별 의상·액세서리 레이어가 추가되고 서로 다르며 좌우 반전된다(실루엣 제외)', () => {
+    const tiers = [1, 2, 3, 4, 5].map((cosmeticTier) => JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'salute', phase: 0.25, facing: 1 }, { ...at(), role: 'hero', cosmeticTier }))));
     expect(new Set(tiers).size).toBe(5);
+    const flipped = JSON.stringify(recordCalls((ctx) => drawStickman(ctx, { action: 'salute', phase: 0.25, facing: -1 }, { ...at(), role: 'hero', cosmeticTier: 4 })));
+    expect(flipped).not.toBe(tiers[3]);
     const sil1 = recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', silhouette: true, cosmeticTier: 1 }));
     const sil4 = recordCalls((ctx) => drawStickman(ctx, { action: 'idle', phase: 0, facing: 1 }, { ...at(), role: 'hero', silhouette: true, cosmeticTier: 4 }));
     expect(sil1).toEqual(sil4);

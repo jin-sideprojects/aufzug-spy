@@ -6,7 +6,7 @@
 const NEXT = { title: ['play', 'settings', 'intro'], intro: ['title', 'play'], settings: ['title'], play: ['title'], clear: ['title', 'play', 'promotion'], promotion: ['play', 'title'], fail: ['title'] };
 export const MENU_LOCK_MS = 600;
 export const PROMOTION_LOCK_MS = 400;
-export const PROMOTION_DURATION_MS = 2800;
+export const PROMOTION_DURATION_MS = 3200;
 
 export function shouldPromote(stageId) {
   const m = /^stage(\d+)$/.exec(stageId || '');
