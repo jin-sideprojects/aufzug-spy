@@ -67,3 +67,13 @@ for (const theme of ['dark', 'light']) {
     expect(hq.args[1] + hq.args[3]).toBeLessThanOrEqual(cards[9].x + cards[9].w - 80 - 30);
   });
 }
+
+test('미션지 진행 모드: highestUnlockedLevel 기준으로만 잠금 해제되고 BEST 점수와 21+ 시드가 표시된다', () => {
+  const T = getTheme();
+  const m = stageSelectModel({ cleared: [1, 2], missions: [1], bestScores: { 1: 1500 }, highestUnlockedLevel: 3 }, { page: 0, selected: 3 });
+  expect(m.stages.map((s) => s.locked)).toEqual([false, false, false, true, true, true, true, true, true, true]);
+  const calls = recordCalls((g) => drawStageSelect(g, T, m));
+  expect(texts(calls)).toContain(`${t('select.best')} 1500`);
+  const mInf = stageSelectModel({ highestUnlockedLevel: 25 }, { page: 2, seed: 42, selected: 22 });
+  expect(texts(recordCalls((g) => drawStageSelect(g, T, mInf)))).toContain(`${t('select.seed')} #42`);
+});

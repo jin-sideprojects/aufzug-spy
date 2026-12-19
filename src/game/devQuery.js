@@ -7,6 +7,7 @@ export function parseDevQuery(search = '') {
   const rawLevel = Number(params.get('level'));
   const levelStage = Number.isInteger(rawLevel) && rawLevel >= 1 ? `stage${String(rawLevel).padStart(2, '0')}` : null;
   const rawStage = params.get('stage');
+  const hasExplicitStage = isStageName(rawStage) || (levelStage && isStageName(levelStage));
   const stageName = isStageName(rawStage) ? rawStage : (levelStage && isStageName(levelStage) ? levelStage : 'stage01');
 
   const rawSeed = Number(params.get('seed'));
@@ -18,5 +19,5 @@ export function parseDevQuery(search = '') {
   const rawScene = params.get('scene');
   const scene = ['title', 'play', 'settings', 'promotion'].includes(rawScene) ? rawScene : (params.has('play') || params.has('record') ? 'play' : null);
 
-  return { stageName, seed, rank, scene, skipAutoIntro: !!(scene || rawLevel >= 1 || isStageName(rawStage)) };
+  return { stageName, seed, rank, scene, hasExplicitStage: !!hasExplicitStage, skipAutoIntro: !!(scene || rawLevel >= 1 || isStageName(rawStage)) };
 }

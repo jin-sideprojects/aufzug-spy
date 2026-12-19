@@ -4,14 +4,15 @@
 // escape/death cannot skip the score.
 // intro: the opening cutscene (first run, or "Watch intro" on the title) → title, or → play (TAP TO START)
 const NEXT = {
-  title: ['play', 'settings', 'intro', 'customize'],
+  title: ['play', 'settings', 'intro', 'customize', 'select'],
+  select: ['title', 'play'],
   intro: ['title', 'play'],
   settings: ['title', 'customize'],
   play: ['title'],
-  clear: ['title', 'play', 'promotion'],
+  clear: ['title', 'play', 'promotion', 'select'],
   promotion: ['play', 'title', 'customize'],
   customize: ['title', 'promotion', 'settings'],
-  fail: ['title'],
+  fail: ['title', 'select'],
 };
 export const MENU_LOCK_MS = 600;
 export const PROMOTION_LOCK_MS = 400;

@@ -4,6 +4,7 @@
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
 import { loadStage, nextStage } from './game/stages.js';
 import { parseDevQuery } from './game/devQuery.js';
+import { loadProgress, saveProgress, recordStageClear, recordLastPlayed, stageNumToName, resumeLevel } from './game/progress.js';
 import { normalizeLoadout, cycleLoadoutSlot, hexToHsl, hslToHex } from './game/customize.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
@@ -28,20 +29,21 @@ import { loadSettings, saveSettings } from './game/settings.js';
 import { createGamepad } from './input/gamepad.js';
 import { createTilt } from './input/tilt.js';
 import { DEFAULT_SETTINGS, settingsHit, inEntry, inIntroEntry, applySettingsAction } from './game/settingsScreen.js';
-import { PROMO_CUSTOMIZE_BTN, TITLE_CUSTOMIZE_BTN, customizeHit } from './render/ui.js';
+import { PROMO_CUSTOMIZE_BTN, TITLE_MAP_BTN, TITLE_CUSTOMIZE_BTN, customizeHit, stageSelectHit } from './render/ui.js';
 import { createIntro, shouldAutoIntro, markIntroSeen } from './game/intro.js';
 import { drawIntro } from './render/intro.js';
 
 const params = new URLSearchParams(location.search);
 const dev = parseDevQuery(location.search);
-let stageName = dev.stageName;
+let progress = loadProgress();
+let stageName = dev.hasExplicitStage ? dev.stageName : stageNumToName(resumeLevel(progress));
 const seed = dev.seed;
 let stageDef = loadStage(stageName, 'easy', seed);
 setStage(params.get('stagetheme') || stageDef.theme || 'office');   // building look; ?stagetheme= previews another
 const canvas = document.getElementById('game');
-let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
-// tiltDenied is screen state only, never stored
-const save = (s) => { const { tiltDenied, ...keep } = s; saveSettings(keep); };
+let settings = { ...DEFAULT_SETTINGS, ...loadSettings(), progress, selectSeed: seed };
+// tiltDenied / progress / select* are screen/separate-store state, never saved in ses.settings
+const save = (s) => { const { tiltDenied, progress: _p, selectPage, selectSelected, selectSeed, ...keep } = s; saveSettings(keep); };
 setTheme(resolveThemeName(location.search, settings));
 // the app is dark only (light mode left the menu); chooseTheme stays for the dev tune panel
 export function chooseTheme(name) { setTheme(name); document.body.style.background = getTheme().letterbox; }
@@ -74,7 +76,23 @@ function startGame() {
   newRun();
   // every scene change releases held buttons; a new run starts with the currently held buttons as
   // 'already pressed' so the Space/A that started the game does not also jump
-  const scenes = createScenes({ onEnter: (name) => { touch?.reset(); pause?.reset(); sfx.setMoveLoop(false); if (name === 'play') { newRun(); world.prevCmd = inputCmd?.() ?? 0; } } });
+  const scenes = createScenes({ onEnter: (name) => {
+    touch?.reset(); pause?.reset(); sfx.setMoveLoop(false);
+    if (name === 'play') {
+      newRun();
+      world.prevCmd = inputCmd?.() ?? 0;
+      const n = stageNumber(stageName);
+      if (n) { progress = recordLastPlayed(progress, n); saveProgress(progress); settings = { ...settings, progress }; }
+    } else if (name === 'clear') {
+      const n = stageNumber(stageName);
+      if (n) {
+        const allM = (world.missions ?? []).every((m) => m.state === 'done');
+        progress = recordStageClear(progress, n, { score: world.score, timeLeft: world.timeLeft, allMissions: allM });
+        saveProgress(progress);
+        settings = { ...settings, progress };
+      }
+    }
+  } });
   let vp, dpr;
   const fit = () => {
     dpr = window.devicePixelRatio || 1;
@@ -153,8 +171,8 @@ function startGame() {
     if ((e.code === 'Escape' || e.code === 'KeyP') && scenes.current === 'play' && !e.repeat) { pause.key(e.code); return; }
     if (e.code === 'KeyR' && scenes.current === 'play') newRun();
     if (e.code === 'KeyS' && scenes.current === 'title') { sfx.play('ui_tap'); scenes.go('settings'); }
-    else if (e.code === 'Escape' && scenes.current === 'settings') { sfx.play('ui_tap'); scenes.go('title'); }
-    else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && !e.repeat) { sfx.play('ui_tap'); advance(); }
+    else if (e.code === 'Escape' && (scenes.current === 'settings' || scenes.current === 'select')) { sfx.play('ui_tap'); scenes.go('title'); }
+    else if ((e.code === 'Space' || e.code === 'Enter') && scenes.current !== 'play' && scenes.current !== 'settings' && scenes.current !== 'select' && !e.repeat) { sfx.play('ui_tap'); advance(); }
   });
 
   let customReturn = 'title';
@@ -181,8 +199,34 @@ function startGame() {
       settings = { ...settings, loadout: next }; save(settings);
       return;
     }
+    if (scenes.current === 'select') {
+      const page = settings.selectPage ?? Math.floor(((stageNumber(stageName) ?? 1) - 1) / 10);
+      const hit = stageSelectHit(x, y, page);
+      if (!hit) return;
+      if (hit === 'back') { sfx.play('ui_tap'); scenes.go('title'); return; }
+      if (hit === 'tab0' || hit === 'tab1' || hit === 'tab2') { sfx.play('ui_tap'); settings = { ...settings, selectPage: Number(hit[3]) }; return; }
+      if (hit === 'prevPage') { sfx.play('ui_tap'); settings = { ...settings, selectPage: Math.max(0, page - 1) }; return; }
+      if (hit === 'nextPage') { sfx.play('ui_tap'); settings = { ...settings, selectPage: page + 1 }; return; }
+      if (typeof hit === 'number') {
+        if (hit > (progress.highestUnlockedLevel ?? 1)) return;
+        sfx.play('ui_tap');
+        stageName = stageNumToName(hit);
+        stageDef = loadStage(stageName, settings.difficulty ?? 'easy', seed);
+        if (!params.get('stagetheme')) setStage(stageDef.theme || 'office');
+        settings = { ...settings, selectSelected: hit };
+        scenes.go('play');
+      }
+      return;
+    }
     if (scenes.current === 'settings') { const a = settingsHit(x, y); if (a) { sfx.play('ui_tap'); settingsAction(a); } return; }
     if (scenes.current === 'intro') { tapIntro(); return; }
+    if (scenes.current === 'title' && x >= TITLE_MAP_BTN.x && x <= TITLE_MAP_BTN.x + TITLE_MAP_BTN.w && y >= TITLE_MAP_BTN.y && y <= TITLE_MAP_BTN.y + TITLE_MAP_BTN.h) {
+      sfx.play('ui_tap');
+      const curN = stageNumber(stageName) ?? 1;
+      settings = { ...settings, progress, selectPage: Math.floor((curN - 1) / 10), selectSelected: curN, selectSeed: seed };
+      scenes.go('select');
+      return;
+    }
     if (scenes.current === 'title' && inEntry(x, y)) { sfx.play('ui_tap'); scenes.go('settings'); return; }
     if (scenes.current === 'title' && inIntroEntry(x, y)) { sfx.play('ui_tap'); startIntro(); return; }
     if (scenes.current === 'title' && x >= TITLE_CUSTOMIZE_BTN.x && x <= TITLE_CUSTOMIZE_BTN.x + TITLE_CUSTOMIZE_BTN.w && y >= TITLE_CUSTOMIZE_BTN.y && y <= TITLE_CUSTOMIZE_BTN.y + TITLE_CUSTOMIZE_BTN.h) { sfx.play('ui_tap'); openCustomize('title'); return; }

@@ -19,7 +19,7 @@ import { exitOpen } from '../sim/missions.js';
 import { servesFloor } from '../sim/building.js';
 import { shockOn, droneX } from '../sim/hazards.js';
 import { cameraSpot } from '../sim/cameras.js';
-import { roundRect, fitFont, drawButton, drawHintBubble, HINT_BUBBLE, PROMO_CUSTOMIZE_BTN, TITLE_CUSTOMIZE_BTN, drawCustomize } from './ui.js';
+import { roundRect, fitFont, drawButton, drawHintBubble, HINT_BUBBLE, PROMO_CUSTOMIZE_BTN, TITLE_MAP_BTN, TITLE_CUSTOMIZE_BTN, drawCustomize, drawStageSelect, stageSelectModel } from './ui.js';
 import { drawMinigame } from './minigame.js';
 
 // 'stage03' -> 3 (null for proto / test stages)
@@ -568,14 +568,25 @@ export function drawScene(g, scene, world, settings = {}, ms = 0) {
   rect(g, 0, 0, W, GAME_H, T.banner.bg);
   const line = (txt, y, size, color) => { fitFont(g, T, txt, W - 80, size); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y, W - 80); };
   if (scene === 'title') {
+    const canContinue = ((settings.progress?.highestUnlockedLevel ?? 1) > 1) || ((settings.progress?.cleared?.length ?? 0) > 0);
     drawStickman(g, { action: 'shoot', phase: 0.6, facing: 1 }, { x: W / 2 - 40, y: GAME_H * 0.3, scale: 1.1, role: 'hero', cosmeticTier: settings.cosmeticTier ?? world.cosmeticTier ?? 1, loadout: settings.loadout });
     drawFloppy(g, T, W / 2 + 120, GAME_H * 0.24, 46);
     line(t('title.name'), GAME_H * 0.38, 76, T.banner.text);
     if (stageNumber(world.stageId)) line(`${t('hud.stage')} ${stageNumber(world.stageId)}`, GAME_H * 0.47, 54, T.hud.text);
-    line(t('title.tap'), GAME_H * 0.56, 40, T.hud.text);
+    line(canContinue ? `${t('title.continue')} (${t('title.tap')})` : t('title.tap'), GAME_H * 0.56, 38, T.hud.text);
+    button(g, T, TITLE_MAP_BTN, t('select.map'), 34);
     button(g, T, SETTINGS_ENTRY, t('title.settings'), 34);
     button(g, T, INTRO_ENTRY, t('title.intro'), 34);
     button(g, T, TITLE_CUSTOMIZE_BTN, t('custom.entry'), 34);
+    return;
+  }
+  if (scene === 'select') {
+    const curN = stageNumber(world.stageId) ?? 1;
+    drawStageSelect(g, T, stageSelectModel(settings.progress ?? {}, {
+      page: settings.selectPage ?? Math.floor((curN - 1) / 10),
+      selected: settings.selectSelected ?? curN,
+      seed: settings.selectSeed ?? 1,
+    }));
     return;
   }
   if (scene === 'customize') {

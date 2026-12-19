@@ -94,16 +94,32 @@ export const STAGE_SELECT_LAYOUT = {
   back: { x: 340, y: 1770, w: 400, h: 106 },
 };
 
-// progress: { cleared: [n...], missions: [n...] }; opts: { unlocked, selected, page, seed }
+// progress: { cleared: [n...], missions: [n...], bestScores?, bestTimes?, highestUnlockedLevel? }; opts: { unlocked?, selected?, page?, seed? }
 export function stageSelectModel(progress = {}, opts = {}) {
   const page = Math.max(0, Math.floor(opts.page ?? 0));
   const start = page * 10 + 1;
+  const cleared = progress.cleared || [];
+  const highestUnlocked = Math.max(
+    1,
+    Number.isInteger(progress.highestUnlockedLevel) ? progress.highestUnlockedLevel : 1,
+    cleared.length ? Math.max(...cleared) + 1 : 1,
+  );
   const stages = Array.from({ length: 10 }, (_, i) => {
     const n = start + i, name = `stage${String(n).padStart(2, '0')}`;
     const def = loadStage(name, 'easy', opts.seed ?? 1);
-    return { n, theme: def.theme, free: !!def.free, locked: !def.free && !opts.unlocked, cleared: (progress.cleared || []).includes(n), missions: (progress.missions || []).includes(n) };
+    const locked = opts.unlocked != null ? (!def.free && !opts.unlocked) : (n > highestUnlocked);
+    return {
+      n,
+      theme: def.theme,
+      free: !!def.free,
+      locked,
+      cleared: cleared.includes(n),
+      missions: (progress.missions || []).includes(n),
+      bestScore: progress.bestScores?.[n] ?? null,
+      bestTime: progress.bestTimes?.[n] ?? null,
+    };
   });
-  return { stages, page, selected: opts.selected ?? null, daily: opts.daily ?? null };
+  return { stages, page, seed: opts.seed ?? 1, selected: opts.selected ?? null, daily: opts.daily ?? null };
 }
 
 export function stageSelectHit(x, y, page = 0) {
@@ -142,6 +158,25 @@ export function drawStageSelect(g, T, model) {
     const active = ti === 2 ? page >= 2 : page === ti;
     drawButton(g, T, tr, tabLabels[ti], { size: 32, pressed: active, primary: active });
   });
+  if (page >= 2) fitText(g, T, `${t('select.seed')} #${model.seed ?? 1}`, 540, 1412, 340, 26, U.dim);
+
+  // Mission map: dashed serpentine route cables connecting nodes across the 2 columns
+  const route = [0, 1, 3, 2, 4, 5, 7, 6, 8, 9];
+  const center = (idx) => ({ x: L.cards[idx].x + L.cards[idx].w / 2, y: L.cards[idx].y + L.cards[idx].h / 2 });
+  g.save();
+  for (let k = 0; k < route.length - 1; k++) {
+    const iA = route[k], iB = route[k + 1], a = center(iA), b = center(iB);
+    const done = !!model.stages[iA]?.cleared;
+    g.strokeStyle = done ? U.edge : U.btnEdge;
+    g.lineWidth = done ? 5 : 4;
+    if (g.setLineDash) g.setLineDash(done ? [] : [10, 8]);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.fillStyle = done ? U.edge : U.btnEdge;
+    g.beginPath(); g.arc((a.x + b.x) / 2, (a.y + b.y) / 2, 5, 0, Math.PI * 2); g.fill();
+  }
+  if (g.setLineDash) g.setLineDash([]);
+  g.restore();
+
   model.stages.forEach((s, i) => {
     const r = L.cards[i], sel = model.selected === s.n;
     g.save(); roundRect(g, r.x, r.y, r.w, r.h, 26); g.fillStyle = U.panel; g.fill();
@@ -157,6 +192,7 @@ export function drawStageSelect(g, T, model) {
     } else {
       drawStarBadge(g, r.x + 195, r.y + r.h - 42, 22, s.cleared ? U.badge : U.badgeOff);   // cleared
       drawMedalBadge(g, r.x + 255, r.y + r.h - 42, 18, s.missions ? U.badge : U.badgeOff);  // all missions done
+      if (s.cleared && s.bestScore > 0) fitText(g, T, `${t('select.best')} ${s.bestScore}`, r.x + r.w - 22, r.y + r.h - 38, 150, 22, U.dim, 'right', 14);
     }
   });
   if (page > 0) drawButton(g, T, L.prevPage, '◀', { size: 36 });
@@ -235,6 +271,7 @@ export function drawLeaderboard(g, T, model = {}) {
 
 // ---- agent customization screen ------------------------------------------------------------------
 export const PROMO_CUSTOMIZE_BTN = { x: 340, y: 1345, w: 400, h: 76 };
+export const TITLE_MAP_BTN = { x: 340, y: 940, w: 400, h: 96 };
 export const TITLE_CUSTOMIZE_BTN = { x: 340, y: 1300, w: 400, h: 96 };
 
 export const CUSTOMIZE_LAYOUT = {
