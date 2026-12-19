@@ -2,7 +2,8 @@
 // URL options: ?stage=stage01..stage10|proto  ?seed=N  ?theme=dark|light (dev only; the app is dark)  ?play=1 (skip title)
 //              ?preview=1 (rig preview)  ?tune=1 (elevator feel panel)
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
-import { loadStage, isStageName, nextStage } from './game/stages.js';
+import { loadStage, nextStage } from './game/stages.js';
+import { parseDevQuery } from './game/devQuery.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
 import { createScenes, shouldPromote, PROMOTION_DURATION_MS } from './game/scenes.js';
@@ -30,8 +31,9 @@ import { createIntro, shouldAutoIntro, markIntroSeen } from './game/intro.js';
 import { drawIntro } from './render/intro.js';
 
 const params = new URLSearchParams(location.search);
-let stageName = isStageName(params.get('stage')) ? params.get('stage') : 'stage01';
-const seed = Number(params.get('seed') || 1);
+const dev = parseDevQuery(location.search);
+let stageName = dev.stageName;
+const seed = dev.seed;
 let stageDef = loadStage(stageName, 'easy', seed);
 setStage(params.get('stagetheme') || stageDef.theme || 'office');   // building look; ?stagetheme= previews another
 const canvas = document.getElementById('game');
@@ -62,8 +64,9 @@ function startGame() {
   // the run uses the stage with the game difficulty chosen in Settings (easy = as tuned)
   const newRun = () => {
     world = createWorld(loadStage(stageName, settings.difficulty ?? 'easy', seed), seed);
-    if ((settings.cosmeticTier ?? 1) > world.cosmeticTier) world.cosmeticTier = settings.cosmeticTier;
-    if ((settings.agentRank ?? 1) > world.agentRank) world.agentRank = settings.agentRank;
+    const tier = dev.rank ?? settings.cosmeticTier ?? 1;
+    if (tier > world.cosmeticTier) world.cosmeticTier = tier;
+    if (tier > world.agentRank) world.agentRank = tier;
     cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset();
   };
   newRun();
@@ -122,7 +125,10 @@ function startGame() {
     } else if (scenes.current === 'promotion') goNextStage();
     else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
   };
-  if (params.has('play') || params.has('record')) scenes.go('play');
+  if (dev.rank) settings = { ...settings, nextRank: dev.rank, cosmeticTier: dev.rank, agentRank: dev.rank };
+  if (dev.scene === 'play') scenes.go('play');
+  else if (dev.scene === 'settings') scenes.go('settings');
+  else if (dev.scene === 'promotion') { scenes.go('play'); scenes.update({ status: 'won' }); scenes.go('promotion'); }
   // opening cutscene: by itself on the first run, or from the title's "Watch intro". Ends → title;
   // TAP TO START (logo part) → stage play. Seen once = not shown automatically again.
   let intro = null;
@@ -131,7 +137,7 @@ function startGame() {
     scenes.go('intro');
   };
   const tapIntro = () => { sfx.play('ui_tap'); intro.tap(); };
-  if (scenes.current === 'title' && shouldAutoIntro(settings, location.search)) startIntro();
+  if (scenes.current === 'title' && !dev.skipAutoIntro && shouldAutoIntro(settings, location.search)) startIntro();
   window.addEventListener('keydown', (e) => {
     sfx.unlock();
     if (scenes.current === 'intro') { if (['Space', 'Enter', 'Escape'].includes(e.code) && !e.repeat) tapIntro(); return; }
@@ -208,7 +214,7 @@ function startGame() {
   const loop = createLoop({
     onTick: () => { if (scenes.current === 'intro') { intro.update(); return; } if (scenes.current !== 'play' || pause.paused) return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
     onDraw: () => {
-      if (scenes.current === 'promotion' && scenes.since() >= PROMOTION_DURATION_MS) goNextStage();
+      if (scenes.current === 'promotion' && dev.scene !== 'promotion' && scenes.since() >= PROMOTION_DURATION_MS) goNextStage();
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
       fx.update(dt);
