@@ -222,7 +222,7 @@ function startGame() {
     if (scenes.current === 'intro') { tapIntro(); return; }
     if (scenes.current === 'title' && x >= TITLE_MAP_BTN.x && x <= TITLE_MAP_BTN.x + TITLE_MAP_BTN.w && y >= TITLE_MAP_BTN.y && y <= TITLE_MAP_BTN.y + TITLE_MAP_BTN.h) {
       sfx.play('ui_tap');
-      const curN = stageNumber(stageName) ?? 1;
+      const curN = resumeLevel(progress);
       settings = { ...settings, progress, selectPage: Math.floor((curN - 1) / 10), selectSelected: curN, selectSeed: seed };
       scenes.go('select');
       return;

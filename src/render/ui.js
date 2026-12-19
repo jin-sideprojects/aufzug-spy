@@ -108,18 +108,22 @@ export function stageSelectModel(progress = {}, opts = {}) {
     const n = start + i, name = `stage${String(n).padStart(2, '0')}`;
     const def = loadStage(name, 'easy', opts.seed ?? 1);
     const locked = opts.unlocked != null ? (!def.free && !opts.unlocked) : (n > highestUnlocked);
+    const isCleared = cleared.includes(n);
+    const status = locked ? 'locked' : isCleared ? 'cleared' : 'ready';
     return {
       n,
       theme: def.theme,
       free: !!def.free,
       locked,
-      cleared: cleared.includes(n),
+      cleared: isCleared,
+      status,
       missions: (progress.missions || []).includes(n),
       bestScore: progress.bestScores?.[n] ?? null,
       bestTime: progress.bestTimes?.[n] ?? null,
     };
   });
-  return { stages, page, seed: opts.seed ?? 1, selected: opts.selected ?? null, daily: opts.daily ?? null };
+  const defaultSel = Math.min(progress.lastPlayedLevel ?? highestUnlocked, highestUnlocked);
+  return { stages, page, seed: opts.seed ?? 1, selected: opts.selected ?? defaultSel, daily: opts.daily ?? null };
 }
 
 export function stageSelectHit(x, y, page = 0) {
@@ -182,14 +186,16 @@ export function drawStageSelect(g, T, model) {
     g.save(); roundRect(g, r.x, r.y, r.w, r.h, 26); g.fillStyle = U.panel; g.fill();
     if (sel) glow(g, T, U.btnOnEdge);
     g.strokeStyle = sel ? U.btnOnEdge : U.btnEdge; g.lineWidth = sel ? 6 : 3; g.stroke(); g.restore();
+    if (s.locked) {
+      g.save(); g.globalAlpha *= 0.25; g.fillStyle = U.scrim; g.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12); g.restore();
+    }
     g.fillStyle = stageAccent(s.theme); g.fillRect(r.x + 18, r.y + 24, 10, r.h - 48);          // building theme point colour
     fitText(g, T, String(s.n), r.x + 92, r.y + r.h / 2 - 6, 120, 96, s.locked ? U.dim : U.text);
-    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 165, r.y + 62, r.w - 195 - (s.locked ? 105 : 0), 38, U.dim, 'left');   // stop before the padlock
-    if (s.free) fitText(g, T, t('select.free'), r.x + 165, r.y + 108, r.w - 195, 28, U.edge, 'left');
+    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 165, r.y + 62, r.w - 195 - (s.locked ? 105 : 0), 38, U.text, 'left');   // keep readable on locked cards; stop before padlock
     if (s.locked) {
-      g.fillStyle = U.scrim; g.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
       drawLock(g, T, r.x + r.w - 76, r.y + r.h / 2);
     } else {
+      if (sel && !s.cleared) fitText(g, T, t('title.continue'), r.x + 165, r.y + 104, r.w - 195, 24, U.edge, 'left', 16);
       drawStarBadge(g, r.x + 195, r.y + r.h - 42, 22, s.cleared ? U.badge : U.badgeOff);   // cleared
       drawMedalBadge(g, r.x + 255, r.y + r.h - 42, 18, s.missions ? U.badge : U.badgeOff);  // all missions done
       if (s.cleared && s.bestScore > 0) fitText(g, T, `${t('select.best')} ${s.bestScore}`, r.x + r.w - 22, r.y + r.h - 38, 150, 22, U.dim, 'right', 14);

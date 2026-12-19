@@ -43,7 +43,7 @@ test('빌딩 테마마다 포인트 색이 다르다(theme.js의 stageAccent)', 
 });
 
 for (const theme of ['dark', 'light']) {
-  test(`${theme}: 제목·번호·테마 이름·FREE·자물쇠·배지·선택 강조`, () => {
+  test(`${theme}: 제목·번호·테마 이름·FREE 미표시·자물쇠·배지·선택 강조·잠긴 카드 가독성`, () => {
     setTheme(theme); const T = getTheme();
     const m = stageSelectModel({ cleared: [1], missions: [1] }, { unlocked: false, selected: 2 });
     const calls = recordCalls((g) => drawStageSelect(g, T, m));
@@ -51,7 +51,8 @@ for (const theme of ['dark', 'light']) {
     expect(tx).toContain(t('select.title'));
     for (let n = 1; n <= 10; n++) expect(tx).toContain(String(n));
     for (const th of STAGE_THEMES) expect(tx).toContain(t(`stagetheme.${th}`));
-    expect(tx.filter((s) => s === t('select.free')).length).toBe(3);
+    expect(tx).not.toContain(t('select.free'));
+    expect(tx).toContain(t('title.continue'));
     const fills = calls.filter((c) => c.op === 'fill' || c.op === 'fillRect').map((c) => c.style);
     expect(fills.filter((s) => s === T.ui.lock).length).toBe(7 * 2);           // 7 locks, body + shackle base
     for (const th of STAGE_THEMES) expect(fills, th).toContain(stageAccent(th));
@@ -60,17 +61,20 @@ for (const theme of ['dark', 'light']) {
     expect(calls.filter((c) => c.op === 'stroke' && c.style === T.ui.btnOnEdge).length).toBe(2);
     for (const c of calls.filter((x) => x.op === 'fillText')) expect(c.args[3]).toBeLessThanOrEqual(1000);
     // an opaque screen under everything (the pad area must not show through), and on locked cards the
-    // theme name stops before the padlock
+    // theme name is drawn brightly (U.text) and stops before the padlock
     expect(calls.find((c) => c.op === 'fillRect' && c.style === T.ui.screen).args).toEqual([0, 0, 1080, 1920]);
     const { cards } = STAGE_SELECT_LAYOUT;
     const hq = calls.find((c) => c.op === 'fillText' && c.args[0] === t('stagetheme.hq'));
+    expect(hq.style).toBe(T.ui.text);
     expect(hq.args[1] + hq.args[3]).toBeLessThanOrEqual(cards[9].x + cards[9].w - 80 - 30);
   });
 }
 
-test('미션지 진행 모드: highestUnlockedLevel 기준으로만 잠금 해제되고 BEST 점수와 21+ 시드가 표시된다', () => {
+test('미션지 진행 모드: cleared/ready/locked 3단계 상태, 기본 선택=이어하기 레벨, BEST 점수·21+ 시드 표시', () => {
   const T = getTheme();
-  const m = stageSelectModel({ cleared: [1, 2], missions: [1], bestScores: { 1: 1500 }, highestUnlockedLevel: 3 }, { page: 0, selected: 3 });
+  const m = stageSelectModel({ cleared: [1, 2], missions: [1], bestScores: { 1: 1500 }, highestUnlockedLevel: 3, lastPlayedLevel: 3 }, { page: 0 });
+  expect(m.selected).toBe(3);
+  expect(m.stages.slice(0, 4).map((s) => s.status)).toEqual(['cleared', 'cleared', 'ready', 'locked']);
   expect(m.stages.map((s) => s.locked)).toEqual([false, false, false, true, true, true, true, true, true, true]);
   const calls = recordCalls((g) => drawStageSelect(g, T, m));
   expect(texts(calls)).toContain(`${t('select.best')} 1500`);
