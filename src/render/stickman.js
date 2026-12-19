@@ -114,12 +114,47 @@ export function drawStickman(ctx, pose, opts) {
   if (tinted) { ink = opts.tint; fig.ink = opts.tint; fig.inkFar = opts.ghost ? opts.tint : shade(opts.tint, -0.2); fig.rim = false; }
   if (opts.ghost) fig.shadow = false;               // a ghost casts no shadow
   drawFigure(ctx, fig);
+  if (!enemy && !sil && !tinted) drawCosmeticLayer(ctx, p, opts.x, opts.y, s, f, opts.cosmeticTier ?? 1, T.cosmetic);
   if (GUN_ACTIONS.includes(action)) {
     ctx.save(); if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
     drawPistol(ctx, p, opts.x, opts.y, s, f, ink);
     ctx.restore();
   }
   if (sil && enemy) drawGlint(ctx, p, opts.x, opts.y, s, f, T.darkFloor.glint, opts.alpha);
+}
+
+// tiered hero cosmetics drawn purely as an adapter layer over the unmodified rig
+function drawCosmeticLayer(ctx, p, x, y, s, f, tier, C) {
+  if (!C || tier < 1) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(f * s, s);
+  const hx = p.head[0], hy = p.head[1], sx = p.sh[0], sy = p.sh[1];
+  if (tier === 1) {
+    // Lv.1 (1-10): tie & earpiece
+    ctx.fillStyle = C.tie; rr(ctx, sx - 2, sy + 6, 5, 22, 2); ctx.fill();
+    ctx.fillStyle = C.trim; ctx.beginPath(); ctx.arc(hx - 10, hy + 2, 3, 0, TAU); ctx.fill();
+  } else if (tier === 2) {
+    // Lv.2 (11-20): trench collar & sunglasses
+    ctx.fillStyle = C.shades; rr(ctx, hx + 1, hy - 10, 24, 8, 2); ctx.fill();
+    ctx.strokeStyle = C.trim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 10, sy + 4); ctx.lineTo(sx, sy + 16); ctx.lineTo(sx + 10, sy + 4); ctx.stroke();
+  } else if (tier === 3) {
+    // Lv.3 (21-30): tactical vest & headset
+    ctx.fillStyle = C.vest; rr(ctx, sx - 12, sy + 4, 24, 34, 4); ctx.fill();
+    ctx.strokeStyle = C.trim; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(hx - 10, hy, 5, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hx - 10, hy + 4); ctx.lineTo(hx + 6, hy + 10); ctx.stroke();
+  } else if (tier === 4) {
+    // Lv.4 (31-40): night-vision goggles & shoulder pads
+    ctx.fillStyle = C.vest; rr(ctx, sx - 16, sy - 2, 32, 10, 4); ctx.fill();
+    ctx.fillStyle = C.goggle; rr(ctx, hx + 2, hy - 11, 10, 8, 2); ctx.fill(); rr(ctx, hx + 14, hy - 11, 10, 8, 2); ctx.fill();
+  } else {
+    // Lv.5+ (41+): holo scarf & neon trim (cycles trim/holo accent on higher tiers)
+    const accent = tier % 2 === 1 ? C.holo : C.goggle;
+    ctx.fillStyle = accent; rr(ctx, sx - 14, sy - 2, 28, 9, 4); ctx.fill();
+    ctx.fillRect(sx - 14, sy + 4, 8, 22);
+    ctx.strokeStyle = C.trim; ctx.lineWidth = 3; ctx.strokeRect(sx - 12, sy + 8, 24, 30);
+    ctx.fillStyle = C.trim; rr(ctx, hx + 2, hy - 10, 22, 6, 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 // two faint glints where the sunglasses lenses are

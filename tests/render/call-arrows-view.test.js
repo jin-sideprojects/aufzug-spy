@@ -41,8 +41,8 @@ test('화살표 판은 호출 패널(층 숫자 칸)과 겹치지 않는다', ()
   expect(ARROW_PLATE.top - ARROW_PLATE.h).toBeGreaterThan(0);
 });
 
-test('stage01~10: 화살표 판은 문·출구와 같은 칸에 놓이지 않는다(가능한 한)', () => {
-  for (let n = 1; n <= 10; n++) {
+test('stage01~20: 화살표 판은 문·출구와 같은 칸에 놓이지 않는다(가능한 한)', () => {
+  for (let n = 1; n <= 20; n++) {
     const def = loadStage(`stage${String(n).padStart(2, '0')}`), w = createWorld(def, 1);
     for (const s of def.shafts.filter((s) => s.kind !== 'auto')) for (let f = s.minFloor; f <= s.maxFloor; f++) {
       const { side } = callArrowSpot(w, s, f), col = s.col + side;

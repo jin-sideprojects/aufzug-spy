@@ -1,0 +1,303 @@
+{
+  "id": "stage20",
+  "floors": 24,
+  "difficulty": "legend",
+  "theme": "hq",
+  "shafts": [
+    {
+      "id": "A",
+      "col": 1,
+      "kind": "manual",
+      "minFloor": 14,
+      "maxFloor": 23,
+      "startFloor": 23
+    },
+    {
+      "id": "C",
+      "col": 4,
+      "kind": "auto",
+      "minFloor": 8,
+      "maxFloor": 18,
+      "startFloor": 16
+    },
+    {
+      "id": "K",
+      "col": 7,
+      "kind": "cargo",
+      "minFloor": 0,
+      "maxFloor": 15,
+      "startFloor": 14
+    },
+    {
+      "id": "B",
+      "col": 10,
+      "kind": "manual",
+      "minFloor": 0,
+      "maxFloor": 10,
+      "startFloor": 8
+    }
+  ],
+  "doors": [
+    {
+      "floor": 21,
+      "col": 0,
+      "kind": "blue"
+    },
+    {
+      "floor": 19,
+      "col": 9,
+      "kind": "red"
+    },
+    {
+      "floor": 18,
+      "col": 11,
+      "kind": "blue"
+    },
+    {
+      "floor": 17,
+      "col": 2,
+      "kind": "red"
+    },
+    {
+      "floor": 15,
+      "col": 0,
+      "kind": "blue"
+    },
+    {
+      "floor": 14,
+      "col": 9,
+      "kind": "red"
+    },
+    {
+      "floor": 12,
+      "col": 2,
+      "kind": "red"
+    },
+    {
+      "floor": 12,
+      "col": 11,
+      "kind": "blue"
+    },
+    {
+      "floor": 11,
+      "col": 8,
+      "kind": "hidden"
+    },
+    {
+      "floor": 9,
+      "col": 0,
+      "kind": "blue"
+    },
+    {
+      "floor": 9,
+      "col": 9,
+      "kind": "red"
+    },
+    {
+      "floor": 6,
+      "col": 2,
+      "kind": "red"
+    },
+    {
+      "floor": 6,
+      "col": 11,
+      "kind": "blue"
+    },
+    {
+      "floor": 4,
+      "col": 9,
+      "kind": "red"
+    },
+    {
+      "floor": 3,
+      "col": 0,
+      "kind": "blue"
+    },
+    {
+      "floor": 1,
+      "col": 2,
+      "kind": "red"
+    },
+    {
+      "floor": 0,
+      "col": 9,
+      "kind": "blue"
+    }
+  ],
+  "lights": [
+    {
+      "floor": 20,
+      "col": 0
+    },
+    {
+      "floor": 17,
+      "col": 0
+    },
+    {
+      "floor": 14,
+      "col": 0
+    },
+    {
+      "floor": 11,
+      "col": 0
+    },
+    {
+      "floor": 8,
+      "col": 0
+    },
+    {
+      "floor": 5,
+      "col": 0
+    },
+    {
+      "floor": 2,
+      "col": 0
+    }
+  ],
+  "items": [
+    {
+      "floor": 20,
+      "col": 3,
+      "kind": "armor"
+    },
+    {
+      "floor": 12,
+      "col": 0,
+      "kind": "armor"
+    },
+    {
+      "floor": 4,
+      "col": 0,
+      "kind": "card"
+    }
+  ],
+  "bombs": [
+    {
+      "floor": 19,
+      "col": 3
+    },
+    {
+      "floor": 17,
+      "col": 6
+    },
+    {
+      "floor": 14,
+      "col": 11
+    },
+    {
+      "floor": 3,
+      "col": 2
+    },
+    {
+      "floor": 5,
+      "col": 2
+    },
+    {
+      "floor": 7,
+      "col": 0
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "laser",
+      "floor": 4,
+      "col": 2
+    },
+    {
+      "kind": "laser",
+      "floor": 3,
+      "col": 3
+    },
+    {
+      "kind": "shock",
+      "floor": 5,
+      "col": 3
+    },
+    {
+      "kind": "laser",
+      "floor": 7,
+      "col": 2
+    },
+    {
+      "kind": "shock",
+      "floor": 9,
+      "col": 2
+    },
+    {
+      "kind": "laser",
+      "floor": 11,
+      "col": 2
+    },
+    {
+      "kind": "shock",
+      "floor": 13,
+      "col": 0
+    },
+    {
+      "kind": "laser",
+      "floor": 15,
+      "col": 9
+    },
+    {
+      "kind": "drone",
+      "floor": 17,
+      "from": 8,
+      "to": 9
+    },
+    {
+      "kind": "laser",
+      "floor": 19,
+      "col": 5
+    },
+    {
+      "kind": "shock",
+      "floor": 21,
+      "col": 3
+    },
+    {
+      "kind": "drone",
+      "floor": 2,
+      "from": 2,
+      "to": 3
+    }
+  ],
+  "cameras": [
+    {
+      "floor": 17,
+      "from": 2,
+      "to": 5
+    },
+    {
+      "floor": 9,
+      "from": 9,
+      "to": 6
+    },
+    {
+      "floor": 4,
+      "from": 9,
+      "to": 6
+    }
+  ],
+  "missions": [
+    {
+      "type": "noHit",
+      "allow": 0
+    },
+    {
+      "type": "seal",
+      "count": 3
+    },
+    {
+      "type": "time",
+      "seconds": 150
+    }
+  ],
+  "spawn": {
+    "floor": 23,
+    "col": 0
+  },
+  "exit": {
+    "floor": 0,
+    "col": 11
+  }
+}

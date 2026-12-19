@@ -2,10 +2,10 @@
 // URL options: ?stage=stage01..stage10|proto  ?seed=N  ?theme=dark|light (dev only; the app is dark)  ?play=1 (skip title)
 //              ?preview=1 (rig preview)  ?tune=1 (elevator feel panel)
 //              ?record=1 [&bot=1] (deterministic frame-by-frame mode for tools/record.mjs, tools/stills.mjs)
-import { loadStage, stageNames, nextStage } from './game/stages.js';
+import { loadStage, isStageName, nextStage } from './game/stages.js';
 import { createWorld, step } from './sim/world.js';
 import { createLoop } from './game/loop.js';
-import { createScenes } from './game/scenes.js';
+import { createScenes, shouldPromote, PROMOTION_DURATION_MS } from './game/scenes.js';
 import { createPointerRouter } from './game/pointerRouter.js';
 import { createKeyboard } from './input/keyboard.js';
 import { createTouchPad } from './input/touch.js';
@@ -30,9 +30,9 @@ import { createIntro, shouldAutoIntro, markIntroSeen } from './game/intro.js';
 import { drawIntro } from './render/intro.js';
 
 const params = new URLSearchParams(location.search);
-let stageName = stageNames().includes(params.get('stage')) ? params.get('stage') : 'stage01';
-let stageDef = loadStage(stageName);
+let stageName = isStageName(params.get('stage')) ? params.get('stage') : 'stage01';
 const seed = Number(params.get('seed') || 1);
+let stageDef = loadStage(stageName, 'easy', seed);
 setStage(params.get('stagetheme') || stageDef.theme || 'office');   // building look; ?stagetheme= previews another
 const canvas = document.getElementById('game');
 let settings = { ...DEFAULT_SETTINGS, ...loadSettings() };
@@ -60,7 +60,12 @@ function startGame() {
   const sfx = createSfx();
   sfx.setMuted(!!settings.muted);
   // the run uses the stage with the game difficulty chosen in Settings (easy = as tuned)
-  const newRun = () => { world = createWorld(loadStage(stageName, settings.difficulty ?? 'easy'), seed); cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset(); };
+  const newRun = () => {
+    world = createWorld(loadStage(stageName, settings.difficulty ?? 'easy', seed), seed);
+    if ((settings.cosmeticTier ?? 1) > world.cosmeticTier) world.cosmeticTier = settings.cosmeticTier;
+    if ((settings.agentRank ?? 1) > world.agentRank) world.agentRank = settings.agentRank;
+    cam = createCamera(world); fx.items = []; fx.shake = 0; sfx.reset();
+  };
   newRun();
   // every scene change releases held buttons; a new run starts with the currently held buttons as
   // 'already pressed' so the Space/A that started the game does not also jump
@@ -98,15 +103,24 @@ function startGame() {
     if (action === 'controlsSide') touch.setLayout(buttonLayout(settings.controlsSide));
     save(settings);
   };
-  // title → play, clear/fail → title
+  const goNextStage = () => {
+    stageName = nextStage(stageName); stageDef = loadStage(stageName, settings.difficulty ?? 'easy', seed);
+    if (!params.get('stagetheme')) setStage(stageDef.theme || 'office');
+    scenes.go('play');
+  };
+  // title → play, clear → promotion (every 10 levels) | play, fail → title
   const advance = () => {
     if (!scenes.canAdvance()) return;
     if (scenes.current === 'title') scenes.go('play');
-    else if (scenes.current === 'clear' && nextStage(stageName)) {          // straight on to the next building
-      stageName = nextStage(stageName); stageDef = loadStage(stageName);
-      if (!params.get('stagetheme')) setStage(stageDef.theme || 'office');
-      scenes.go('play');
-    } else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
+    else if (scenes.current === 'clear' && nextStage(stageName)) {          // straight on to promotion or next building
+      if (shouldPromote(stageName)) {
+        const nextRank = Math.floor((stageNumber(stageName) ?? 10) / 10) + 1;
+        settings = { ...settings, agentRank: Math.max(settings.agentRank ?? 1, nextRank), cosmeticTier: Math.max(settings.cosmeticTier ?? 1, nextRank), nextRank };
+        save(settings);
+        scenes.go('promotion');
+      } else goNextStage();
+    } else if (scenes.current === 'promotion') goNextStage();
+    else if (scenes.current !== 'play' && scenes.current !== 'settings') scenes.go('title');
   };
   if (params.has('play') || params.has('record')) scenes.go('play');
   // opening cutscene: by itself on the first run, or from the title's "Watch intro". Ends → title;
@@ -194,6 +208,7 @@ function startGame() {
   const loop = createLoop({
     onTick: () => { if (scenes.current === 'intro') { intro.update(); return; } if (scenes.current !== 'play' || pause.paused) return; step(world, inputCmd()); fx.ingest(world); scenes.update(world); sfx.ingest(world, scenes.current); },
     onDraw: () => {
+      if (scenes.current === 'promotion' && scenes.since() >= PROMOTION_DURATION_MS) goNextStage();
       const now = performance.now(), dt = lastDraw === null ? 0 : Math.min(0.1, (now - lastDraw) / 1000); lastDraw = now;
       updateCamera(cam, world, dt);
       fx.update(dt);

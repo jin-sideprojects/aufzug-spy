@@ -7,28 +7,33 @@ import { t } from '../../src/i18n/index.js';
 afterEach(() => setTheme(DEFAULT_THEME));
 const texts = (calls) => calls.filter((c) => c.op === 'fillText').map((c) => String(c.args[0]));
 
-test('모델: 1~10, 테마는 스테이지 파일 그대로, 무료 1~3, 구매 전 4~10 잠김, 진행 기록 반영', () => {
-  const m = stageSelectModel({ cleared: [1, 2], missions: [2] }, { unlocked: false, selected: 3 });
+test('모델: 페이지 0(1~10)·페이지 1(11~20)·페이지 2(21+ 무한), 무료 1~3, 구매 전 4+ 잠김, 진행 기록 반영', () => {
+  const m = stageSelectModel({ cleared: [1, 2], missions: [2] }, { unlocked: false, selected: 3, page: 0 });
   expect(m.stages.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   expect(m.stages.map((s) => s.theme)).toEqual(['office', 'office', 'hotel', 'hotel', 'broadcast', 'broadcast', 'bank', 'bank', 'lab', 'hq']);
   expect(m.stages.map((s) => s.free)).toEqual([true, true, true, false, false, false, false, false, false, false]);
   expect(m.stages.map((s) => s.locked)).toEqual([false, false, false, true, true, true, true, true, true, true]);
   expect(m.stages[0]).toMatchObject({ cleared: true, missions: false });
   expect(m.stages[1]).toMatchObject({ cleared: true, missions: true });
-  expect(stageSelectModel({}, { unlocked: true }).stages.every((s) => !s.locked)).toBe(true);
+  expect(stageSelectModel({}, { unlocked: true, page: 1 }).stages.map((s) => s.n)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  expect(stageSelectModel({}, { unlocked: true, page: 2, seed: 5 }).stages.map((s) => s.n)).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
   expect(m.selected).toBe(3);
 });
 
-test('카드 10장: 2열 5줄, 화면 안, 서로 겹치지 않음; 아래에 데일리 카드·뒤로 버튼', () => {
-  const { cards, daily, back } = STAGE_SELECT_LAYOUT;
+test('카드 10장 + 티어 탭 3개 + 페이지 버튼: 화면 안, 서로 겹치지 않음; 아래에 데일리 카드·뒤로 버튼', () => {
+  const { tabs, cards, prevPage, nextPage, daily, back } = STAGE_SELECT_LAYOUT;
+  expect(tabs.length).toBe(3);
   expect(cards.length).toBe(10);
-  const all = [...cards, daily, back];
+  const all = [...tabs, ...cards, prevPage, nextPage, daily, back];
   for (const r of all) { expect(r.x).toBeGreaterThanOrEqual(16); expect(r.x + r.w).toBeLessThanOrEqual(1064); expect(r.y).toBeGreaterThanOrEqual(0); expect(r.y + r.h).toBeLessThanOrEqual(1920); }
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${i}/${j}`).toBe(true);
   }
-  for (let n = 1; n <= 10; n++) { const r = cards[n - 1]; expect(stageSelectHit(r.x + r.w / 2, r.y + r.h / 2)).toBe(n); }
+  for (let ti = 0; ti < 3; ti++) { const r = tabs[ti]; expect(stageSelectHit(r.x + r.w / 2, r.y + r.h / 2)).toBe(`tab${ti}`); }
+  for (let n = 1; n <= 10; n++) { const r = cards[n - 1]; expect(stageSelectHit(r.x + r.w / 2, r.y + r.h / 2, 0)).toBe(n); expect(stageSelectHit(r.x + r.w / 2, r.y + r.h / 2, 2)).toBe(20 + n); }
+  expect(stageSelectHit(prevPage.x + 10, prevPage.y + 10)).toBe('prevPage');
+  expect(stageSelectHit(nextPage.x + 10, nextPage.y + 10)).toBe('nextPage');
   expect(stageSelectHit(daily.x + 10, daily.y + 10)).toBe('daily');
   expect(stageSelectHit(back.x + 10, back.y + 10)).toBe('back');
 });
@@ -52,7 +57,7 @@ for (const theme of ['dark', 'light']) {
     for (const th of STAGE_THEMES) expect(fills, th).toContain(stageAccent(th));
     expect(fills.filter((s) => s === T.ui.badge).length).toBe(2);               // stage 1: cleared + missions
     expect(fills.filter((s) => s === T.ui.badgeOff).length).toBe(2 * 2);         // stages 2-3 (open, not cleared); locked ones show no badges
-    expect(calls.filter((c) => c.op === 'stroke' && c.style === T.ui.btnOnEdge).length).toBe(1);
+    expect(calls.filter((c) => c.op === 'stroke' && c.style === T.ui.btnOnEdge).length).toBe(2);
     for (const c of calls.filter((x) => x.op === 'fillText')) expect(c.args[3]).toBeLessThanOrEqual(1000);
     // an opaque screen under everything (the pad area must not show through), and on locked cards the
     // theme name stops before the padlock

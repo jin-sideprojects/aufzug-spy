@@ -81,16 +81,19 @@ describe('히든방 미니게임 5종: 공통', () => {
     for (const kind of MINIGAME_KINDS) { const w = withKind(kind); expect(w.minigame.maxTicks).toBeGreaterThanOrEqual(1200); expect(w.minigame.maxTicks).toBeLessThanOrEqual(1440); }
   });
 
-  test('레벨 1~10마다 히든룸 제한 시간이 다르고 레벨이 올라갈수록 짧아진다', () => {
+  test('레벨 1~20마다 히든룸 제한 시간이 다르고 레벨이 올라갈수록 짧아진다', () => {
     for (const kind of MINIGAME_KINDS) {
       const times = [];
-      for (let lv = 1; lv <= 10; lv++) {
+      for (let lv = 1; lv <= 20; lv++) {
         const w = createWorld({ ...def, id: `stage${String(lv).padStart(2, '0')}` }, 3);
         startMinigame(w, kind);
         times.push(w.minigame.maxTicks);
       }
-      expect(new Set(times).size).toBe(10);
+      expect(new Set(times).size).toBe(20);
       for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThan(times[i - 1]);
+      const w25 = createWorld({ ...def, id: 'stage25' }, 3);
+      startMinigame(w25, kind);
+      expect(w25.minigame.maxTicks).toBe(times[19]);
     }
   });
 });
@@ -130,12 +133,12 @@ describe('CIRCUIT TAP(wire)', () => {
     expect(mg.pulses.length).toBe(4);
     expect(mg.pulses.filter((p) => p.decoy).length).toBe(1);
     expect(mg.pulses[0].decoy).toBe(false);
-    const w10 = createWorld({ ...def, id: 'stage10' }, 3);
-    startMinigame(w10, 'wire');
-    expect(w10.minigame.pulses.length).toBe(7);
-    expect(w10.minigame.pulses.filter((p) => p.decoy).length).toBe(2);
-    expect(w10.minigame.pulses[0].speed).toBeGreaterThan(mg.pulses[0].speed);
-    expect(w10.minigame.halfW).toBeLessThan(mg.halfW);
+    const w20 = createWorld({ ...def, id: 'stage20' }, 3);
+    startMinigame(w20, 'wire');
+    expect(w20.minigame.pulses.length).toBe(7);
+    expect(w20.minigame.pulses.filter((p) => p.decoy).length).toBe(2);
+    expect(w20.minigame.pulses[0].speed).toBeGreaterThan(mg.pulses[0].speed);
+    expect(w20.minigame.halfW).toBeLessThan(mg.halfW);
     const decoy = mg.pulses.find((p) => p.decoy);
     decoy.y = mg.targetY;
     const before = w.minigame.mistakes;

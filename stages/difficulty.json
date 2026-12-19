@@ -3,5 +3,7 @@
   "easy": { "maxEnemies": 2, "spawnTicks": [180, 360], "aimTicks": 32, "highShot": 0.75, "fireCooldown": 90, "sightPx": 600, "speed": 130, "ridesElevators": true },
   "normal": { "maxEnemies": 3, "spawnTicks": [150, 300], "aimTicks": 26, "highShot": 0.72, "fireCooldown": 75, "sightPx": 650, "speed": 140, "variants": { "fast": 0.15 } },
   "hard": { "maxEnemies": 4, "spawnTicks": [110, 220], "aimTicks": 20, "highShot": 0.65, "fireCooldown": 55, "sightPx": 750, "speed": 160, "variants": { "fast": 0.25, "shield": 0.15 } },
-  "elite": { "maxEnemies": 5, "spawnTicks": [90, 180], "aimTicks": 18, "highShot": 0.6, "fireCooldown": 50, "sightPx": 800, "speed": 170, "variants": { "fast": 0.3, "shield": 0.25 } }
+  "elite": { "maxEnemies": 5, "spawnTicks": [90, 180], "aimTicks": 18, "highShot": 0.6, "fireCooldown": 50, "sightPx": 800, "speed": 170, "variants": { "fast": 0.3, "shield": 0.25 } },
+  "master": { "maxEnemies": 6, "spawnTicks": [80, 165], "aimTicks": 16, "highShot": 0.56, "fireCooldown": 46, "sightPx": 840, "speed": 180, "variants": { "fast": 0.35, "shield": 0.3 } },
+  "legend": { "maxEnemies": 7, "spawnTicks": [70, 150], "aimTicks": 14, "highShot": 0.52, "fireCooldown": 42, "sightPx": 880, "speed": 190, "variants": { "fast": 0.4, "shield": 0.35 } }
 }

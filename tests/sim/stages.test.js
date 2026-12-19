@@ -6,9 +6,12 @@ import { COLS } from '../../src/sim/constants.js';
 import { resolveDifficulty } from '../../src/sim/difficulty.js';
 import { shaftStops, servesFloor } from '../../src/sim/building.js';
 
-const CAMPAIGN = ['stage01', 'stage02', 'stage03', 'stage04', 'stage05', 'stage06', 'stage07', 'stage08', 'stage09', 'stage10'];
-const THEMES = ['office', 'office', 'hotel', 'hotel', 'broadcast', 'broadcast', 'bank', 'bank', 'lab', 'hq'];
-const CURVE = ['easy', 'normal', 'standard', 'hard', 'elite'];
+const CAMPAIGN = Array.from({ length: 20 }, (_, i) => `stage${String(i + 1).padStart(2, '0')}`);
+const THEMES = [
+  'office', 'office', 'hotel', 'hotel', 'broadcast', 'broadcast', 'bank', 'bank', 'lab', 'hq',
+  'office', 'hotel', 'broadcast', 'bank', 'lab', 'hq', 'bank', 'lab', 'hq', 'hq',
+];
+const CURVE = ['easy', 'normal', 'standard', 'hard', 'elite', 'master', 'legend'];
 
 function reachableFloors(def) {
   const seen = new Set([def.spawn.floor]), queue = [def.spawn.floor];
@@ -19,37 +22,51 @@ function reachableFloors(def) {
   return seen;
 }
 
-describe('캠페인 10스테이지', () => {
-  test('순서: stage01~stage10, 다음 스테이지 이어가기', () => {
+describe('캠페인 20스테이지', () => {
+  test('순서: stage01~stage20, 다음 스테이지 이어가기', () => {
     expect(campaign()).toEqual(CAMPAIGN);
     for (const n of CAMPAIGN) expect(stageNames()).toContain(n);
     expect(nextStage('stage01')).toBe('stage02');
-    expect(nextStage('stage09')).toBe('stage10');
-    expect(nextStage('stage10')).toBe(null);
+    expect(nextStage('stage10')).toBe('stage11');
+    expect(nextStage('stage19')).toBe('stage20');
+    expect(nextStage('stage20')).toBe('stage21');
+    expect(nextStage('stage21')).toBe('stage22');
     expect(nextStage('proto')).toBe(null);
   });
 
-  test('빌딩 테마 순서 사무실→호텔→방송국→은행→연구소→적 본부', () => {
+  test('21레벨 이상 무한 구간: 시드·레벨 결정론 및 난이도 상한(Cap) 유지', () => {
+    const a = loadStage('stage21', 'easy', 7), b = loadStage('stage21', 'easy', 7);
+    expect(a).toEqual(b);
+    expect(a.id).toBe('stage21');
+    expect(a.floors).toBeLessThanOrEqual(24);
+    expect(a.bombs.length).toBeLessThanOrEqual(6);
+    expect(a.cameras.length).toBeLessThanOrEqual(3);
+    expect(a.hazards.length).toBeLessThanOrEqual(12);
+    expect(a.difficultyName).toBe('legend');
+    expect(() => createWorld(loadStage('stage35', 'hard', 3), 3)).not.toThrow();
+  });
+
+  test('빌딩 테마 순서', () => {
     expect(CAMPAIGN.map((n) => loadStage(n).theme)).toEqual(THEMES);
   });
 
   test('무료는 1~3스테이지', () => {
-    expect(CAMPAIGN.map((n) => !!loadStage(n).free)).toEqual([true, true, true, false, false, false, false, false, false, false]);
+    expect(CAMPAIGN.map((n) => !!loadStage(n).free)).toEqual(CAMPAIGN.map((_, i) => i < 3));
   });
 
-  test('층수 15~20, 갈수록 줄지 않는다; 마지막은 20층', () => {
+  test('층수 15~24, 갈수록 줄지 않는다; 마지막은 24층', () => {
     const fl = CAMPAIGN.map((n) => loadStage(n).floors);
-    for (const f of fl) { expect(f).toBeGreaterThanOrEqual(15); expect(f).toBeLessThanOrEqual(20); }
+    for (const f of fl) { expect(f).toBeGreaterThanOrEqual(15); expect(f).toBeLessThanOrEqual(24); }
     for (let i = 1; i < fl.length; i++) expect(fl[i]).toBeGreaterThanOrEqual(fl[i - 1]);
-    expect(fl[9]).toBe(20);
+    expect(fl[19]).toBe(24);
   });
 
-  test('난이도 프리셋 곡선 easy→normal→standard→hard→elite, 스테이지 순서대로 내려가지 않는다', () => {
+  test('난이도 프리셋 곡선 easy→normal→standard→hard→elite→master→legend, 스테이지 순서대로 내려가지 않는다', () => {
     for (const p of CURVE) expect(presets[p], p).toBeTruthy();
     const order = CAMPAIGN.map((n) => CURVE.indexOf(stageDiffName(n)));
     for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThanOrEqual(order[i - 1]);
-    expect(order[0]).toBe(0); expect(order[9]).toBe(4);
+    expect(order[0]).toBe(0); expect(order[19]).toBe(CURVE.length - 1);
     const d = CURVE.map((p) => loadStageLike(p));
     for (let i = 1; i < d.length; i++) {
       expect(d[i].maxEnemies).toBeGreaterThanOrEqual(d[i - 1].maxEnemies);
@@ -71,15 +88,18 @@ describe('캠페인 10스테이지', () => {
     expect(shafts.every((s) => s.some((x) => x.kind === 'auto'))).toBe(true);
   });
 
-  test('빨간 문(문서) 5~7개, 늘어나기만 한다', () => {
+  test('빨간 문(문서) 5~8개, 늘어나기만 한다', () => {
     const reds = CAMPAIGN.map((n) => loadStage(n).doors.filter((d) => d.kind === 'red').length);
-    for (const r of reds) { expect(r).toBeGreaterThanOrEqual(5); expect(r).toBeLessThanOrEqual(7); }
+    for (const r of reds) { expect(r).toBeGreaterThanOrEqual(5); expect(r).toBeLessThanOrEqual(8); }
     for (let i = 1; i < reds.length; i++) expect(reds[i]).toBeGreaterThanOrEqual(reds[i - 1]);
   });
 
-  test('스테이지 임무 배정(설계 4라운드)', () => {
+  test('스테이지 임무 배정(1~20스테이지)', () => {
     const kinds = (n) => (loadStage(n).missions || []).map((m) => (m.type === 'seal' ? (m.doors ? 'sealDoors' : `seal${m.count}`) : m.type === 'noHit' ? `noHit${m.allow}` : m.type === 'time' ? `time${m.seconds}` : m.type));
-    expect(CAMPAIGN.map(kinds)).toEqual([[], ['seal1'], ['hidden'], ['seal2'], ['time150'], ['hidden', 'sealDoors'], ['noHit2'], ['seal2', 'time120'], ['hidden', 'sealDoors'], ['noHit2', 'seal2']]);
+    expect(CAMPAIGN.map(kinds)).toEqual([
+      [], ['seal1'], ['hidden'], ['seal2'], ['time150'], ['hidden', 'sealDoors'], ['noHit2'], ['seal2', 'time120'], ['hidden', 'sealDoors'], ['noHit2', 'seal2'],
+      ['seal2'], ['hidden', 'time160'], ['noHit2', 'seal2'], ['hidden', 'sealDoors'], ['seal3', 'time150'], ['noHit1', 'hidden'], ['sealDoors'], ['noHit1', 'time140'], ['hidden', 'seal3', 'noHit1'], ['noHit0', 'seal3', 'time150'],
+    ]);
   });
 
   describe.each([['stage06', 3], ['stage09', 12]])('%s 단일 환승 퍼즐', (name, transfer) => {
@@ -154,8 +174,8 @@ describe('캠페인 10스테이지', () => {
         }
       });
     }
-    test('복도 폭탄: stage01 2개, 2~4 3개, 5~7 4개, 8~10 5개, 대부분 문서 층에', () => {
-      const n = Number(name.slice(5)), want = n === 1 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : 5;
+    test('복도 폭탄: stage01 2개, 2~4 3개, 5~7 4개, 8~14 5개, 15~20 6개, 대부분 문서 층에', () => {
+      const n = Number(name.slice(5)), want = n === 1 ? 2 : n <= 4 ? 3 : n <= 7 ? 4 : n <= 14 ? 5 : 6;
       expect(def.bombs.length).toBe(want);
       const reds = new Set(def.doors.filter((d) => d.kind === 'red').map((d) => d.floor));
       expect(def.bombs.filter((b) => reds.has(b.floor)).length).toBeGreaterThanOrEqual(Math.ceil(want / 2));

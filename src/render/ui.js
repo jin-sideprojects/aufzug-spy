@@ -81,27 +81,38 @@ export function pauseHit(x, y) {
 }
 
 // ---- stage select --------------------------------------------------------------------------------
-// 2 × 5 cards for stages 1-10, the daily challenge card under them, Back at the bottom.
-const CARD = { w: 470, h: 236 }, GRID_X = (1080 - 2 * CARD.w - 30) / 2, GRID_Y = 240;
+// 3 tier tabs (1-10, 11-20, 21+), 2 × 5 cards per page, page nav for 21+, daily card, Back.
+const CARD = { w: 470, h: 204 }, GRID_X = (1080 - 2 * CARD.w - 30) / 2, GRID_Y = 264;
+const TAB_W = 300, TAB_GAP = 35, TAB_X = (1080 - 3 * TAB_W - 2 * TAB_GAP) / 2;
 export const STAGE_SELECT_LAYOUT = {
-  cards: Array.from({ length: 10 }, (_, i) => ({ x: GRID_X + (i % 2) * (CARD.w + 30), y: GRID_Y + Math.floor(i / 2) * (CARD.h + 24), ...CARD })),
+  tabs: [0, 1, 2].map((i) => ({ x: TAB_X + i * (TAB_W + TAB_GAP), y: 176, w: TAB_W, h: 64 })),
+  cards: Array.from({ length: 10 }, (_, i) => ({ x: GRID_X + (i % 2) * (CARD.w + 30), y: GRID_Y + Math.floor(i / 2) * (CARD.h + 16), ...CARD })),
+  prevPage: { x: GRID_X, y: 1372, w: 200, h: 72 },
+  nextPage: { x: GRID_X + 2 * CARD.w + 30 - 200, y: 1372, w: 200, h: 72 },
   daily: { x: GRID_X, y: 1550, w: 2 * CARD.w + 30, h: 170 },
   back: { x: 340, y: 1770, w: 400, h: 106 },
 };
 
-// progress: { cleared: [n...], missions: [n...] }; opts: { unlocked, selected }
+// progress: { cleared: [n...], missions: [n...] }; opts: { unlocked, selected, page, seed }
 export function stageSelectModel(progress = {}, opts = {}) {
-  const stages = campaign().map((name, i) => {
-    const def = loadStage(name), n = i + 1;
+  const page = Math.max(0, Math.floor(opts.page ?? 0));
+  const start = page * 10 + 1;
+  const stages = Array.from({ length: 10 }, (_, i) => {
+    const n = start + i, name = `stage${String(n).padStart(2, '0')}`;
+    const def = loadStage(name, 'easy', opts.seed ?? 1);
     return { n, theme: def.theme, free: !!def.free, locked: !def.free && !opts.unlocked, cleared: (progress.cleared || []).includes(n), missions: (progress.missions || []).includes(n) };
   });
-  return { stages, selected: opts.selected ?? null, daily: opts.daily ?? null };
+  return { stages, page, selected: opts.selected ?? null, daily: opts.daily ?? null };
 }
 
-export function stageSelectHit(x, y) {
+export function stageSelectHit(x, y, page = 0) {
   const inR = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  const ti = STAGE_SELECT_LAYOUT.tabs.findIndex(inR);
+  if (ti >= 0) return `tab${ti}`;
   const i = STAGE_SELECT_LAYOUT.cards.findIndex(inR);
-  if (i >= 0) return i + 1;
+  if (i >= 0) return page * 10 + i + 1;
+  if (inR(STAGE_SELECT_LAYOUT.prevPage)) return 'prevPage';
+  if (inR(STAGE_SELECT_LAYOUT.nextPage)) return 'nextPage';
   if (inR(STAGE_SELECT_LAYOUT.daily)) return 'daily';
   if (inR(STAGE_SELECT_LAYOUT.back)) return 'back';
   return null;
@@ -122,26 +133,33 @@ function drawStarBadge(g, x, y, r, color) {
 function drawMedalBadge(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
 
 export function drawStageSelect(g, T, model) {
-  const U = T.ui, L = STAGE_SELECT_LAYOUT;
+  const U = T.ui, L = STAGE_SELECT_LAYOUT, page = model.page ?? 0;
   g.fillStyle = U.screen; g.fillRect(0, 0, 1080, 1920);                // opaque: covers the pad area too
-  fitText(g, T, t('select.title'), 540, 140, 1000, 72, U.text);
+  fitText(g, T, t('select.title'), 540, 114, 1000, 68, U.text);
+  const tabLabels = ['1-10', '11-20', '21+'];
+  L.tabs.forEach((tr, ti) => {
+    const active = ti === 2 ? page >= 2 : page === ti;
+    drawButton(g, T, tr, tabLabels[ti], { size: 32, pressed: active, primary: active });
+  });
   model.stages.forEach((s, i) => {
     const r = L.cards[i], sel = model.selected === s.n;
     g.save(); roundRect(g, r.x, r.y, r.w, r.h, 26); g.fillStyle = U.panel; g.fill();
     if (sel) glow(g, T, U.btnOnEdge);
     g.strokeStyle = sel ? U.btnOnEdge : U.btnEdge; g.lineWidth = sel ? 6 : 3; g.stroke(); g.restore();
-    g.fillStyle = stageAccent(s.theme); g.fillRect(r.x + 18, r.y + 26, 10, r.h - 52);          // building theme point colour
-    fitText(g, T, String(s.n), r.x + 98, r.y + r.h / 2 - 10, 120, 110, s.locked ? U.dim : U.text);
-    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 170, r.y + 70, r.w - 200 - (s.locked ? 110 : 0), 40, U.dim, 'left');   // stop before the padlock
-    if (s.free) fitText(g, T, t('select.free'), r.x + 170, r.y + 122, r.w - 200, 30, U.edge, 'left');
+    g.fillStyle = stageAccent(s.theme); g.fillRect(r.x + 18, r.y + 24, 10, r.h - 48);          // building theme point colour
+    fitText(g, T, String(s.n), r.x + 92, r.y + r.h / 2 - 6, 120, 96, s.locked ? U.dim : U.text);
+    fitText(g, T, t(`stagetheme.${s.theme}`), r.x + 165, r.y + 62, r.w - 195 - (s.locked ? 105 : 0), 38, U.dim, 'left');   // stop before the padlock
+    if (s.free) fitText(g, T, t('select.free'), r.x + 165, r.y + 108, r.w - 195, 28, U.edge, 'left');
     if (s.locked) {
       g.fillStyle = U.scrim; g.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
-      drawLock(g, T, r.x + r.w - 80, r.y + r.h / 2);
+      drawLock(g, T, r.x + r.w - 76, r.y + r.h / 2);
     } else {
-      drawStarBadge(g, r.x + 200, r.y + r.h - 50, 24, s.cleared ? U.badge : U.badgeOff);   // cleared
-      drawMedalBadge(g, r.x + 262, r.y + r.h - 50, 20, s.missions ? U.badge : U.badgeOff);  // all missions done
+      drawStarBadge(g, r.x + 195, r.y + r.h - 42, 22, s.cleared ? U.badge : U.badgeOff);   // cleared
+      drawMedalBadge(g, r.x + 255, r.y + r.h - 42, 18, s.missions ? U.badge : U.badgeOff);  // all missions done
     }
   });
+  if (page > 0) drawButton(g, T, L.prevPage, '◀', { size: 36 });
+  if (page >= 2) drawButton(g, T, L.nextPage, '▶', { size: 36 });
   drawDailyCard(g, T, L.daily, model.daily);
   drawButton(g, T, L.back, t('settings.back'), { size: 40 });
 }

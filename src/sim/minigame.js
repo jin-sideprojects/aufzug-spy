@@ -39,9 +39,9 @@ export const jumpPxOf = (jumpT, n = DODGE_JUMP_TICKS) => (jumpT > 0 ? 4 * JUMP_H
 
 function stageLevel(stageId) {
   const m = typeof stageId === 'string' && stageId.match(/^stage(\d+)$/);
-  return m ? Math.max(1, Math.min(10, Number(m[1]))) : 1;
+  return m ? Math.max(1, Math.min(20, Number(m[1]))) : 1;
 }
-const levelTicks = (world, base) => base - (stageLevel(world.stageId) - 1) * 60;
+const levelTicks = (world, base) => base - (stageLevel(world.stageId) - 1) * 30;
 
 function build(world, kind) {
   const rng = world.rng;
@@ -51,9 +51,9 @@ function build(world, kind) {
     return { ...base, maxTicks: levelTicks(world, 1320), maxMistakes: 2, stage: 0, stages: 3, dir: 1, speed: DIAL.speeds[0], halfW: DIAL.halfW[0], pos, target: wrap(pos + 0.3 + rng.int(0, 40) / 100) };
   }
   if (kind === 'wire') {
-    const lv = stageLevel(world.stageId), t = (lv - 1) / 9;
-    const total = lv <= 2 ? 4 : lv <= 5 ? 5 : lv <= 8 ? 6 : 7;
-    const decoyCount = lv <= 5 ? 1 : 2;
+    const lv = stageLevel(world.stageId), t = (lv - 1) / 19;
+    const total = lv <= 4 ? 4 : lv <= 10 ? 5 : lv <= 16 ? 6 : 7;
+    const decoyCount = lv <= 10 ? 1 : 2;
     const baseSpeed = 0.0084 + t * 0.0036, stepSpeed = 0.0008 + t * 0.0006;
     const gap = 0.42 - t * 0.14, halfW = 0.095 - t * 0.03;
     const decoys = new Set();

@@ -19,12 +19,20 @@ test('타이틀과 결과 화면에 STAGE n', () => {
   expect(screen('stage04', 'fail')).toContain(`${t('hud.stage')} 4`);
 });
 
-test('클리어: 다음 스테이지가 있으면 다음 스테이지 안내, 10스테이지는 전부 클리어', () => {
-  const mid = screen('stage09', 'clear');
+test('클리어: 다음 스테이지가 있으면 다음 스테이지 안내, 20스테이지 뒤에도 무한(21+) 이어짐', () => {
+  const mid = screen('stage10', 'clear');
   expect(mid).toContain(t('clear.next'));
   expect(mid).not.toContain(t('clear.final'));
-  const last = screen('stage10', 'clear');
-  expect(last).toContain(t('clear.final'));
-  expect(last).toContain(t('result.again'));
-  expect(screen('stage09', 'fail')).toContain(t('result.again'));    // failing never skips ahead
+  const s20 = screen('stage20', 'clear');
+  expect(s20).toContain(t('clear.next'));
+  expect(screen('stage19', 'fail')).toContain(t('result.again'));    // failing never skips ahead
+});
+
+test('승급(promotion) 씬: 계급·해금 장비·다음 스테이지·스킵 안내가 표시된다', () => {
+  const tx = texts(recordCalls((g) => drawScene(g, 'promotion', createWorld(loadStage('stage10'), 1), { nextRank: 2 }, 500)));
+  expect(tx).toContain(t('promo.title'));
+  expect(tx).toContain(`${t('promo.rank')}2`);
+  expect(tx).toContain(`${t('promo.gear')}: ${t('promo.gear.2')}`);
+  expect(tx).toContain(`${t('promo.next')} 11`);
+  expect(tx).toContain(t('promo.skip'));
 });

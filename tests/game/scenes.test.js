@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { createScenes } from '../../src/game/scenes.js';
+import { createScenes, shouldPromote, PROMOTION_LOCK_MS } from '../../src/game/scenes.js';
 
 test('scenes: title → play → (won) clear → title', () => {
   const s = createScenes();
@@ -44,4 +44,23 @@ test('scenes: title → settings → title', () => {
   s.go('settings'); expect(s.current).toBe('settings');
   expect(() => s.go('play')).toThrow();
   s.go('title'); expect(s.current).toBe('title');
+});
+
+test('scenes: 10레벨마다 승급(promotion) 씬 전이 및 스킵 락', () => {
+  expect(shouldPromote('stage10')).toBe(true);
+  expect(shouldPromote('stage20')).toBe(true);
+  expect(shouldPromote('stage30')).toBe(true);
+  expect(shouldPromote('stage09')).toBe(false);
+  expect(shouldPromote('stage21')).toBe(false);
+  let t = 0;
+  const s = createScenes({ now: () => t });
+  s.go('play'); s.update({ status: 'won' });
+  expect(s.current).toBe('clear');
+  s.go('promotion');
+  expect(s.current).toBe('promotion');
+  expect(s.canAdvance()).toBe(false);
+  t += PROMOTION_LOCK_MS;
+  expect(s.canAdvance()).toBe(true);
+  s.go('play');
+  expect(s.current).toBe('play');
 });

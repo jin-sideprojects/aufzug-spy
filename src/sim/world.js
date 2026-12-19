@@ -17,13 +17,23 @@ import { createHazards, stepHazards } from './hazards.js';
 import { stepSecurity } from './cameras.js';
 import { worldDifficulty } from './difficulty.js';
 
+export function rankForStage(stageId) {
+  const m = /^stage(\d+)$/.exec(stageId || '');
+  const n = m ? Number(m[1]) : 1;
+  return Math.max(1, Math.floor((n - 1) / 10) + 1);
+}
+
 export function createWorld(def, seed) {
   const building = createBuilding(def);
   const rng = createRng(seed);
   const difficulty = worldDifficulty(def.difficulty);
   const timeLimit = (building.missions || []).find((m) => m.type === 'time')?.seconds ?? STAGE_SECONDS;
+  const rank = rankForStage(def.id);
   return {
     stageId: def.id,
+    stageSeed: seed,
+    agentRank: rank,
+    cosmeticTier: rank,
     tick: 0,
     status: 'playing',
     rng,

@@ -100,5 +100,15 @@
   "settings.difficulty": "Difficulty",
   "difficulty.easy": "Easy",
   "difficulty.normal": "Normal",
-  "difficulty.hard": "Hard"
+  "difficulty.hard": "Hard",
+  "promo.title": "AGENT PROMOTION",
+  "promo.rank": "RANK LV.",
+  "promo.gear": "UNLOCKED GEAR",
+  "promo.next": "NEXT SECTOR",
+  "promo.skip": "Tap or press Space to continue",
+  "promo.gear.1": "Tie & Earpiece",
+  "promo.gear.2": "Trench Collar & Sunglasses",
+  "promo.gear.3": "Tactical Vest & Headset",
+  "promo.gear.4": "Night Goggles & Shoulder Pads",
+  "promo.gear.5": "Holo Scarf & Neon Trim"
 }
